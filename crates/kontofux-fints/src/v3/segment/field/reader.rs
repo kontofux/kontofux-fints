@@ -2,7 +2,7 @@
 
 use super::super::element::Element;
 use super::super::{DecodeCx, Role, SegmentError};
-use super::{Row, Violation};
+use super::{Direction, Row, Violation};
 use crate::compat::{Conformance, Deviation, DeviationKind, Location};
 use crate::types::ElementRef;
 use crate::v3::wire::{RawSegment, RawValue};
@@ -184,13 +184,23 @@ impl<'r, 'c> Reader<'r, 'c> {
     /// [`Violation::unusable`] one. A bank's data that breaks any other
     /// rule is still usable: read with [`DeviationKind::RuleViolated`] in
     /// `Tolerant` mode, refused with the rule's error in `Strict` mode.
-    pub fn rules(&mut self, rules: Result<(), Violation>) -> Result<(), SegmentError> {
-        let Err(violation) = rules else { return Ok(()) };
-        if self.role == Role::Request || violation.is_unusable() || !self.is_tolerant() {
-            return Err(violation.to_segment_error());
+    ///
+    /// `rules` gives the outcome for a direction. The rules of writing are
+    /// applied only where the data must be writable again (the round trip
+    /// of the registry): a table may enforce a rule when writing and read a
+    /// bank's data as it comes.
+    pub fn rules(&mut self, rules: impl Fn(Direction) -> Result<(), Violation>) -> Result<(), SegmentError> {
+        if let Err(violation) = rules(Direction::Decode) {
+            if self.role == Role::Request || violation.is_unusable() || !self.is_tolerant() {
+                return Err(violation.to_segment_error());
+            }
+            let head = self.raw.head();
+            self.cx.deviation(Deviation::new(DeviationKind::RuleViolated, Location::segment(head.id, head.number)))?;
         }
-        let head = self.raw.head();
-        self.cx.deviation(Deviation::new(DeviationKind::RuleViolated, Location::segment(head.id, head.number)))
+        if self.cx.is_writable() {
+            rules(Direction::Encode).map_err(Violation::to_segment_error)?;
+        }
+        Ok(())
     }
 
     /// Leaves out the unreadable entry of a repeated field that starts at

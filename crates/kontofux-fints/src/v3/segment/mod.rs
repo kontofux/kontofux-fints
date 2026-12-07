@@ -140,12 +140,30 @@ pub struct DecodeCx<'a> {
     conformance: Conformance,
     deviations: &'a mut Deviations,
     limits: Limits,
+    /// Whether what is read must also keep the rules of writing.
+    writable: bool,
 }
 
 impl<'a> DecodeCx<'a> {
     /// A context that reports into `deviations`, with [`Limits::default`].
     pub fn new(conformance: Conformance, deviations: &'a mut Deviations) -> Self {
-        Self { conformance, deviations, limits: Limits::default() }
+        Self { conformance, deviations, limits: Limits::default(), writable: false }
+    }
+
+    /// The same context for data that must be writable again: a rule its
+    /// table enforces only when writing (a bank's data is otherwise read as
+    /// it comes) is an error here as well. For the round trip of
+    /// [`registry::round_trip`].
+    #[must_use]
+    pub(crate) fn writable(mut self) -> Self {
+        self.writable = true;
+        self
+    }
+
+    /// Whether the rules of writing hold for what is read
+    /// ([`DecodeCx::writable`]).
+    pub(crate) fn is_writable(&self) -> bool {
+        self.writable
     }
 
     /// The same context with the bounds `limits`.
