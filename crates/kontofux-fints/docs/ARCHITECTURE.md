@@ -878,7 +878,7 @@ each with exactly that toolchain.
   every target after each push to `main` (a longer one weekly), the MSRV of each crate, `cargo public-api` snapshots (a
   difference to a committed `public-api.txt` fails), `cargo semver-checks` against the previous
   release tag (skipped while there is none), `cargo deny` (advisories daily, not required) and
-  `reuse lint`; one aggregate job reports the result. A tag `v*` runs the checks again and creates
+  `reuse lint`; one aggregate job, `CI OK`, reports the result. A tag `v*` runs the checks again and creates
   a draft GitHub release with the source archive.
 - `deny.toml` admits rustls only through `kontofux-fints-http` and `rsa` only through
   `kontofux-fints-keys`, and bans every other TLS stack (§15.4).

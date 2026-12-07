@@ -112,7 +112,7 @@ macro_rules! segment {
                 )*
                 reader.finish()?;
                 let value = Self { $($field),* };
-                reader.rules(Self::__table_rules(&value, Direction::Decode))?;
+                reader.rules(|direction: Direction| Self::__table_rules(&value, direction))?;
                 ::core::result::Result::Ok(value)
             }
         }
@@ -217,9 +217,9 @@ macro_rules! group {
                         )*
                     };
                     let outer = reader.field_name();
-                    reader.rules(
-                        Self::__table_rules(&value, Direction::Decode).map_err(|violation: Violation| violation.renamed(outer)),
-                    )?;
+                    reader.rules(|direction: Direction| {
+                        Self::__table_rules(&value, direction).map_err(|violation: Violation| violation.renamed(outer))
+                    })?;
                     ::core::result::Result::Ok(::core::option::Option::Some(value))
                 })
             }

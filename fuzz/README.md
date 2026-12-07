@@ -16,8 +16,8 @@ is bounded by libFuzzer's `-rss_limit_mb` and `-malloc_limit_mb`.
 | `wire_parse` | `v3::wire::parse` [Formals H.1] | a message |
 | `http_base64` | `transport::http::decode` and `encode` [PINTAN A], filter function MIM of the Formals data dictionary | an HTTP body |
 | `segments` | every segment version of `v3::segment::registry`, tolerant and strict | a message |
-| `segment_round_trip` | `registry::round_trip`: strict decode, encode, decode, encode gives the same canonical bytes | a message |
-| `writer_text` | `v3::wire::Writer`: arbitrary text and binary values at arbitrary positions parse back unchanged, without deviations | control byte + value, repeated |
+| `segment_round_trip` | `registry::round_trip`: strict decode (held to the rules a table enforces only when writing), encode, decode, encode gives the same canonical bytes | a message |
+| `writer_text` | `v3::wire::Writer` (`src/writer.rs`): arbitrary text and binary values at arbitrary positions parse back unchanged, without deviations | control byte + value, repeated |
 | `pain_writer` | `kontofux_fints_formats::pain001::write`: arbitrary names, texts and amounts; the output is recognised as its schema | up to eight fields separated by `0xFF` |
 | `message_read` | `v3::message::read_with` (both modes), `PinTan::open_envelope`, `Frame::contents`, `Incoming::feedback`, `render` | a message |
 | `engine_receive` | `Transmit::receive` in 23 states of the golden exchanges (`src/engine/`: anonymous dialog, synchronisation, login with TAN and decoupled, TAN media, accounts, balance, statements and a next page, transfer and its TAN, instant, scheduled and batch transfers, standing order creation and list, Verification of Payee) | selector byte, then the answer |

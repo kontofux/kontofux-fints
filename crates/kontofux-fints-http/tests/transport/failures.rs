@@ -48,10 +48,17 @@ fn a_redirect_is_reported_and_not_followed() {
     assert!(elsewhere.finish_now().is_empty(), "the redirect was followed");
 }
 
+/// Longer than any system takes to report a refused connection. Linux and
+/// macOS refuse at once; Windows first repeats the attempt for a second or
+/// two, and a timeout that expires meanwhile is rightly [`Kind::Timeout`].
+const REFUSAL_WINDOW: Duration = Duration::from_secs(20);
+
 #[test]
 fn a_refused_connection_is_connect_and_not_sent() {
     let url = format!("https://127.0.0.1:{}/pintan", closed_port());
-    let mut transport = pinned(&url, &authority()).build().unwrap();
+    // Both timeouts bound the attempt: neither may end it before the refusal.
+    let mut transport =
+        pinned(&url, &authority()).connect_timeout(REFUSAL_WINDOW).timeout(REFUSAL_WINDOW).build().unwrap();
 
     let (kind, delivery, _) = failure(send(&mut transport));
 

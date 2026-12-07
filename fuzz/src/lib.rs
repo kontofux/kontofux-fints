@@ -30,6 +30,7 @@ pub mod persisted;
 pub mod prepared;
 pub mod rah;
 pub mod world;
+pub mod writer;
 
 /// Fuzz input that varies a known-good value: the first byte chooses what
 /// is varied (`selector`), bit 7 of it whether `rest` replaces the value
