@@ -56,6 +56,11 @@ impl Builder {
     /// applies to resolving the host name and to each connection attempt
     /// (attempts to further addresses overlap, see the crate
     /// documentation), within the total timeout.
+    ///
+    /// Not every system reports a refused connection at once: Windows
+    /// repeats the attempt for a second or two first. A timeout shorter
+    /// than that expires meanwhile, and the failure is `Kind::Timeout`
+    /// instead of `Kind::Connect` (both `Delivery::NotSent`).
     #[must_use]
     pub fn connect_timeout(mut self, timeout: Duration) -> Self {
         self.connect_timeout = timeout;
