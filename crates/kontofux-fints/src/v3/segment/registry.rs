@@ -17,29 +17,31 @@ use crate::v3::wire::RawSegment;
 #[non_exhaustive]
 pub enum RoundTripError {
     /// The segment, or the library's own encoding of it, does not decode
-    /// strictly. For the input this is expected; for the encoding it is a
-    /// defect.
+    /// strictly, or it breaks a rule its table enforces only when writing
+    /// (a bank's segment is otherwise read as it comes). For the input this
+    /// is expected; for the encoding it is a defect.
     Decode(SegmentError),
-    /// The decoded value does not encode: a defect, a decoded value must be
-    /// writable.
+    /// The decoded value does not encode: a defect, a value decoded under
+    /// the rules of writing must be writable.
     Encode(EncodeError),
     /// Encoding the decoded encoding gave other bytes: the canonical form
     /// is not a fixed point (a defect).
     Unstable,
 }
 
-/// Decodes `raw` strictly with `S`, encodes it, decodes and encodes that
-/// again: the canonical bytes, if they are a fixed point.
+/// Decodes `raw` strictly with `S` under the rules of writing
+/// ([`DecodeCx::writable`]), encodes it, decodes and encodes that again:
+/// the canonical bytes, if they are a fixed point.
 fn round_trip_as<S: Segment>(raw: &RawSegment<'_, '_>) -> Result<Vec<u8>, RoundTripError> {
     let head = raw.head();
     let decode = |bytes: &[u8]| {
         let mut deviations = Deviations::new();
-        let cx = &mut DecodeCx::new(Conformance::Strict, &mut deviations);
+        let cx = &mut DecodeCx::new(Conformance::Strict, &mut deviations).writable();
         codec::from_bytes::<S>(bytes, cx).map(|decoded| decoded.segment).map_err(RoundTripError::Decode)
     };
     let mut deviations = Deviations::new();
-    let first =
-        S::decode(raw, &mut DecodeCx::new(Conformance::Strict, &mut deviations)).map_err(RoundTripError::Decode)?;
+    let first = S::decode(raw, &mut DecodeCx::new(Conformance::Strict, &mut deviations).writable())
+        .map_err(RoundTripError::Decode)?;
     let encode = |segment: &S| codec::to_bytes(segment, head.number, head.reference).map_err(RoundTripError::Encode);
     let canonical = encode(&first)?;
     let again = encode(&decode(&canonical)?)?;
@@ -72,8 +74,10 @@ macro_rules! registry {
 
         /// The round trip of the writer contract: `raw`
         /// decoded strictly, encoded, decoded strictly and encoded again
-        /// gives the same canonical bytes, which it returns. `None` for a
-        /// segment this crate does not implement.
+        /// gives the same canonical bytes, which it returns. A segment
+        /// that breaks a rule its table enforces only when writing counts
+        /// as one that does not decode. `None` for a segment this crate
+        /// does not implement.
         pub fn round_trip(raw: &RawSegment<'_, '_>) -> Option<Result<Vec<u8>, RoundTripError>> {
             let head = raw.head();
             $(
@@ -225,5 +229,43 @@ mod tests {
         let mut deviations = Deviations::new();
         let text = describe(&raw, &mut DecodeCx::new(Conformance::Tolerant, &mut deviations)).unwrap().unwrap();
         assert!(text.starts_with("HnshaV2") && !text.contains("83427") && !text.contains("954378"), "{text}");
+    }
+
+    /// The round trip of the one segment in `bytes`, and whether the
+    /// segment alone decodes strictly.
+    fn round_trip_of(bytes: &[u8]) -> (Result<Vec<u8>, RoundTripError>, bool) {
+        let message = crate::v3::wire::parse(bytes, &Limits::default(), &mut Deviations::new()).unwrap();
+        let raw = message.segment(0).unwrap();
+        let mut deviations = Deviations::new();
+        let strict = describe(&raw, &mut DecodeCx::new(Conformance::Strict, &mut deviations)).unwrap().is_ok();
+        (round_trip(&raw).unwrap(), strict)
+    }
+
+    #[test]
+    fn a_bank_segment_that_breaks_a_rule_of_writing_is_refused_input_not_a_defect() {
+        // Found by the fuzz target `segment_round_trip`. Some rules of a
+        // table are enforced only when writing; a bank's segment that
+        // breaks one is read as it comes, also strictly, and cannot be
+        // written. For the round trip that is input outside the contract.
+        for (bytes, field) in [
+            // [Formals B.7.2] no element reference in HIRMG (a segment's rule).
+            (b"HIRMG:2:2+0010:3:Nachricht entgegengenommen.'".as_slice(), "feedback"),
+            // [VOP D] no actual name with a match (a group's rule).
+            (b"HIVPP:5:1:3+@8@VOPID001+20261204:130000++++DE02120300000000202051::Erika Mustermann::RCVC'", "result"),
+        ] {
+            let (result, strict) = round_trip_of(bytes);
+            assert!(strict, "read as it comes: {field}");
+            assert_eq!(result, Err(RoundTripError::Decode(SegmentError::malformed(field))), "{field}");
+        }
+    }
+
+    #[test]
+    fn a_segment_that_keeps_the_rules_of_writing_makes_the_round_trip() {
+        for bytes in [
+            b"HIRMG:2:2+0010::Nachricht entgegengenommen.'".as_slice(),
+            b"HIVPP:5:1:3+@8@VOPID001+20261204:130000++++DE02120300000000202051::::RCVC'",
+        ] {
+            assert_eq!(round_trip_of(bytes), (Ok(bytes.to_vec()), true));
+        }
     }
 }
