@@ -1,6 +1,6 @@
 # Continuous integration. The cargo commands are the ones of
-# CONTRIBUTING.md, "Checks". The branch ruleset requires the job `ci-ok`
-# only, which fails if any required job failed.
+# CONTRIBUTING.md, "Checks". The branch ruleset requires one status check
+# only, `CI OK` (job `ci-ok`), which fails if any required job failed.
 name: CI
 
 on:
@@ -483,10 +483,10 @@ jobs:
           path: fuzz/artifacts/
           if-no-files-found: ignore
 
-  # The one status check the branch ruleset requires. Skipped jobs (on
-  # events they don't run for) count as passed.
+  # The one status check the branch ruleset requires, by this name: do not
+  # rename it. Skipped jobs (on events they don't run for) count as passed.
   ci-ok:
-    name: CI result
+    name: CI OK
     if: always()
     needs: [checks, platforms, msrv, public-api, semver, dependencies, reuse]
     runs-on: ubuntu-24.04
