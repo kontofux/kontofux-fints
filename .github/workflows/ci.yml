@@ -21,11 +21,13 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same pull request or branch cancels the older run.
+# A newer push to the same pull request cancels the older run. The event is
+# part of the group, so that a push to main neither waits for a scheduled
+# run (the weekly fuzz run takes hours) nor replaces one that is waiting.
 # The prefix differs from the release workflow's group, which calls this
 # workflow.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
