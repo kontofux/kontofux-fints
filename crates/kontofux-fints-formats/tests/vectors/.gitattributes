@@ -1,0 +1,3 @@
+# Vectors are exact bytes (MT940 documents end lines with CR LF): never
+# convert their line ends.
+* -text

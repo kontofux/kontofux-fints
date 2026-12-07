@@ -1,0 +1,45 @@
+# This manifest inherits nothing from a surrounding workspace and has no
+# dependencies at all, so that the crate builds the same in this
+# repository's workspace, as a git dependency and as a package of its own
+# (checked by tests/independence.rs, see ../kontofux-fints/docs/ARCHITECTURE.md §16.5).
+[package]
+name = "kontofux-fints-types"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Validated value types of the kontofux-fints family: exact decimals, amounts, IBAN, BIC, bank codes and dates"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-types"
+readme = "README.md"
+keywords = ["fints", "iban", "decimal", "banking", "sepa"]
+categories = ["data-structures", "finance"]
+publish = false
+
+[dependencies]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# No floating point anywhere in the money types (API.md §6).
+float_arithmetic = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

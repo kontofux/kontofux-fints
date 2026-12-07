@@ -1,0 +1,282 @@
+//! The account services: electronic statements as PDF documents, handed
+//! over first and acknowledged afterwards ([Messages
+//! C.2.5, C.9.4]), their overview, the PIN change, which hands back the
+//! credentials to use from then on [PINTAN C.1.1, B.4.3.1.1], and the PIN
+//! lock [PINTAN C.1.2].
+
+use kontofux_fints::op::PayloadFormat;
+use kontofux_fints_banking::Error;
+use kontofux_fints_testkit::bank::{MockBank, MockElectronicStatement, Sca, Scenario, Transaction};
+use kontofux_fints_testkit::fixtures;
+use kontofux_fints_testkit::store::MemoryStore;
+
+use crate::support::flow::{done, first_account, logged_in, login, messages, ready, tan};
+use crate::support::{Facade, Flavour, prepared};
+
+both_facades!(
+    new_statements_come_as_pdf_documents,
+    statements_are_handed_over_before_they_are_acknowledged,
+    statements_never_acknowledged_come_again,
+    a_statement_left_at_the_bank_is_delivered_again_and_the_others_are_acknowledged,
+    leaving_every_statement_at_the_bank_sends_nothing,
+    an_acknowledgement_after_another_call_is_stale_and_sends_nothing,
+    statements_without_a_required_acknowledgement_are_collected_across_pages,
+    a_statement_that_needs_a_tan_is_continued_with_resume,
+    statements_need_a_login,
+    the_overview_lists_the_statements,
+    a_pin_change_returns_the_new_credentials_and_ends_the_dialog,
+    a_pin_change_without_a_login_runs_in_a_dialog_of_its_own,
+    a_pin_change_confirmed_after_a_restart_is_executed,
+    a_pin_outside_the_banks_limits_is_refused_before_sending,
+    the_pin_is_locked_in_a_dialog_of_its_own,
+);
+
+fn statement(number: u32) -> MockElectronicStatement {
+    MockElectronicStatement::new(fixtures::iban(fixtures::IBAN), number, fixtures::pdf_document(number))
+}
+
+fn numbers(documents: &kontofux_fints_banking::Documents) -> Vec<Option<u32>> {
+    documents.statements().iter().map(|statement| statement.number()).collect()
+}
+
+fn new_statements_come_as_pdf_documents<F: Flavour>() {
+    let scenario = Scenario::new()
+        .pdf_base64(true)
+        .electronic_statement(statement(10).fetched())
+        .electronic_statement(statement(11).file_name("Auszug_11.pdf"));
+    let (_mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+
+    let documents = done(bank.statement_documents(&fixtures::credentials(), &account)).into_value();
+
+    let [statement] = documents.statements() else { panic!("one statement: {documents:?}") };
+    assert_eq!(statement.format(), &PayloadFormat::Pdf);
+    assert_eq!(statement.document().bytes(), fixtures::pdf_document(11));
+    assert_eq!((statement.number(), statement.file_name()), (Some(11), Some("Auszug_11.pdf")));
+    assert!(!documents.needs_acknowledgement() && !documents.has_more());
+}
+
+fn statements_are_handed_over_before_they_are_acknowledged<F: Flavour>() {
+    // The old facade acknowledged page by page and dropped
+    // everything when a later page failed.
+    let scenario = Scenario::new()
+        .statement_receipts(true)
+        .electronic_statements_per_page(1)
+        .electronic_statement(statement(11).receipt_code(b"QTG-11"))
+        .electronic_statement(statement(12).receipt_code(b"QTG-12"));
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+    let credentials = fixtures::credentials();
+
+    let first = done(bank.statement_documents(&credentials, &account)).into_value();
+    assert_eq!(numbers(&first), [Some(11)]);
+    assert!(first.needs_acknowledgement() && first.has_more());
+    assert!(mock.ledger().services().acknowledged().is_empty(), "nothing acknowledged before the hand-over");
+    bank.acknowledge_documents(&credentials, &first).unwrap();
+    let second = done(bank.statement_documents(&credentials, &account)).into_value();
+    bank.acknowledge_documents(&credentials, &second).unwrap();
+
+    assert_eq!(numbers(&second), [Some(12)]);
+    let services = mock.ledger().services().clone();
+    assert_eq!(services.acknowledged(), [Some(b"QTG-11".to_vec()), Some(b"QTG-12".to_vec())]);
+    assert_eq!(services.refused_acknowledgements(), 0);
+    assert!(bank.is_logged_in(), "the dialog stays open");
+}
+
+fn statements_never_acknowledged_come_again<F: Flavour>() {
+    let scenario = Scenario::new().statement_receipts(true).electronic_statement(statement(11));
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+    let credentials = fixtures::credentials();
+    done(bank.statement_documents(&credentials, &account));
+
+    let again = done(bank.statement_documents(&credentials, &account)).into_value();
+
+    assert_eq!(numbers(&again), [Some(11)], "the application lost nothing");
+    assert!(mock.ledger().services().acknowledged().is_empty());
+}
+
+fn a_statement_left_at_the_bank_is_delivered_again_and_the_others_are_acknowledged<F: Flavour>() {
+    let scenario = Scenario::new()
+        .statement_receipts(true)
+        .electronic_statement(statement(11).receipt_code(b"QTG-11"))
+        .electronic_statement(statement(12).receipt_code(b"QTG-12"));
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+    let credentials = fixtures::credentials();
+    let mut documents = done(bank.statement_documents(&credentials, &account)).into_value();
+    assert_eq!(numbers(&documents), [Some(11), Some(12)]);
+
+    // The application could store the second only.
+    documents.leave_at_bank(0);
+    bank.acknowledge_documents(&credentials, &documents).unwrap();
+
+    assert_eq!(mock.ledger().services().acknowledged(), [Some(b"QTG-12".to_vec())]);
+    let again = done(bank.statement_documents(&credentials, &account)).into_value();
+    assert_eq!(numbers(&again), [Some(11)], "the one left comes again");
+}
+
+fn leaving_every_statement_at_the_bank_sends_nothing<F: Flavour>() {
+    let scenario = Scenario::new().statement_receipts(true).electronic_statement(statement(11));
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+    let credentials = fixtures::credentials();
+    let mut documents = done(bank.statement_documents(&credentials, &account)).into_value();
+    documents.leave_at_bank(0);
+    documents.leave_at_bank(7);
+    let sent = messages(&mock);
+
+    bank.acknowledge_documents(&credentials, &documents).unwrap();
+
+    assert_eq!(messages(&mock), sent);
+    assert!(documents.needs_acknowledgement(), "the bank still wants it: it delivers the statement again");
+}
+
+fn an_acknowledgement_after_another_call_is_stale_and_sends_nothing<F: Flavour>() {
+    // [Messages C.9.4]: the acknowledgement refers to the answer right
+    // before it.
+    let scenario = Scenario::new().statement_receipts(true).electronic_statement(statement(11));
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+    let credentials = fixtures::credentials();
+    let documents = done(bank.statement_documents(&credentials, &account)).into_value();
+    done(bank.accounts(&credentials));
+    let sent = messages(&mock);
+
+    let result = bank.acknowledge_documents(&credentials, &documents);
+
+    assert!(matches!(result, Err(Error::Stale)), "{result:?}");
+    assert_eq!(messages(&mock), sent);
+}
+
+fn statements_without_a_required_acknowledgement_are_collected_across_pages<F: Flavour>() {
+    let scenario = Scenario::new()
+        .electronic_statements_per_page(1)
+        .electronic_statement(statement(11))
+        .electronic_statement(statement(12));
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+    let credentials = fixtures::credentials();
+
+    let documents = done(bank.statement_documents(&credentials, &account)).into_value();
+    bank.acknowledge_documents(&credentials, &documents).unwrap();
+
+    assert_eq!(numbers(&documents), [Some(11), Some(12)]);
+    assert!(mock.ledger().services().acknowledged().is_empty(), "nothing to acknowledge, nothing sent");
+}
+
+fn a_statement_that_needs_a_tan_is_continued_with_resume<F: Flavour>() {
+    let scenario =
+        Scenario::new().sca(Transaction::ElectronicStatementPdf, Sca::Required).electronic_statement(statement(11));
+    let (_mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+
+    let challenge = tan(bank.statement_documents(&fixtures::credentials(), &account));
+    let documents = done(bank.resume(&fixtures::credentials(), challenge.answer(fixtures::tan()))).into_value();
+
+    assert_eq!(documents.statements().len(), 1);
+}
+
+fn statements_need_a_login<F: Flavour>() {
+    let (mock, mut bank) = logged_in::<F>(Scenario::new().electronic_statement(statement(11)));
+    let account = first_account(&mut bank);
+    bank.logout(&fixtures::credentials()).unwrap();
+    let before = messages(&mock);
+
+    let result = bank.statement_documents(&fixtures::credentials(), &account);
+
+    assert!(matches!(result, Err(Error::NotLoggedIn)), "{result:?}");
+    assert_eq!(messages(&mock), before);
+}
+
+fn the_overview_lists_the_statements<F: Flavour>() {
+    let scenario = Scenario::new().electronic_statement(statement(10).fetched()).electronic_statement(statement(11));
+    let (_mock, mut bank) = logged_in::<F>(scenario);
+    let account = first_account(&mut bank);
+
+    let overview = done(bank.statement_overview(&fixtures::credentials(), &account)).into_value();
+
+    let listed: Vec<_> = overview.iter().map(|summary| summary.number()).collect();
+    assert_eq!(listed, [Some(10), Some(11)]);
+}
+
+fn a_pin_change_returns_the_new_credentials_and_ends_the_dialog<F: Flavour>() {
+    let (mock, mut bank) = logged_in::<F>(Scenario::new());
+
+    let challenge = tan(bank.change_pin(&fixtures::credentials(), fixtures::new_pin()));
+    let reply = done(bank.resume(&fixtures::credentials(), challenge.answer(fixtures::tan())));
+    let credentials = reply.into_value();
+
+    assert!(!bank.is_logged_in(), "the dialog was ended");
+    assert_eq!(mock.ledger().services().pin_changes(), 1);
+    assert_eq!(mock.ledger().refused_pins(), 0);
+    done(bank.login(&credentials));
+    assert!(bank.is_logged_in(), "the returned credentials open a dialog");
+}
+
+fn a_pin_change_without_a_login_runs_in_a_dialog_of_its_own<F: Flavour>() {
+    // [PINTAN B.4.3.1]: a PIN the bank wants changed before any login
+    // (3916) is changed in a dialog of its own.
+    let (mock, mut bank) = ready::<F>(Scenario::new().pin_change_required());
+    let credentials = fixtures::credentials();
+
+    let mut step = bank.change_pin(&credentials, fixtures::new_pin()).unwrap();
+    while let kontofux_fints_banking::Step::Challenge(challenge) = step {
+        step = bank.resume(&credentials, crate::support::flow::answer(challenge)).unwrap();
+    }
+
+    let kontofux_fints_banking::Step::Done(reply) = step else { panic!("done") };
+    assert_eq!(mock.ledger().services().pin_changes(), 1);
+    assert!(!bank.is_logged_in());
+    done(bank.login(reply.value()));
+}
+
+fn a_pin_change_confirmed_after_a_restart_is_executed<F: Flavour>() {
+    // [PINTAN C.1.1 b)] the bank's confirmation makes the new PIN the valid
+    // one: an application that trusts `order_fate()` must store it, or every
+    // later login counts towards the lock.
+    use kontofux_fints::error::Remedy;
+    use kontofux_fints::op::ChangePin;
+    use kontofux_fints::outcome::OrderFate;
+    use kontofux_fints::sca::Challenge;
+    let mock = MockBank::new(Scenario::new());
+    let store = MemoryStore::new();
+    let mut first = F::stored(&mock, prepared(&mock), store.clone()).unwrap();
+    login(&mut first);
+    drop(tan(first.change_pin(&fixtures::credentials(), fixtures::new_pin())));
+    drop(first);
+    let mut restarted = F::stored(&mock, prepared(&mock), store).unwrap();
+    let pending = restarted.pending_challenge().expect("the challenge in the store");
+    let Ok(Challenge::Tan(challenge)) = pending.downcast::<ChangePin>() else { panic!("a TAN challenge") };
+
+    let error = restarted.resume(&fixtures::credentials(), challenge.answer(fixtures::tan())).unwrap_err();
+
+    assert!(matches!(error, Error::PinChanged(_)), "{error:?}");
+    assert_eq!(mock.ledger().services().pin_changes(), 1);
+    assert_eq!(error.order_fate(), OrderFate::Executed);
+    assert_eq!(error.remedy(), Remedy::UpdateLoginData);
+}
+
+fn a_pin_outside_the_banks_limits_is_refused_before_sending<F: Flavour>() {
+    let (mock, mut bank) = logged_in::<F>(Scenario::new());
+    let before = messages(&mock);
+
+    let result = bank.change_pin(&fixtures::credentials(), kontofux_fints::types::Pin::new("1234".to_owned()));
+
+    assert!(matches!(&result, Err(Error::Other(_))), "{result:?}");
+    assert_eq!(result.err().map(|error| error.dialog()), Some(kontofux_fints_banking::DialogFate::Alive));
+    assert_eq!(messages(&mock), before);
+    assert!(bank.is_logged_in());
+}
+
+fn the_pin_is_locked_in_a_dialog_of_its_own<F: Flavour>() {
+    let (mock, mut bank) = ready::<F>(Scenario::new());
+
+    let mut step = bank.lock_pin(&fixtures::credentials()).unwrap();
+    while let kontofux_fints_banking::Step::Challenge(challenge) = step {
+        step = bank.resume(&fixtures::credentials(), crate::support::flow::answer(challenge)).unwrap();
+    }
+
+    assert_eq!(mock.ledger().services().pin_locks(), 1);
+    assert!(!bank.is_logged_in());
+}

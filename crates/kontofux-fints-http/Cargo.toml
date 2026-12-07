@@ -1,0 +1,67 @@
+# This manifest inherits nothing from a surrounding workspace. Its only path
+# dependency is the sibling crate `kontofux-fints`, named with a version as
+# well, so that the crate builds the same in this repository's workspace and
+# as a git dependency, and could be published (checked by
+# tests/independence.rs, see ../kontofux-fints/docs/ARCHITECTURE.md §15.4,
+# §16.1, §16.5 and §16.6).
+[package]
+name = "kontofux-fints-http"
+version = "0.0.0"
+edition = "2024"
+# The core's, and the oldest the platform verifier supports.
+rust-version = "1.85"
+description = "The default HTTPS transport for the kontofux-fints client library: blocking, rustls with the platform's trust store"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-http"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "https"]
+categories = ["network-programming", "finance"]
+publish = false
+
+# The HTTP/1.1 exchange is this crate's own (README, "Choices"). TLS is
+# rustls with its default provider `aws-lc-rs` (post-quantum key exchange
+# preferred) and without logging. Certificates are checked by the operating
+# system's verifier and trust store.
+[dependencies]
+kontofux-fints = { version = "0.0.0", path = "../kontofux-fints", default-features = false }
+rustls = { version = "0.23.27", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+zeroize = "1.8"
+
+# The tests run a TLS server on 127.0.0.1 in the test process, with a
+# certificate authority made up for each run.
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+# The family's transport contract (`contract::transport_contract`). A path
+# without a version on purpose: Cargo drops such a development dependency
+# when the crate is packaged, so it never becomes a requirement of a
+# consumer.
+kontofux-fints-testkit = { path = "../kontofux-fints-testkit", features = ["transport-contract"] }
+# The documentation examples are written as applications write them, with
+# the operating system's entropy (the core's default feature).
+kontofux-fints = { path = "../kontofux-fints", features = ["getrandom"] }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

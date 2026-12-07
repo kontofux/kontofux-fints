@@ -1,0 +1,98 @@
+# Supply-chain checks with cargo-deny (https://github.com/EmbarkStudios/cargo-deny):
+#   cargo deny check
+#   cargo deny --manifest-path fuzz/Cargo.toml --config deny.toml check
+# Run in CI (.github/workflows/ci.yml, job "dependencies"), for the
+# workspace and for the fuzz crate, a workspace of its own.
+
+[graph]
+# A library for any platform: the checks cover every target, so that a
+# dependency pulled in only on Windows, macOS or WebAssembly is checked too.
+all-features = true
+
+[advisories]
+version = 2
+# Every RustSec advisory (vulnerable, unsound and unmaintained crates)
+# fails the check unless it is listed here with a reason.
+yanked = "deny"
+unmaintained = "all"
+# Add an advisory here only with its id and a reason.
+ignore = [
+    # `time` < 0.3.47: stack exhaustion when parsing RFC 2822 text. It
+    # reaches the graph only as a development dependency of
+    # kontofux-fints-http (rcgen, which makes the tests' certificates), never
+    # in a consumer's build, and without the `parsing` feature, so the
+    # affected parser is not compiled. The fixed releases need Rust 1.88,
+    # above the crates' rust-version (1.85). Remove once the MSRV allows
+    # `cargo update -p time`.
+    { id = "RUSTSEC-2026-0009", reason = "dev-only via rcgen; time's parsing feature is off; fix needs Rust 1.88" },
+]
+
+[licenses]
+version = 2
+# Licences compatible with the crates' licence, GPL-3.0-or-later
+# (crates/kontofux-fints/docs/ARCHITECTURE.md §16.3). Only licences that
+# occur in the graph are listed, so a new one is a deliberate addition.
+allow = [
+    "GPL-3.0-or-later",
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unlicense",
+    # webpki-root-certs: Mozilla's root certificates as data, which
+    # rustls-platform-verifier uses on WebAssembly only, where no platform
+    # trust store exists (kontofux-fints-http).
+    "CDLA-Permissive-2.0",
+    # libfuzzer-sys, which bundles LLVM's libFuzzer: only in the fuzz crate
+    # (fuzz/Cargo.toml, checked with this file as well), never in a
+    # consumer's build.
+    "NCSA",
+]
+confidence-threshold = 0.93
+
+[bans]
+# Two versions of a crate are tolerated (some ecosystems lag behind) but
+# reported; a new duplicate is worth a look before it is merged.
+multiple-versions = "warn"
+# `*` version requirements could pull in anything. The family's sibling path
+# dependencies name a version as well (each crate's tests/independence.rs
+# insists on it), so they need no exception.
+wildcards = "deny"
+# The one exception: the testkit as a development dependency by path without
+# a version (crates/kontofux-fints/Cargo.toml explains why). The crates are
+# `publish = false`, for which cargo-deny then accepts path wildcards;
+# wildcard requirements on registry crates stay denied.
+allow-wildcard-paths = true
+deny = [
+    # One TLS stack, the one `kontofux-fints-http` chose (ARCHITECTURE.md
+    # §15.4, §21 item 4): rustls with its default provider `aws-lc-rs`, and
+    # the operating system's verifier. rustls may enter the graph only
+    # through that crate, the platform verifier and the test kit; any other TLS library
+    # appearing in the graph is a mistake. (`ring`, rustls' other provider,
+    # is not built; it is not banned because `cargo metadata` still lists it
+    # as an optional dependency of rustls-webpki.)
+    # The test kit (a development dependency) uses rustls only for the TLS
+    # test server of its transport contract (feature `transport-contract`).
+    { crate = "rustls", wrappers = ["kontofux-fints-http", "rustls-platform-verifier", "kontofux-fints-testkit"], reason = "TLS only through kontofux-fints-http" },
+    { crate = "openssl", reason = "the family's TLS stack is rustls (ARCHITECTURE.md §15.4)" },
+    { crate = "openssl-sys", reason = "the family's TLS stack is rustls (ARCHITECTURE.md §15.4)" },
+    { crate = "native-tls", reason = "the family's TLS stack is rustls (ARCHITECTURE.md §15.4)" },
+    # A bundled root store would bypass the operating system's trust store
+    # (and its updates and the user's own roots).
+    { crate = "webpki-roots", reason = "certificates are checked against the platform's trust store" },
+    # One RSA implementation, the one `kontofux-fints-keys` chose for RAH-10
+    # (ARCHITECTURE.md §6.1): RustCrypto's `rsa` from 0.10 on, whose
+    # constant-time arithmetic fixes RUSTSEC-2023-0071 ("Marvin"); the
+    # advisory is not ignored, so an older release fails `advisories`. The
+    # core and every other crate stay free of RSA.
+    { crate = "rsa", wrappers = ["kontofux-fints-keys"], reason = "RSA only through kontofux-fints-keys" },
+]
+
+[sources]
+# Only crates.io; no git dependencies or other registries, so that the
+# library never forces a foreign git source on its consumers (§16.6).
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

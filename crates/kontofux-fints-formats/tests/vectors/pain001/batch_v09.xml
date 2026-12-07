@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>MSG-2026-11-18-3</MsgId>
+      <CreDtTm>2026-11-18T12:00:05</CreDtTm>
+      <NbOfTxs>2</NbOfTxs>
+      <CtrlSum>300.00</CtrlSum>
+      <InitgPty>
+        <Nm>Max Mustermann</Nm>
+      </InitgPty>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>MSG-2026-11-18-3</PmtInfId>
+      <PmtMtd>TRF</PmtMtd>
+      <BtchBookg>true</BtchBookg>
+      <NbOfTxs>2</NbOfTxs>
+      <CtrlSum>300.00</CtrlSum>
+      <PmtTpInf>
+        <SvcLvl>
+          <Cd>SEPA</Cd>
+        </SvcLvl>
+        <CtgyPurp>
+          <Cd>SALA</Cd>
+        </CtgyPurp>
+      </PmtTpInf>
+      <ReqdExctnDt>
+        <Dt>1999-01-01</Dt>
+      </ReqdExctnDt>
+      <Dbtr>
+        <Nm>Max Mustermann</Nm>
+      </Dbtr>
+      <DbtrAcct>
+        <Id>
+          <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+      </DbtrAcct>
+      <DbtrAgt>
+        <FinInstnId>
+          <Othr>
+            <Id>NOTPROVIDED</Id>
+          </Othr>
+        </FinInstnId>
+      </DbtrAgt>
+      <ChrgBr>SLEV</ChrgBr>
+      <CdtTrfTxInf>
+        <PmtId>
+          <EndToEndId>SAL-11-001</EndToEndId>
+        </PmtId>
+        <Amt>
+          <InstdAmt Ccy="EUR">120.00</InstdAmt>
+        </Amt>
+        <Cdtr>
+          <Nm>Erika Mustermann</Nm>
+        </Cdtr>
+        <CdtrAcct>
+          <Id>
+            <IBAN>DE33123456780000000004</IBAN>
+          </Id>
+        </CdtrAcct>
+        <Purp>
+          <Cd>SALA</Cd>
+        </Purp>
+        <RmtInf>
+          <Ustrd>Gehalt November</Ustrd>
+        </RmtInf>
+      </CdtTrfTxInf>
+      <CdtTrfTxInf>
+        <PmtId>
+          <EndToEndId>SAL-11-002</EndToEndId>
+        </PmtId>
+        <Amt>
+          <InstdAmt Ccy="EUR">180.00</InstdAmt>
+        </Amt>
+        <Cdtr>
+          <Nm>Moritz Muster</Nm>
+        </Cdtr>
+        <CdtrAcct>
+          <Id>
+            <IBAN>DE06123456780000000005</IBAN>
+          </Id>
+        </CdtrAcct>
+        <Purp>
+          <Cd>SALA</Cd>
+        </Purp>
+        <RmtInf>
+          <Ustrd>Gehalt November</Ustrd>
+        </RmtInf>
+      </CdtTrfTxInf>
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>

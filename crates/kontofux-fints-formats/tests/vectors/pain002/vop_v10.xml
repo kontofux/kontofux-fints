@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic VOP status report in pain.002.001.10 (DFUE agreement, appendix 3, 2.2.6): one transaction per result type. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.002.001.10">
+  <CstmrPmtStsRpt>
+    <GrpHdr>
+      <MsgId>VOP-2026-11-17-1</MsgId>
+      <CreDtTm>2026-11-17T16:00:00</CreDtTm>
+    </GrpHdr>
+    <OrgnlGrpInfAndSts>
+      <OrgnlMsgId>MSG-2026-11-17-2</OrgnlMsgId>
+      <OrgnlMsgNmId>pain.001.001.09</OrgnlMsgNmId>
+    </OrgnlGrpInfAndSts>
+    <OrgnlPmtInfAndSts>
+      <OrgnlPmtInfId>PMTINF-0002</OrgnlPmtInfId>
+      <TxInfAndSts>
+        <OrgnlEndToEndId>VOP-1</OrgnlEndToEndId>
+        <TxSts>RCVC</TxSts>
+        <OrgnlTxRef>
+          <Cdtr>
+            <Pty>
+              <Nm>Erika Mustermann</Nm>
+            </Pty>
+          </Cdtr>
+          <CdtrAcct>
+            <Id>
+              <IBAN>DE33123456780000000004</IBAN>
+            </Id>
+          </CdtrAcct>
+        </OrgnlTxRef>
+      </TxInfAndSts>
+      <TxInfAndSts>
+        <OrgnlEndToEndId>VOP-2</OrgnlEndToEndId>
+        <TxSts>RVMC</TxSts>
+        <StsRsnInf>
+          <AddtlInf>Erika Mustermann-Musterfrau geb. Beispiel, Inhaberin des Einzelunternehmens Mustermann Feinkost und Weinh</AddtlInf>
+          <AddtlInf>andel</AddtlInf>
+        </StsRsnInf>
+        <OrgnlTxRef>
+          <Cdtr>
+            <Pty>
+              <Nm>Erika Musterman</Nm>
+            </Pty>
+          </Cdtr>
+          <CdtrAcct>
+            <Id>
+              <IBAN>DE33123456780000000004</IBAN>
+            </Id>
+          </CdtrAcct>
+        </OrgnlTxRef>
+      </TxInfAndSts>
+      <TxInfAndSts>
+        <OrgnlEndToEndId>VOP-3</OrgnlEndToEndId>
+        <TxSts>RVNM</TxSts>
+        <OrgnlTxRef>
+          <Cdtr>
+            <Pty>
+              <Nm>Max Beispiel</Nm>
+            </Pty>
+          </Cdtr>
+          <CdtrAcct>
+            <Id>
+              <IBAN>DE33123456780000000004</IBAN>
+            </Id>
+          </CdtrAcct>
+        </OrgnlTxRef>
+      </TxInfAndSts>
+      <TxInfAndSts>
+        <OrgnlEndToEndId>VOP-4</OrgnlEndToEndId>
+        <TxSts>RVNA</TxSts>
+        <StsRsnInf>
+          <Rsn>
+            <Cd>AG03</Cd>
+          </Rsn>
+          <AddtlInf>Zahlungsdienstleister nimmt nicht teil</AddtlInf>
+        </StsRsnInf>
+        <OrgnlTxRef>
+          <Cdtr>
+            <Pty>
+              <Nm>Erika Mustermann</Nm>
+            </Pty>
+          </Cdtr>
+          <CdtrAcct>
+            <Id>
+              <IBAN>DE33123456780000000004</IBAN>
+            </Id>
+          </CdtrAcct>
+        </OrgnlTxRef>
+      </TxInfAndSts>
+      <TxInfAndSts>
+        <OrgnlEndToEndId>VOP-5</OrgnlEndToEndId>
+        <TxSts>PDNG</TxSts>
+        <OrgnlTxRef>
+          <Cdtr>
+            <Pty>
+              <Nm>Erika Mustermann</Nm>
+            </Pty>
+          </Cdtr>
+          <CdtrAcct>
+            <Id>
+              <IBAN>DE33123456780000000004</IBAN>
+            </Id>
+          </CdtrAcct>
+        </OrgnlTxRef>
+      </TxInfAndSts>
+    </OrgnlPmtInfAndSts>
+  </CstmrPmtStsRpt>
+</Document>

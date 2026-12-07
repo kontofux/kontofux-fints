@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A pain.002 version the reader does not support. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.002.001.05">
+  <CstmrPmtStsRpt>
+    <GrpHdr>
+      <MsgId>PSR-V05</MsgId>
+      <CreDtTm>2026-11-17T16:05:00</CreDtTm>
+    </GrpHdr>
+  </CstmrPmtStsRpt>
+</Document>

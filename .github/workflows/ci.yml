@@ -1,0 +1,502 @@
+# Continuous integration. The cargo commands are the ones of
+# CONTRIBUTING.md, "Checks". The branch ruleset requires the job `ci-ok`
+# only, which fails if any required job failed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+  # The release workflow runs these checks before it builds a release.
+  workflow_call:
+  schedule:
+    # Daily: new RustSec advisories appear without any change here (job
+    # `advisories`).
+    - cron: "41 3 * * *"
+    # Weekly (Saturday): a long fuzz run (job `fuzz`).
+    - cron: "17 1 * * 6"
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request or branch cancels the older run.
+# The prefix differs from the release workflow's group, which calls this
+# workflow.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # The Rust release the checks build and test with, so a new stable
+  # release can't change a build unnoticed; raise it on purpose. The oldest
+  # supported releases are the crates' `rust-version` (job `msrv`).
+  RUST_TOOLCHAIN: "1.95.0"
+  # Every crate of the family, for the checks that must run per crate: in a
+  # workspace build, features are unified across the selected crates, so a
+  # crate's build without its default features is only seen on its own.
+  CRATES: "kontofux-fints-types kontofux-fints kontofux-fints-store-fs kontofux-fints-banks kontofux-fints-formats kontofux-fints-banking kontofux-fints-testkit kontofux-fints-http kontofux-fints-keys"
+  # The crates of the stable tier (crates/kontofux-fints/docs/API.md §2.3):
+  # semver applies to them, their public surface is kept in a snapshot.
+  # kontofux-fints-keys and kontofux-fints-testkit are tier 2.
+  STABLE_CRATES: "kontofux-fints-types kontofux-fints kontofux-fints-store-fs kontofux-fints-banks kontofux-fints-formats kontofux-fints-banking kontofux-fints-http"
+
+jobs:
+  checks:
+    name: Format, lints, tests, docs
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            fuzz
+          # Only the default branch writes the cache; pull requests read it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # xmllint, for the formats crate's validation of written documents
+      # against the ISO 20022 schemas. The schemas are not in the
+      # repository (their licences do not clearly allow it): where they are
+      # missing, those checks report "skipped" and pass
+      # (crates/kontofux-fints-formats/tests/conformance/support/xsd.rs).
+      - name: Install xmllint
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libxml2-utils
+
+      - name: Format
+        run: |
+          cargo fmt --all --check
+          cargo fmt --manifest-path fuzz/Cargo.toml --check
+
+      - name: Clippy (all features)
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      # What a consumer gets without choosing features.
+      - name: Clippy (default features)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Clippy (no default features, per crate)
+        run: |
+          for crate in $CRATES; do
+            cargo clippy -p "$crate" --all-targets --no-default-features --locked -- -D warnings
+          done
+
+      # The stable crates need none of the core's `unstable-*` features
+      # (API.md §2.4). A library build does not unify the features the test
+      # kit (a development dependency) enables, so this is the build an
+      # application gets. The core in both feature sets an application may
+      # choose; each companion with all of its own features.
+      - name: Stable crates without the unstable features
+        run: |
+          cargo clippy --lib --locked -p kontofux-fints -- -D warnings
+          cargo clippy --lib --locked -p kontofux-fints --no-default-features --features serde -- -D warnings
+          for crate in $STABLE_CRATES; do
+            [ "$crate" = kontofux-fints ] && continue
+            cargo clippy --lib --locked -p "$crate" --all-features -- -D warnings
+          done
+
+      - name: Test (all features)
+        run: cargo test --workspace --all-features --locked
+
+      - name: Test (no default features, per crate)
+        run: |
+          for crate in $CRATES; do
+            cargo test -p "$crate" --no-default-features --locked
+          done
+
+      # Every example, found on disk or in its manifest, not listed here:
+      # each runs its flow to the end against the mock bank of the testkit
+      # and never contacts a bank.
+      - name: Run examples
+        run: |
+          for file in crates/kontofux-fints/examples/*.rs crates/kontofux-fints-keys/examples/*.rs; do
+            crate=$(basename "$(dirname "$(dirname "$file")")")
+            cargo run -p "$crate" --example "$(basename "$file" .rs)" --locked
+          done
+          for example in $(sed -n 's/^name = "\(banking-[a-z-]*\)"$/\1/p' crates/kontofux-fints-banking/Cargo.toml); do
+            cargo run -p kontofux-fints-banking --all-features --example "$example" --locked
+          done
+
+      # All features, as docs.rs builds them; and each crate with its
+      # default features, where feature-gated items (the core's unstable
+      # tier among them) are absent and must not be linked.
+      - name: Documentation
+        run: |
+          cargo doc --workspace --no-deps --all-features --locked
+          for crate in $CRATES; do
+            cargo doc -p "$crate" --no-deps --locked
+          done
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+
+      # The fuzz crate is a workspace of its own (fuzz/README.md). Its
+      # harness builds and checks its golden stages on stable; the fuzzing
+      # itself needs nightly (job `fuzz`).
+      - name: Fuzz harness
+        run: |
+          cargo clippy --manifest-path fuzz/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path fuzz/Cargo.toml --lib --locked
+
+  # The platform-specific security code on the other platforms:
+  # certificate verification through the operating system
+  # (Security.framework, SChannel) with its trust tests, and the file
+  # store's locks, renames and permissions. Only the three crates that have
+  # such code, so the job stays short.
+  platforms:
+    name: Platform code (${{ matrix.os }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    env:
+      # aws-lc-sys: its prebuilt assembly on Windows instead of NASM.
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Test
+        run: cargo test -p kontofux-fints-http -p kontofux-fints-store-fs -p kontofux-fints-keys --all-features --locked
+
+  # Each crate builds and passes its tests with the oldest Rust it declares
+  # (`rust-version` in its Cargo.toml): 1.85 for all but
+  # kontofux-fints-store-fs, which needs 1.89 for the standard library's
+  # file locks, and kontofux-fints-keys, whose RustCrypto releases need
+  # 1.89. Each row tests the crates whose manifest declares its version,
+  # read from the manifests, so a raised `rust-version` without a row here
+  # fails the job instead of going untested.
+  msrv:
+    name: MSRV (Rust ${{ matrix.rust }})
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.85.0", "1.89.0"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust ${{ matrix.rust }}
+        env:
+          RUST: ${{ matrix.rust }}
+        run: |
+          rustup toolchain install "$RUST" --profile minimal
+          rustup default "$RUST"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Crates that declare this version
+        id: crates
+        env:
+          RUST: ${{ matrix.rust }}
+        run: |
+          packages=""
+          for manifest in crates/*/Cargo.toml; do
+            declared=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$manifest")
+            case "$declared" in
+              "${RUST%.0}") packages="$packages -p $(basename "$(dirname "$manifest")")" ;;
+              1.85|1.89) ;;
+              *) echo "::error file=$manifest::rust-version $declared has no row in the msrv job"; exit 1 ;;
+            esac
+          done
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        env:
+          PACKAGES: ${{ steps.crates.outputs.packages }}
+        run: |
+          # shellcheck disable=SC2086 # one word per `-p <crate>`
+          cargo test $PACKAGES --all-features --locked
+
+  # The public surface of every stable crate (API.md §2.1): `cargo
+  # public-api` writes it to `public-api.txt` next to the crate's manifest,
+  # and a difference to the committed file fails the job, so every change of
+  # the stable surface shows in review and is changed on purpose
+  # (CONTRIBUTING.md, "Public API"). cargo-public-api reads rustdoc JSON,
+  # which needs a nightly toolchain, pinned here with the tool. A crate
+  # without a committed snapshot only gets one generated (artifact
+  # `public-api`) and does not fail the job.
+  public-api:
+    name: Public API snapshots
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_PUBLIC_API_VERSION: "0.53.0"
+      PUBLIC_API_TOOLCHAIN: "nightly-2026-12-01"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust nightly and cargo-public-api
+        run: |
+          rustup toolchain install "$PUBLIC_API_TOOLCHAIN" --profile minimal
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          cargo +"$RUST_TOOLCHAIN" install --locked cargo-public-api --version "$CARGO_PUBLIC_API_VERSION"
+
+      # Default features: the stable tier only. `-ss` leaves out blanket
+      # and auto-trait implementations, which change with the standard
+      # library rather than with this code.
+      - name: Compare the snapshots
+        run: |
+          status=0
+          for crate in $STABLE_CRATES; do
+            snapshot="crates/$crate/public-api.txt"
+            committed=$(test -f "$snapshot" && echo yes || echo no)
+            cargo +"$PUBLIC_API_TOOLCHAIN" public-api -p "$crate" -ss > "$snapshot"
+            if [ "$committed" = yes ]; then
+              git diff --exit-code -- "$snapshot" || status=1
+            else
+              echo "::warning::$snapshot is not committed yet: take it from the artifact"
+            fi
+          done
+          exit "$status"
+
+      - name: Keep the generated snapshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-api
+          path: crates/*/public-api.txt
+          if-no-files-found: ignore
+
+  # Semver of the stable crates (API.md §2.1) against the newest release
+  # tag `v*` before this commit. While no release tag exists there is no
+  # baseline, and the job passes with a notice. A breaking change then
+  # needs a breaking version (CONTRIBUTING.md, "Public API"). The core is
+  # checked with the features an application may choose; the `unstable-*`
+  # features are left out on purpose.
+  semver:
+    name: Semver checks
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_SEMVER_CHECKS_VERSION: "0.52.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The baseline tag and its commit must be in the clone.
+          fetch-depth: 0
+
+      - name: Find the baseline
+        id: baseline
+        run: |
+          if tag=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null); then
+            echo "Comparing with $tag"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No release tag before this commit: semver checks skipped until the first release"
+          fi
+
+      - name: Install Rust and cargo-semver-checks
+        if: steps.baseline.outputs.tag != ''
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo install --locked cargo-semver-checks --version "$CARGO_SEMVER_CHECKS_VERSION"
+
+      - name: Check
+        if: steps.baseline.outputs.tag != ''
+        env:
+          BASELINE: ${{ steps.baseline.outputs.tag }}
+        run: |
+          cargo semver-checks check-release -p kontofux-fints --baseline-rev "$BASELINE" \
+            --only-explicit-features --features serde,getrandom
+          for crate in $STABLE_CRATES; do
+            [ "$crate" = kontofux-fints ] && continue
+            cargo semver-checks check-release -p "$crate" --baseline-rev "$BASELINE"
+          done
+
+  # Supply chain: licences, banned and duplicate crates, allowed sources
+  # (deny.toml). Deterministic for a given Cargo.lock, so it is required.
+  dependencies:
+    name: Dependencies (cargo-deny)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_DENY_VERSION: "0.22.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # cargo-deny from crates.io at a fixed version with its own lockfile,
+      # instead of a third-party action.
+      - name: Install cargo-deny
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          cargo +"$RUST_TOOLCHAIN" install --locked cargo-deny --version "$CARGO_DENY_VERSION"
+
+      # The fuzz crate is a workspace of its own with its own Cargo.lock
+      # (libfuzzer-sys and its tree), checked against the same rules.
+      - name: Check
+        run: |
+          cargo +"$RUST_TOOLCHAIN" deny check bans licenses sources
+          cargo +"$RUST_TOOLCHAIN" deny --manifest-path fuzz/Cargo.toml --config deny.toml check bans licenses sources
+
+  # RustSec advisories. A new advisory can appear at any time, unrelated to
+  # the change under review, so this job is not required: it runs daily and
+  # on every change, and a failure is a task for the maintainers.
+  advisories:
+    name: Advisories (cargo-deny)
+    if: github.event_name != 'schedule' || github.event.schedule == '41 3 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_DENY_VERSION: "0.22.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cargo-deny
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          cargo +"$RUST_TOOLCHAIN" install --locked cargo-deny --version "$CARGO_DENY_VERSION"
+
+      - name: Check
+        run: |
+          cargo +"$RUST_TOOLCHAIN" deny check advisories
+          cargo +"$RUST_TOOLCHAIN" deny --manifest-path fuzz/Cargo.toml --config deny.toml check advisories
+
+  # REUSE compliance: every file has a licence and a copyright notice
+  # (REUSE.toml, LICENSES/).
+  reuse:
+    name: Licensing (REUSE)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      REUSE_VERSION: "6.3.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reuse"
+          "$RUNNER_TEMP/reuse/bin/pip" install --quiet "reuse==$REUSE_VERSION"
+          "$RUNNER_TEMP/reuse/bin/reuse" lint
+
+  # Every fuzz target (ARCHITECTURE.md §17): 60 seconds each after every
+  # push to main, 10 minutes each in the weekly scheduled run; never on pull
+  # requests, because a finding is not necessarily caused by the change.
+  # The corpora are kept in the Actions cache, so each run continues from
+  # the last one; seed.sh adds the test vectors every time. cargo-fuzz needs
+  # a nightly toolchain (sanitizer flags), pinned like the stable one. A
+  # crash fails the job and its input is kept as an artifact.
+  fuzz:
+    name: Fuzz
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'schedule' && github.event.schedule == '17 1 * * 6')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CARGO_FUZZ_VERSION: "0.13.2"
+      FUZZ_TOOLCHAIN: "nightly-2026-12-01"
+      FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '600' || '60' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust nightly and cargo-fuzz
+        run: |
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          cargo +"$FUZZ_TOOLCHAIN" install --locked cargo-fuzz --version "$CARGO_FUZZ_VERSION"
+
+      # The newest corpora of any earlier run (a key is never reused, so
+      # every run saves its own).
+      - name: Restore the corpora
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-
+
+      - name: Seed the corpora
+        run: fuzz/seed.sh
+
+      - name: Run every target
+        working-directory: fuzz
+        run: |
+          for target in $(cargo +"$FUZZ_TOOLCHAIN" fuzz list); do
+            echo "::group::$target"
+            cargo +"$FUZZ_TOOLCHAIN" fuzz run "$target" -- \
+              -max_total_time="$FUZZ_SECONDS" -rss_limit_mb=2048 -timeout=10
+            echo "::endgroup::"
+          done
+
+      # Also after a crash: what was found up to it is not lost.
+      - name: Save the corpora
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+
+  # The one status check the branch ruleset requires. Skipped jobs (on
+  # events they don't run for) count as passed.
+  ci-ok:
+    name: CI result
+    if: always()
+    needs: [checks, platforms, msrv, public-api, semver, dependencies, reuse]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a required job failed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) exit 1 ;;
+          esac

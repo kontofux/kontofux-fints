@@ -1,0 +1,64 @@
+# This manifest inherits nothing from a surrounding workspace. Its only path
+# dependency is the sibling crate `kontofux-fints`, named with a version as
+# well, so that the crate builds the same in this repository's workspace and
+# as a git dependency, and could be published (checked by
+# tests/independence.rs, see ../kontofux-fints/docs/ARCHITECTURE.md §6.1,
+# §16.5 and §16.6).
+[package]
+name = "kontofux-fints-keys"
+version = "0.0.0"
+edition = "2024"
+# Above the core's: the RustCrypto releases chosen below (README,
+# "Cryptography") need it (aes 0.9: 1.89, sha2 0.11: 1.88, rsa 0.10: 1.87).
+rust-version = "1.89"
+description = "RAH-10 key files for the kontofux-fints client library: software keys, their cryptography and a passphrase-protected file format"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-keys"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "rsa", "keyfile"]
+categories = ["cryptography", "finance"]
+publish = false
+
+# The whole cryptography of RAH-10 (README, "Cryptography"): RSA with
+# constant-time arithmetic and the raw operation RAH-10's zero padding needs
+# (`hazmat`), SHA-256, AES-256-CBC without padding (the ZKA padding is this
+# crate's), Argon2id and XChaCha20-Poly1305 for the file at rest. All
+# RustCrypto, without default features; randomness of a dialog comes from the
+# caller (`kontofux_fints::env::Entropy`), the key file's salt and nonces and
+# RSA blinding from the operating system through the core's `OsEntropy`.
+[dependencies]
+kontofux-fints = { version = "0.0.0", path = "../kontofux-fints", default-features = false, features = ["getrandom", "unstable-rah"] }
+rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "hazmat"] }
+sha2 = { version = "0.11", default-features = false, features = ["zeroize"] }
+aes = { version = "0.9", default-features = false, features = ["zeroize"] }
+cbc = { version = "0.2", default-features = false, features = ["zeroize"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+subtle = { version = "2.6", default-features = false }
+zeroize = "1.8"
+
+# Test support of the family: mock bank, fixed clock, counting entropy
+# (tests/api). A path without a version on purpose: Cargo drops such a
+# development dependency when the crate is packaged, so it never becomes a
+# requirement of a consumer.
+[dev-dependencies]
+kontofux-fints-testkit = { path = "../kontofux-fints-testkit" }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"

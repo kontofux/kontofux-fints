@@ -1,0 +1,55 @@
+# This manifest inherits nothing from a surrounding workspace. Its only path
+# dependency is the sibling crate `kontofux-fints`, named with a version as
+# well, so that the crate builds the same in this repository's workspace and
+# as a git dependency (checked by tests/independence.rs, see
+# ../kontofux-fints/docs/ARCHITECTURE.md §16.5, §16.6 and §17).
+[package]
+name = "kontofux-fints-testkit"
+version = "0.0.0"
+edition = "2024"
+# The same as the core's: the core's own tests use this crate.
+rust-version = "1.85"
+description = "Test support for the kontofux-fints crate family: scripted transport, mock bank, record and replay"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-testkit"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "testing"]
+categories = ["development-tools::testing"]
+publish = false
+
+[features]
+# `contract::transport_contract`: a TLS server on 127.0.0.1 with the fixed
+# test certificate authority in `src/contract/transport/pki`, for the tests
+# of a transport implementation. Off by default: the rest of the crate opens
+# no socket.
+transport-contract = ["dep:rustls"]
+
+[dependencies]
+# Without default features: a test that builds the core without them must
+# not get them back through this crate (feature unification). The mock bank
+# speaks the protocol and RAH-10, so it needs the core's tier-2 surface
+# (docs/API.md §2.4); the core's own tests get it through this crate.
+kontofux-fints = { version = "0.0.0", path = "../kontofux-fints", default-features = false, features = ["unstable-protocol", "unstable-rah"] }
+# The same TLS library and provider as the family's HTTPS transport.
+rustls = { version = "0.23.27", optional = true, default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics in library code, like the rest of the family: a test helper that
+# panics on bank input hides the failure it should report. Tests are exempt
+# through clippy.toml.
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"

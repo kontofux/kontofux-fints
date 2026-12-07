@@ -1,0 +1,289 @@
+pub mod kontofux_fints_banks
+pub use kontofux_fints_banks::BankCode
+pub use kontofux_fints_banks::Bic
+pub use kontofux_fints_banks::Date
+pub use kontofux_fints_banks::InvalidValue
+pub mod kontofux_fints_banks::format
+#[non_exhaustive] pub enum kontofux_fints_banks::format::DataKind
+pub kontofux_fints_banks::format::DataKind::Official
+pub kontofux_fints_banks::format::DataKind::Other
+pub kontofux_fints_banks::format::DataKind::Sample
+impl core::clone::Clone for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::DataKind
+impl core::cmp::PartialEq for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_banks::format::DataKind
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::DataKind
+#[non_exhaustive] pub enum kontofux_fints_banks::format::LoadError
+pub kontofux_fints_banks::format::LoadError::MissingDate
+pub kontofux_fints_banks::format::LoadError::NotRecognised
+pub kontofux_fints_banks::format::LoadError::TooLarge
+pub kontofux_fints_banks::format::LoadError::TooNew
+pub kontofux_fints_banks::format::LoadError::TooNew::found: u32
+pub kontofux_fints_banks::format::LoadError::TooNew::supported: u32
+impl core::clone::Clone for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::LoadError
+impl core::cmp::PartialEq for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::eq(&self, &Self) -> bool
+impl core::error::Error for kontofux_fints_banks::format::LoadError
+impl core::fmt::Debug for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::LoadError
+#[non_exhaustive] pub enum kontofux_fints_banks::format::SkipReason
+pub kontofux_fints_banks::format::SkipReason::Duplicate
+pub kontofux_fints_banks::format::SkipReason::Entry(kontofux_fints_banks::InvalidEntry)
+pub kontofux_fints_banks::format::SkipReason::Fields
+pub kontofux_fints_banks::format::SkipReason::LineTooLong
+pub kontofux_fints_banks::format::SkipReason::UnknownRecord
+impl core::clone::Clone for kontofux_fints_banks::format::SkipReason
+pub fn kontofux_fints_banks::format::SkipReason::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::SkipReason
+impl core::cmp::PartialEq for kontofux_fints_banks::format::SkipReason
+pub fn kontofux_fints_banks::format::SkipReason::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::format::SkipReason
+pub fn kontofux_fints_banks::format::SkipReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_banks::format::SkipReason
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::SkipReason
+pub struct kontofux_fints_banks::format::DataInfo
+impl kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::date(&self) -> kontofux_fints_types::date::Date
+pub fn kontofux_fints_banks::format::DataInfo::kind(&self) -> kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataInfo::new(kontofux_fints_banks::format::DataKind, kontofux_fints_types::date::Date) -> Self
+pub fn kontofux_fints_banks::format::DataInfo::sources(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_banks::format::DataInfo::with_source(self, &str) -> Self
+impl core::clone::Clone for kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::DataInfo
+impl core::cmp::PartialEq for kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::DataInfo
+#[non_exhaustive] pub struct kontofux_fints_banks::format::Limits
+pub kontofux_fints_banks::format::Limits::max_banks: usize
+pub kontofux_fints_banks::format::Limits::max_len: usize
+pub kontofux_fints_banks::format::Limits::max_line_len: usize
+pub kontofux_fints_banks::format::Limits::max_reported: usize
+impl core::clone::Clone for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::Limits
+impl core::cmp::PartialEq for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::default() -> Self
+impl core::fmt::Debug for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::Limits
+#[non_exhaustive] pub struct kontofux_fints_banks::format::Loaded
+pub kontofux_fints_banks::format::Loaded::directory: kontofux_fints_banks::Directory
+pub kontofux_fints_banks::format::Loaded::skipped: alloc::vec::Vec<kontofux_fints_banks::format::Skipped>
+pub kontofux_fints_banks::format::Loaded::skipped_total: usize
+impl core::clone::Clone for kontofux_fints_banks::format::Loaded
+pub fn kontofux_fints_banks::format::Loaded::clone(&self) -> Self
+impl core::fmt::Debug for kontofux_fints_banks::format::Loaded
+pub fn kontofux_fints_banks::format::Loaded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct kontofux_fints_banks::format::Skipped
+pub kontofux_fints_banks::format::Skipped::line: usize
+pub kontofux_fints_banks::format::Skipped::reason: kontofux_fints_banks::format::SkipReason
+impl core::clone::Clone for kontofux_fints_banks::format::Skipped
+pub fn kontofux_fints_banks::format::Skipped::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::Skipped
+impl core::cmp::PartialEq for kontofux_fints_banks::format::Skipped
+pub fn kontofux_fints_banks::format::Skipped::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::format::Skipped
+pub fn kontofux_fints_banks::format::Skipped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_banks::format::Skipped
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::Skipped
+pub const kontofux_fints_banks::format::FORMAT_VERSION: u32
+pub fn kontofux_fints_banks::format::parse(&[u8], &kontofux_fints_banks::format::Limits) -> core::result::Result<kontofux_fints_banks::format::Loaded, kontofux_fints_banks::format::LoadError>
+pub fn kontofux_fints_banks::format::write(&kontofux_fints_banks::Directory) -> alloc::string::String
+#[non_exhaustive] pub enum kontofux_fints_banks::DataKind
+pub kontofux_fints_banks::DataKind::Official
+pub kontofux_fints_banks::DataKind::Other
+pub kontofux_fints_banks::DataKind::Sample
+impl core::clone::Clone for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::DataKind
+impl core::cmp::PartialEq for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_banks::format::DataKind
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::DataKind
+#[non_exhaustive] pub enum kontofux_fints_banks::InvalidEntry
+pub kontofux_fints_banks::InvalidEntry::BankCode
+pub kontofux_fints_banks::InvalidEntry::Bic
+pub kontofux_fints_banks::InvalidEntry::ProtocolVersion
+pub kontofux_fints_banks::InvalidEntry::Text
+pub kontofux_fints_banks::InvalidEntry::Url
+impl core::clone::Clone for kontofux_fints_banks::InvalidEntry
+pub fn kontofux_fints_banks::InvalidEntry::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::InvalidEntry
+impl core::cmp::PartialEq for kontofux_fints_banks::InvalidEntry
+pub fn kontofux_fints_banks::InvalidEntry::eq(&self, &Self) -> bool
+impl core::error::Error for kontofux_fints_banks::InvalidEntry
+impl core::fmt::Debug for kontofux_fints_banks::InvalidEntry
+pub fn kontofux_fints_banks::InvalidEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_banks::InvalidEntry
+pub fn kontofux_fints_banks::InvalidEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_banks::InvalidEntry
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::InvalidEntry
+#[non_exhaustive] pub enum kontofux_fints_banks::LoadError
+pub kontofux_fints_banks::LoadError::MissingDate
+pub kontofux_fints_banks::LoadError::NotRecognised
+pub kontofux_fints_banks::LoadError::TooLarge
+pub kontofux_fints_banks::LoadError::TooNew
+pub kontofux_fints_banks::LoadError::TooNew::found: u32
+pub kontofux_fints_banks::LoadError::TooNew::supported: u32
+impl core::clone::Clone for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::LoadError
+impl core::cmp::PartialEq for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::eq(&self, &Self) -> bool
+impl core::error::Error for kontofux_fints_banks::format::LoadError
+impl core::fmt::Debug for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_banks::format::LoadError
+pub fn kontofux_fints_banks::format::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::LoadError
+#[non_exhaustive] pub enum kontofux_fints_banks::Service
+pub kontofux_fints_banks::Service::ChipCard
+pub kontofux_fints_banks::Service::KeyFile
+pub kontofux_fints_banks::Service::PinTan
+impl kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::name(self) -> &'static str
+impl core::clone::Clone for kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::Service
+impl core::cmp::Ord for kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_banks::Service
+pub fn kontofux_fints_banks::Service::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_banks::Service
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::Service
+pub struct kontofux_fints_banks::Bank
+impl kontofux_fints_banks::Bank
+pub fn kontofux_fints_banks::Bank::bank_code(&self) -> &kontofux_fints_types::bank::BankCode
+pub fn kontofux_fints_banks::Bank::bic(&self) -> core::option::Option<&kontofux_fints_types::bank::Bic>
+pub fn kontofux_fints_banks::Bank::location(&self) -> &str
+pub fn kontofux_fints_banks::Bank::name(&self) -> &str
+pub fn kontofux_fints_banks::Bank::new(kontofux_fints_types::bank::BankCode, &str) -> core::result::Result<Self, kontofux_fints_banks::InvalidEntry>
+pub fn kontofux_fints_banks::Bank::offers(&self, kontofux_fints_banks::Service) -> bool
+pub fn kontofux_fints_banks::Bank::pin_tan_url(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_banks::Bank::protocols(&self) -> &[kontofux_fints_banks::ProtocolVersion]
+pub fn kontofux_fints_banks::Bank::services(&self) -> &[kontofux_fints_banks::Service]
+pub fn kontofux_fints_banks::Bank::with_bic(self, kontofux_fints_types::bank::Bic) -> Self
+pub fn kontofux_fints_banks::Bank::with_location(self, &str) -> core::result::Result<Self, kontofux_fints_banks::InvalidEntry>
+pub fn kontofux_fints_banks::Bank::with_pin_tan_url(self, &str) -> core::result::Result<Self, kontofux_fints_banks::InvalidEntry>
+pub fn kontofux_fints_banks::Bank::with_protocols(self, impl core::iter::traits::collect::IntoIterator<Item = kontofux_fints_banks::ProtocolVersion>) -> Self
+pub fn kontofux_fints_banks::Bank::with_services(self, impl core::iter::traits::collect::IntoIterator<Item = kontofux_fints_banks::Service>) -> Self
+impl core::clone::Clone for kontofux_fints_banks::Bank
+pub fn kontofux_fints_banks::Bank::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::Bank
+impl core::cmp::PartialEq for kontofux_fints_banks::Bank
+pub fn kontofux_fints_banks::Bank::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::Bank
+pub fn kontofux_fints_banks::Bank::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::Bank
+pub struct kontofux_fints_banks::DataInfo
+impl kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::date(&self) -> kontofux_fints_types::date::Date
+pub fn kontofux_fints_banks::format::DataInfo::kind(&self) -> kontofux_fints_banks::format::DataKind
+pub fn kontofux_fints_banks::format::DataInfo::new(kontofux_fints_banks::format::DataKind, kontofux_fints_types::date::Date) -> Self
+pub fn kontofux_fints_banks::format::DataInfo::sources(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_banks::format::DataInfo::with_source(self, &str) -> Self
+impl core::clone::Clone for kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::DataInfo
+impl core::cmp::PartialEq for kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::format::DataInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::DataInfo
+pub struct kontofux_fints_banks::Directory
+impl kontofux_fints_banks::Directory
+pub fn kontofux_fints_banks::Directory::by_bank_code(&self, &kontofux_fints_types::bank::BankCode) -> core::option::Option<&kontofux_fints_banks::Bank>
+pub fn kontofux_fints_banks::Directory::by_bic(&self, &kontofux_fints_types::bank::Bic) -> alloc::vec::Vec<&kontofux_fints_banks::Bank>
+pub fn kontofux_fints_banks::Directory::embedded() -> Self
+pub fn kontofux_fints_banks::Directory::from_bytes(&[u8]) -> core::result::Result<kontofux_fints_banks::format::Loaded, kontofux_fints_banks::format::LoadError>
+pub fn kontofux_fints_banks::Directory::from_bytes_with(&[u8], &kontofux_fints_banks::format::Limits) -> core::result::Result<kontofux_fints_banks::format::Loaded, kontofux_fints_banks::format::LoadError>
+pub fn kontofux_fints_banks::Directory::info(&self) -> &kontofux_fints_banks::format::DataInfo
+pub fn kontofux_fints_banks::Directory::insert(&mut self, kontofux_fints_banks::Bank) -> core::option::Option<kontofux_fints_banks::Bank>
+pub fn kontofux_fints_banks::Directory::is_empty(&self) -> bool
+pub fn kontofux_fints_banks::Directory::iter(&self) -> core::slice::iter::Iter<'_, kontofux_fints_banks::Bank>
+pub fn kontofux_fints_banks::Directory::len(&self) -> usize
+pub fn kontofux_fints_banks::Directory::new(kontofux_fints_banks::format::DataInfo) -> Self
+pub fn kontofux_fints_banks::Directory::overlay(&mut self, kontofux_fints_banks::Directory)
+pub fn kontofux_fints_banks::Directory::search(&self, &str, usize) -> alloc::vec::Vec<&kontofux_fints_banks::Bank>
+pub fn kontofux_fints_banks::Directory::to_text(&self) -> alloc::string::String
+impl core::clone::Clone for kontofux_fints_banks::Directory
+pub fn kontofux_fints_banks::Directory::clone(&self) -> Self
+impl core::fmt::Debug for kontofux_fints_banks::Directory
+pub fn kontofux_fints_banks::Directory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::iter::traits::collect::IntoIterator for &'a kontofux_fints_banks::Directory
+pub type &'a kontofux_fints_banks::Directory::IntoIter = core::slice::iter::Iter<'a, kontofux_fints_banks::Bank>
+pub type &'a kontofux_fints_banks::Directory::Item = &'a kontofux_fints_banks::Bank
+pub fn &'a kontofux_fints_banks::Directory::into_iter(self) -> Self::IntoIter
+#[non_exhaustive] pub struct kontofux_fints_banks::Limits
+pub kontofux_fints_banks::Limits::max_banks: usize
+pub kontofux_fints_banks::Limits::max_len: usize
+pub kontofux_fints_banks::Limits::max_line_len: usize
+pub kontofux_fints_banks::Limits::max_reported: usize
+impl core::clone::Clone for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::format::Limits
+impl core::cmp::PartialEq for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::default() -> Self
+impl core::fmt::Debug for kontofux_fints_banks::format::Limits
+pub fn kontofux_fints_banks::format::Limits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::format::Limits
+#[non_exhaustive] pub struct kontofux_fints_banks::Loaded
+pub kontofux_fints_banks::Loaded::directory: kontofux_fints_banks::Directory
+pub kontofux_fints_banks::Loaded::skipped: alloc::vec::Vec<kontofux_fints_banks::format::Skipped>
+pub kontofux_fints_banks::Loaded::skipped_total: usize
+impl core::clone::Clone for kontofux_fints_banks::format::Loaded
+pub fn kontofux_fints_banks::format::Loaded::clone(&self) -> Self
+impl core::fmt::Debug for kontofux_fints_banks::format::Loaded
+pub fn kontofux_fints_banks::format::Loaded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct kontofux_fints_banks::ProtocolVersion(_)
+impl kontofux_fints_banks::ProtocolVersion
+pub const kontofux_fints_banks::ProtocolVersion::FINTS_3_0: Self
+pub const kontofux_fints_banks::ProtocolVersion::FINTS_4_1: Self
+pub const kontofux_fints_banks::ProtocolVersion::HBCI_2_2: Self
+pub fn kontofux_fints_banks::ProtocolVersion::new(u16) -> core::result::Result<Self, kontofux_fints_banks::InvalidEntry>
+pub fn kontofux_fints_banks::ProtocolVersion::number(self) -> u16
+impl core::clone::Clone for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banks::ProtocolVersion
+impl core::cmp::Ord for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_banks::ProtocolVersion
+pub fn kontofux_fints_banks::ProtocolVersion::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_banks::ProtocolVersion
+impl core::marker::StructuralPartialEq for kontofux_fints_banks::ProtocolVersion

@@ -1,0 +1,49 @@
+# A virtual workspace that only groups the crate family for building,
+# testing and one shared Cargo.lock. It defines no `[workspace.package]`,
+# `[workspace.dependencies]` or `[workspace.lints]` on purpose: every crate's
+# manifest is self-contained, so that each one builds the same as a git
+# dependency of an application, and could be published on its own
+# (crates/kontofux-fints/docs/ARCHITECTURE.md §16.5, §16.6; each crate's
+# tests/independence.rs checks this).
+[workspace]
+members = [
+    "crates/kontofux-fints-types",
+    "crates/kontofux-fints",
+    "crates/kontofux-fints-store-fs",
+    "crates/kontofux-fints-banks",
+    "crates/kontofux-fints-formats",
+    "crates/kontofux-fints-banking",
+    "crates/kontofux-fints-testkit",
+    "crates/kontofux-fints-http",
+    "crates/kontofux-fints-keys",
+]
+# The fuzz targets (fuzz/README.md) need nightly and cargo-fuzz; they are a
+# workspace of their own and never part of a normal build.
+exclude = ["fuzz"]
+# The resolver of edition 2024, the crates' edition: dependency versions are
+# chosen to suit the oldest `rust-version` of the members (1.85), so the
+# lock file builds with it.
+resolver = "3"
+
+# The RSA, Argon2 and AEAD code of kontofux-fints-keys is far too slow
+# unoptimised for its tests (RSA key generation, a 64 MiB Argon2id): these
+# dependencies are optimised in test and debug builds of the workspace too.
+# A consumer's own profile decides for its builds.
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+[profile.dev.package.crypto-primes]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+[profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.poly1305]
+opt-level = 3

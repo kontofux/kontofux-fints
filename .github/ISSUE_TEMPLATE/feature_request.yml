@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest a business transaction, format or API change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The problem from the application's or user's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it could work. For protocol features, the specification section (for example [Messages C.10.2.1]) or the bank behaviour it relies on.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

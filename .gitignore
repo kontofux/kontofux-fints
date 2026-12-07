@@ -1,0 +1,23 @@
+# Build output of cargo
+/target/
+
+# Backup files of rustfmt
+**/*.rs.bk
+
+# Mutation-testing output (cargo mutants)
+**/mutants.out*/
+
+# Stack traces rustc writes on an internal compiler error
+rustc-ice-*.txt
+
+# Editors and file managers
+*~
+.directory
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# FinTS specification documents (copyright Die Deutsche Kreditwirtschaft,
+# downloaded from fints.org for local reference only; never commit them)
+/spec/

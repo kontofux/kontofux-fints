@@ -1,0 +1,59 @@
+# This manifest inherits nothing from a surrounding workspace. Its only path
+# dependency is the optional sibling crate `kontofux-fints`, named with a version as
+# well, so that the crate builds the same in this repository's workspace and
+# as a git dependency, and could be published (checked by
+# tests/independence.rs, see ../kontofux-fints/docs/ARCHITECTURE.md §16.5 and §16.6).
+[package]
+name = "kontofux-fints-formats"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Readers and writers for the documents German online banking carries: MT940/MT942, camt.052/053, pain.001, pain.008, pain.002, MT 535/536/502/513/515"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-formats"
+readme = "README.md"
+keywords = ["sepa", "camt", "mt940", "pain", "iso20022"]
+categories = ["finance", "parser-implementations", "encoding"]
+publish = false
+
+[features]
+default = ["xml"]
+# The ISO 20022 formats (camt, pain) and the detection of their schemas.
+# Without it the crate reads MT940/MT942 only and depends on the value types only.
+xml = ["dep:quick-xml"]
+# `bridge`: conversions from and to the payload types of the `kontofux-fints` protocol
+# library. Off by default: the formats are useful without FinTS. Needs the
+# XML formats, because the bridge reads camt and writes pain.
+kontofux-fints = ["dep:kontofux-fints", "xml"]
+
+[dependencies]
+# The family's value types (Decimal, Amount, Iban, Date, …), shared with the
+# protocol library and re-exported in `types`; no dependencies of its own.
+kontofux-fints-types = { version = "0.0.0", path = "../kontofux-fints-types" }
+quick-xml = { version = "0.41", default-features = false, optional = true }
+kontofux-fints = { version = "0.0.0", path = "../kontofux-fints", default-features = false, optional = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

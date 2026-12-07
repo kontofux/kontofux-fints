@@ -1,0 +1,303 @@
+pub mod kontofux_fints_types
+#[non_exhaustive] pub enum kontofux_fints_types::InvalidReason
+pub kontofux_fints_types::InvalidReason::Checksum
+pub kontofux_fints_types::InvalidReason::Empty
+pub kontofux_fints_types::InvalidReason::InvalidCharacter
+pub kontofux_fints_types::InvalidReason::Malformed
+pub kontofux_fints_types::InvalidReason::OutOfRange
+pub kontofux_fints_types::InvalidReason::TooLong
+pub kontofux_fints_types::InvalidReason::TooLong::max: usize
+pub kontofux_fints_types::InvalidReason::WrongLength
+impl core::clone::Clone for kontofux_fints_types::InvalidReason
+pub fn kontofux_fints_types::InvalidReason::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::InvalidReason
+impl core::cmp::PartialEq for kontofux_fints_types::InvalidReason
+pub fn kontofux_fints_types::InvalidReason::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_types::InvalidReason
+pub fn kontofux_fints_types::InvalidReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_types::InvalidReason
+impl core::marker::StructuralPartialEq for kontofux_fints_types::InvalidReason
+pub enum kontofux_fints_types::Weekday
+pub kontofux_fints_types::Weekday::Friday
+pub kontofux_fints_types::Weekday::Monday
+pub kontofux_fints_types::Weekday::Saturday
+pub kontofux_fints_types::Weekday::Sunday
+pub kontofux_fints_types::Weekday::Thursday
+pub kontofux_fints_types::Weekday::Tuesday
+pub kontofux_fints_types::Weekday::Wednesday
+impl kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::is_weekend(self) -> bool
+impl core::clone::Clone for kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Weekday
+impl core::cmp::Ord for kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Weekday::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_types::Weekday
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Weekday
+pub struct kontofux_fints_types::Amount
+pub kontofux_fints_types::Amount::currency: kontofux_fints_types::Currency
+pub kontofux_fints_types::Amount::value: kontofux_fints_types::Decimal
+impl kontofux_fints_types::Amount
+pub fn kontofux_fints_types::Amount::checked_add(&self, &Self) -> core::option::Option<Self>
+pub fn kontofux_fints_types::Amount::checked_sub(&self, &Self) -> core::option::Option<Self>
+pub fn kontofux_fints_types::Amount::eur(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub const fn kontofux_fints_types::Amount::is_negative(&self) -> bool
+pub const fn kontofux_fints_types::Amount::negated(&self) -> Self
+pub const fn kontofux_fints_types::Amount::new(kontofux_fints_types::Decimal, kontofux_fints_types::Currency) -> Self
+impl core::clone::Clone for kontofux_fints_types::Amount
+pub fn kontofux_fints_types::Amount::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Amount
+impl core::cmp::PartialEq for kontofux_fints_types::Amount
+pub fn kontofux_fints_types::Amount::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_types::Amount
+pub fn kontofux_fints_types::Amount::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Amount
+pub fn kontofux_fints_types::Amount::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Amount
+pub fn kontofux_fints_types::Amount::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_types::Amount
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Amount
+pub struct kontofux_fints_types::BankCode
+impl kontofux_fints_types::BankCode
+pub const kontofux_fints_types::BankCode::GERMANY: u16
+pub const kontofux_fints_types::BankCode::MAX_CODE_LENGTH: usize
+pub fn kontofux_fints_types::BankCode::code(&self) -> &str
+pub fn kontofux_fints_types::BankCode::country(&self) -> u16
+pub fn kontofux_fints_types::BankCode::germany(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::BankCode::new(u16, &str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+impl core::clone::Clone for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::BankCode
+impl core::cmp::Ord for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::BankCode
+pub fn kontofux_fints_types::BankCode::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for kontofux_fints_types::BankCode
+pub struct kontofux_fints_types::Bic(_)
+impl kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::as_str(&self) -> &str
+pub fn kontofux_fints_types::Bic::country(&self) -> &str
+pub fn kontofux_fints_types::Bic::institution(&self) -> &str
+pub fn kontofux_fints_types::Bic::office(&self) -> &str
+pub fn kontofux_fints_types::Bic::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+impl core::clone::Clone for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Bic
+impl core::cmp::Ord for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Bic
+pub fn kontofux_fints_types::Bic::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Bic
+impl core::str::traits::FromStr for kontofux_fints_types::Bic
+pub type kontofux_fints_types::Bic::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Bic::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct kontofux_fints_types::Currency(_)
+impl kontofux_fints_types::Currency
+pub const kontofux_fints_types::Currency::EUR: Self
+pub fn kontofux_fints_types::Currency::as_str(&self) -> &str
+pub fn kontofux_fints_types::Currency::new(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+impl core::clone::Clone for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Currency
+impl core::cmp::Ord for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Currency
+pub fn kontofux_fints_types::Currency::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_types::Currency
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Currency
+impl core::str::traits::FromStr for kontofux_fints_types::Currency
+pub type kontofux_fints_types::Currency::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Currency::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct kontofux_fints_types::Date
+impl kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::checked_add_days(self, i64) -> core::option::Option<Self>
+pub fn kontofux_fints_types::Date::day(self) -> u8
+pub fn kontofux_fints_types::Date::days_until(self, Self) -> i64
+pub fn kontofux_fints_types::Date::month(self) -> u8
+pub fn kontofux_fints_types::Date::new(u16, u8, u8) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Date::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Date::weekday(self) -> kontofux_fints_types::Weekday
+pub fn kontofux_fints_types::Date::year(self) -> u16
+impl core::clone::Clone for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Date
+impl core::cmp::Ord for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Date
+pub fn kontofux_fints_types::Date::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_types::Date
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Date
+impl core::str::traits::FromStr for kontofux_fints_types::Date
+pub type kontofux_fints_types::Date::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Date::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct kontofux_fints_types::Decimal
+impl kontofux_fints_types::Decimal
+pub const kontofux_fints_types::Decimal::MAX_SCALE: u8
+pub const kontofux_fints_types::Decimal::ZERO: Self
+pub const fn kontofux_fints_types::Decimal::abs(self) -> Self
+pub fn kontofux_fints_types::Decimal::checked_add(self, Self) -> core::option::Option<Self>
+pub fn kontofux_fints_types::Decimal::checked_sub(self, Self) -> core::option::Option<Self>
+pub const fn kontofux_fints_types::Decimal::is_negative(self) -> bool
+pub const fn kontofux_fints_types::Decimal::is_zero(self) -> bool
+pub const fn kontofux_fints_types::Decimal::mantissa(self) -> i64
+pub const fn kontofux_fints_types::Decimal::negated(self) -> Self
+pub const fn kontofux_fints_types::Decimal::new(i64, u8) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Decimal::normalized(self) -> Self
+pub fn kontofux_fints_types::Decimal::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Decimal::rescale(self, u8) -> core::option::Option<Self>
+pub const fn kontofux_fints_types::Decimal::scale(self) -> u8
+pub fn kontofux_fints_types::Decimal::to_minor_units(self, u8) -> core::option::Option<i64>
+impl core::clone::Clone for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Decimal
+impl core::cmp::Ord for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Decimal
+pub fn kontofux_fints_types::Decimal::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::marker::Copy for kontofux_fints_types::Decimal
+impl core::str::traits::FromStr for kontofux_fints_types::Decimal
+pub type kontofux_fints_types::Decimal::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Decimal::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct kontofux_fints_types::Iban(_)
+impl kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::as_str(&self) -> &str
+pub fn kontofux_fints_types::Iban::country(&self) -> &str
+pub fn kontofux_fints_types::Iban::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Iban::to_print_form(&self) -> alloc::string::String
+impl core::clone::Clone for kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Iban
+impl core::cmp::Ord for kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Iban
+pub fn kontofux_fints_types::Iban::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Iban
+impl core::str::traits::FromStr for kontofux_fints_types::Iban
+pub type kontofux_fints_types::Iban::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Iban::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct kontofux_fints_types::InvalidValue
+impl kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::InvalidValue::kind(&self) -> &'static str
+pub const fn kontofux_fints_types::InvalidValue::new(&'static str, kontofux_fints_types::InvalidReason) -> Self
+pub fn kontofux_fints_types::InvalidValue::reason(&self) -> kontofux_fints_types::InvalidReason
+impl core::clone::Clone for kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::InvalidValue::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::InvalidValue
+impl core::cmp::PartialEq for kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::InvalidValue::eq(&self, &Self) -> bool
+impl core::error::Error for kontofux_fints_types::InvalidValue
+impl core::fmt::Debug for kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::InvalidValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::InvalidValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_types::InvalidValue
+pub struct kontofux_fints_types::Time
+impl kontofux_fints_types::Time
+pub const kontofux_fints_types::Time::END_OF_DAY: Self
+pub const kontofux_fints_types::Time::MIDNIGHT: Self
+pub fn kontofux_fints_types::Time::hour(self) -> u8
+pub fn kontofux_fints_types::Time::minute(self) -> u8
+pub fn kontofux_fints_types::Time::new(u8, u8, u8) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Time::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Time::second(self) -> u8
+impl core::clone::Clone for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Time
+impl core::cmp::Ord for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Time
+pub fn kontofux_fints_types::Time::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_types::Time
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Time
+impl core::str::traits::FromStr for kontofux_fints_types::Time
+pub type kontofux_fints_types::Time::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Time::from_str(&str) -> core::result::Result<Self, Self::Err>
+pub struct kontofux_fints_types::Timestamp
+impl kontofux_fints_types::Timestamp
+pub const kontofux_fints_types::Timestamp::EPOCH: Self
+pub fn kontofux_fints_types::Timestamp::date(self) -> kontofux_fints_types::Date
+pub const fn kontofux_fints_types::Timestamp::new(kontofux_fints_types::Date, kontofux_fints_types::Time) -> Self
+pub fn kontofux_fints_types::Timestamp::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Timestamp::time(self) -> kontofux_fints_types::Time
+impl core::clone::Clone for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_types::Timestamp
+impl core::cmp::Ord for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_types::Timestamp
+pub fn kontofux_fints_types::Timestamp::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_types::Timestamp
+impl core::marker::StructuralPartialEq for kontofux_fints_types::Timestamp
+impl core::str::traits::FromStr for kontofux_fints_types::Timestamp
+pub type kontofux_fints_types::Timestamp::Err = kontofux_fints_types::InvalidValue
+pub fn kontofux_fints_types::Timestamp::from_str(&str) -> core::result::Result<Self, Self::Err>

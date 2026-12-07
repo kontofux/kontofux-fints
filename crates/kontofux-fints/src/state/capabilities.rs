@@ -1,0 +1,201 @@
+//! What the bank offers the user, asked in banking terms instead of
+//! segment versions (docs/API.md §5.3).
+//!
+//! The answers come from the parameter data in the state: the bank's
+//! catalogue of transactions (BPD, Formals D.6), whether each needs a TAN
+//! (`HIPINS`, PINTAN B.8.1) and what the user parameter data permit for an
+//! account (UPD, Formals E). A new segment version is an internal mapping:
+//! it never changes these types.
+
+use super::{AccessState, Account, ParametersAge, Permission};
+use crate::types::SegmentId;
+
+/// A banking service, independent of the segments that carry it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Service {
+    /// The balance of an account (`HKSAL`).
+    Balance,
+    /// The transactions of an account (`HKKAZ`, `HKCAZ`).
+    Statement,
+    /// A SEPA credit transfer (`HKCCS`).
+    Transfer,
+    /// An instant credit transfer (`HKIPZ`).
+    InstantTransfer,
+    /// The status of an instant credit transfer (`HKIPS`).
+    InstantStatus,
+    /// A credit transfer on a later date (`HKCSE`).
+    ScheduledTransfer,
+    /// Several credit transfers as one batch (`HKCCM`).
+    BatchTransfer,
+    /// Several instant credit transfers as one batch (`HKIPM`).
+    InstantBatchTransfer,
+    /// Standing orders: list and create (`HKCDB`, `HKCDE`).
+    StandingOrders,
+    /// SEPA core direct debits (`HKDSE`, `HKDME`).
+    DirectDebitCore,
+    /// SEPA business-to-business direct debits (`HKBSE`, `HKBME`).
+    DirectDebitB2b,
+    /// Electronic account statements (`HKEKA`, `HKEKP`).
+    ElectronicStatements,
+    /// The securities of a depot (`HKWPD`).
+    Securities,
+    /// The list of the user's TAN media (`HKTAB`).
+    TanMedia,
+    /// Changing the PIN (`HKPAE`).
+    PinChange,
+}
+
+impl Service {
+    /// The request segments that carry the service; it is offered if the
+    /// bank offers one of them.
+    fn segments(self) -> impl Iterator<Item = SegmentId> {
+        let names: &[&'static str] = match self {
+            Self::Balance => &["HKSAL"],
+            Self::Statement => &["HKKAZ", "HKCAZ"],
+            Self::Transfer => &["HKCCS"],
+            Self::InstantTransfer => &["HKIPZ"],
+            Self::InstantStatus => &["HKIPS"],
+            Self::ScheduledTransfer => &["HKCSE"],
+            Self::BatchTransfer => &["HKCCM"],
+            Self::InstantBatchTransfer => &["HKIPM"],
+            Self::StandingOrders => &["HKCDB", "HKCDE"],
+            Self::DirectDebitCore => &["HKDSE", "HKDME"],
+            Self::DirectDebitB2b => &["HKBSE", "HKBME"],
+            Self::ElectronicStatements => &["HKEKA", "HKEKP"],
+            Self::Securities => &["HKWPD"],
+            Self::TanMedia => &["HKTAB"],
+            Self::PinChange => &["HKPAE"],
+        };
+        names.iter().map(|name| SegmentId::from_static(name))
+    }
+}
+
+/// The document format of account transactions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum StatementFormat {
+    /// SWIFT MT940/MT942 (`HKKAZ`).
+    Mt940,
+    /// ISO 20022 camt.052 (`HKCAZ`).
+    Camt,
+}
+
+/// Whether a service needs a TAN ("TAN erforderlich" of `HIPINS`, PINTAN
+/// B.8.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TanNeed {
+    /// Every use needs a TAN or an approval.
+    Required,
+    /// The bank parameter data exempt the service from a TAN. A bank may
+    /// still ask for one (it decides per use, PSD2 exemptions).
+    NotRequired,
+    /// The parameter data do not say, or the segments of the service say
+    /// different things.
+    Unknown,
+}
+
+/// Whether the user can use a service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Availability {
+    /// The bank offers it (and, for an account, the UPD permit it).
+    Offered {
+        /// Whether it needs a TAN.
+        tan: TanNeed,
+    },
+    /// The bank does not offer it, or the UPD rule it out for the account
+    /// ("UPD-Verwendung" 0). The library refuses it before sending.
+    NotOffered,
+    /// The bank offers it, but the UPD do not say whether the account may
+    /// use it ("UPD-Verwendung" 1, or an account the UPD do not list): the
+    /// library sends it and the bank decides.
+    BankDecides,
+}
+
+/// The capabilities of an access, read from its parameter data
+/// ([`AccessState::capabilities`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Capabilities<'a> {
+    state: &'a AccessState,
+}
+
+impl AccessState {
+    /// What the bank offers the user, from the parameter data held. Before
+    /// the first parameter data every service is
+    /// [`Availability::NotOffered`].
+    pub fn capabilities(&self) -> Capabilities<'_> {
+        Capabilities { state: self }
+    }
+}
+
+impl<'a> Capabilities<'a> {
+    /// The access state the answers come from.
+    pub(super) fn state(&self) -> &'a AccessState {
+        self.state
+    }
+}
+
+impl Capabilities<'_> {
+    /// Whether `service` can be used, for `account` if given.
+    pub fn service(&self, service: Service, account: Option<&Account>) -> Availability {
+        let offered: Vec<SegmentId> = service.segments().filter(|id| self.offers(*id)).collect();
+        if offered.is_empty() {
+            return Availability::NotOffered;
+        }
+        let tan = self.tan_need(&offered);
+        let Some(account) = account else { return Availability::Offered { tan } };
+        let permissions = offered.iter().map(|segment| account.permission(*segment));
+        let best = permissions.fold(Permission::NotPermitted, |best, permission| match (best, permission) {
+            (Permission::Permitted, _) | (_, Permission::Permitted) => Permission::Permitted,
+            (Permission::BankDecides, _) | (_, Permission::BankDecides) => Permission::BankDecides,
+            _ => Permission::NotPermitted,
+        });
+        match best {
+            Permission::Permitted => Availability::Offered { tan },
+            Permission::BankDecides => Availability::BankDecides,
+            Permission::NotPermitted => Availability::NotOffered,
+        }
+    }
+
+    /// Whether the bank offers the Verification of Payee (`HKVPP`, VOP
+    /// C.10.7.1.1).
+    pub fn payee_verification(&self) -> Availability {
+        let segment = SegmentId::from_static("HKVPP");
+        match self.offers(segment) {
+            true => Availability::Offered { tan: self.tan_need(&[segment]) },
+            false => Availability::NotOffered,
+        }
+    }
+
+    /// When the parameter data were received: what decides whether fresh
+    /// ones are due.
+    pub fn parameters_age(&self) -> ParametersAge {
+        self.state.parameters_age()
+    }
+
+    /// Whether the bank offers a version of `segment` that this library
+    /// implements: a bank that offers only another version is not shown as
+    /// offering the service, which the call would refuse with
+    /// `NotOffered`.
+    fn offers(&self, segment: SegmentId) -> bool {
+        self.state.bank().is_some_and(|bank| {
+            bank.catalog().versions(segment).any(|version| crate::v3::segment::registry::is_known(segment, version))
+        })
+    }
+
+    /// The TAN need the offered segments agree on.
+    fn tan_need(&self, segments: &[SegmentId]) -> TanNeed {
+        let Some(bank) = self.state.bank() else { return TanNeed::Unknown };
+        let mut needs = segments.iter().map(|segment| bank.tan_required(*segment));
+        let first = needs.next().flatten();
+        match first {
+            Some(required) if needs.all(|need| need == Some(required)) => match required {
+                true => TanNeed::Required,
+                false => TanNeed::NotRequired,
+            },
+            _ => TanNeed::Unknown,
+        }
+    }
+}

@@ -1,0 +1,5 @@
+# Built by fuzz/seed.sh from the test vectors, and libFuzzer's output.
+/corpus/
+/artifacts/
+/coverage/
+/target/

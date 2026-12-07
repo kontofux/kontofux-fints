@@ -1,0 +1,19 @@
+pub mod kontofux_fints_store_fs
+pub struct kontofux_fints_store_fs::FileStore
+impl kontofux_fints_store_fs::FileStore
+pub fn kontofux_fints_store_fs::FileStore::directory(&self) -> &std::path::Path
+pub fn kontofux_fints_store_fs::FileStore::open(impl core::convert::Into<std::path::PathBuf>) -> core::result::Result<Self, kontofux_fints::store::Error>
+pub fn kontofux_fints_store_fs::FileStore::record_path(&self, &kontofux_fints::setup::access::AccessId) -> std::path::PathBuf
+pub fn kontofux_fints_store_fs::FileStore::remove(&mut self, &kontofux_fints::setup::access::AccessId) -> core::result::Result<bool, kontofux_fints::store::Error>
+pub fn kontofux_fints_store_fs::FileStore::with_max_record_len(self, u64) -> Self
+impl core::clone::Clone for kontofux_fints_store_fs::FileStore
+pub fn kontofux_fints_store_fs::FileStore::clone(&self) -> Self
+impl core::fmt::Debug for kontofux_fints_store_fs::FileStore
+pub fn kontofux_fints_store_fs::FileStore::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl kontofux_fints::blocking::Store for kontofux_fints_store_fs::FileStore
+pub fn kontofux_fints_store_fs::FileStore::load(&mut self, &kontofux_fints::setup::access::AccessId) -> core::result::Result<core::option::Option<kontofux_fints::store::Record>, kontofux_fints::store::Error>
+pub fn kontofux_fints_store_fs::FileStore::replace(&mut self, &kontofux_fints::setup::access::AccessId, core::option::Option<kontofux_fints::store::Generation>, &kontofux_fints::store::Record, kontofux_fints::store::Durability) -> core::result::Result<(), kontofux_fints::store::Error>
+pub const kontofux_fints_store_fs::DEFAULT_MAX_RECORD_LEN: u64
+pub fn kontofux_fints_store_fs::create_private_directory(&std::path::Path) -> core::io::error::Result<()>
+pub fn kontofux_fints_store_fs::read_bounded(&std::path::Path, u64) -> core::io::error::Result<alloc::vec::Vec<u8>>
+pub fn kontofux_fints_store_fs::write_private_atomic(&std::path::Path, &[u8]) -> core::io::error::Result<()>

@@ -1,0 +1,55 @@
+name: Bank compatibility report
+description: How the library behaves with a particular bank (works, fails or deviates).
+labels: ["bank compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you: reports from real banks are the evidence this project lacks most.
+        **Never post** PINs, TANs, logins, account numbers, real IBANs, names, amounts, product registration numbers or unredacted wire traces (feature `unredacted-trace`).
+        Anything you paste here is public. Use a trace at `TraceLevel::Redacted` only, and remove personal data from it first.
+        Using the library with a real account is at your own risk.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank
+      description: Name of the bank, and its bank group if known (Sparkasse, Volksbank/Atruvia, …). No account data.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Revision
+      description: The commit or tag of kontofux-fints.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works as documented
+        - Fails
+        - Works with deviations
+    validations:
+      required: true
+  - type: textarea
+    id: operations
+    attributes:
+      label: Operations tried
+      description: For example login, accounts, balance, transactions (MT940 or camt), transfer; the TAN method (pushTAN, chipTAN, decoupled, …).
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened
+      description: Error values, return codes and texts the bank sent (codes like 9050, 3920), redacted trace excerpts.
+      render: text
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data check
+      options:
+        - label: This report contains no credentials, no account data, no personal data and no unredacted trace.
+          required: true

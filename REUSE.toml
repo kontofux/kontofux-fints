@@ -1,0 +1,23 @@
+version = 1
+SPDX-PackageName = "kontofux-fints"
+SPDX-PackageDownloadLocation = "https://github.com/kontofux/kontofux-fints"
+
+# Everything in the repository: code, documentation, the synthetic test
+# vectors, the synthetic bank sample and the configuration.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2025-2026 The Kontofux contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Not covered: the example messages transcribed from the specifications of
+# Die Deutsche Kreditwirtschaft (test vectors named `spec_*`, `dk_*` or by
+# section number, such as `B.7.6-…`) are not part of the repository;
+# developers keep them locally (CONTRIBUTING.md, "Local-only specification
+# vectors").
+
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2014-2021 Coraline Ada Ehmke and the Contributor Covenant contributors <https://www.contributor-covenant.org>"
+SPDX-License-Identifier = "CC-BY-4.0"

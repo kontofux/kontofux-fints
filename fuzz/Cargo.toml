@@ -1,0 +1,177 @@
+# Fuzz targets of the kontofux-fints crate family (ARCHITECTURE.md §17), for
+# cargo-fuzz with libFuzzer. Not a member of the family's workspace (the
+# root Cargo.toml excludes it) and never part of a normal build: it needs a
+# nightly toolchain and cargo-fuzz. See README.md.
+[package]
+name = "kontofux-fints-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+kontofux-fints = { path = "../crates/kontofux-fints", default-features = false, features = ["unstable-protocol", "unstable-rah"] }
+kontofux-fints-formats = { path = "../crates/kontofux-fints-formats" }
+kontofux-fints-testkit = { path = "../crates/kontofux-fints-testkit" }
+# The companion crates' readers of untrusted bytes (src/companions.rs),
+# through their hidden `fuzzing` entry points where the reader is private.
+kontofux-fints-http = { path = "../crates/kontofux-fints-http" }
+kontofux-fints-keys = { path = "../crates/kontofux-fints-keys" }
+kontofux-fints-store-fs = { path = "../crates/kontofux-fints-store-fs" }
+# The prepared orders of the convenience crate, read from untrusted bytes
+# (src/prepared.rs).
+kontofux-fints-banking = { path = "../crates/kontofux-fints-banking" }
+# The stand-in cryptography of the RAH-10 target implements the core's
+# `Cryptography`, whose decryption hands out `Zeroizing` data.
+zeroize = "1.8"
+
+# A workspace of its own, with its own Cargo.lock.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "wire_parse"
+path = "fuzz_targets/wire_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "http_base64"
+path = "fuzz_targets/http_base64.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "segments"
+path = "fuzz_targets/segments.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "message_read"
+path = "fuzz_targets/message_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine_receive"
+path = "fuzz_targets/engine_receive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "persisted"
+path = "fuzz_targets/persisted.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "matrix_code"
+path = "fuzz_targets/matrix_code.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mt940"
+path = "fuzz_targets/mt940.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "camt"
+path = "fuzz_targets/camt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pain002"
+path = "fuzz_targets/pain002.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rah_open"
+path = "fuzz_targets/rah_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mt5xx"
+path = "fuzz_targets/mt5xx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "http_response"
+path = "fuzz_targets/http_response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "keyfile"
+path = "fuzz_targets/keyfile.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rah_crypto"
+path = "fuzz_targets/rah_crypto.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "store_record"
+path = "fuzz_targets/store_record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "segment_round_trip"
+path = "fuzz_targets/segment_round_trip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "writer_text"
+path = "fuzz_targets/writer_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pain_writer"
+path = "fuzz_targets/pain_writer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "prepared_order"
+path = "fuzz_targets/prepared_order.rs"
+test = false
+doc = false
+bench = false

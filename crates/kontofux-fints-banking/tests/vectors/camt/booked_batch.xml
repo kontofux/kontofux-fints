@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic camt.052.001.08, first page of a statement: a single booking and a batch booking the bank itemises (DFUE agreement appendix 3, 7.4 and 7.5). Delivered complete on its page (Messages C.2.3.1.1.1, E.7). -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08">
+  <BkToCstmrAcctRpt>
+    <GrpHdr>
+      <MsgId>TESTKIT-CAMT-1</MsgId>
+      <CreDtTm>2026-01-02T10:00:00+01:00</CreDtTm>
+    </GrpHdr>
+    <Rpt>
+      <Id>TESTKIT-RPT-1</Id>
+      <CreDtTm>2026-01-02T10:00:00+01:00</CreDtTm>
+      <Acct>
+        <Id><IBAN>DE89370400440532013000</IBAN></Id>
+        <Ccy>EUR</Ccy>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>PRCD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">1000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-01-01</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">910.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-01-02</Dt></Dt>
+      </Bal>
+      <Ntry>
+        <NtryRef>TESTKIT-REF-1</NtryRef>
+        <Amt Ccy="EUR">60.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-01-02</Dt></BookgDt>
+        <ValDt><Dt>2026-01-02</Dt></ValDt>
+        <AcctSvcrRef>TESTKIT-REF-1</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-SINGLE</EndToEndId></Refs>
+            <Amt Ccy="EUR">60.00</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr><Pty><Nm>Max Mustermann</Nm></Pty></Dbtr>
+              <DbtrAcct><Id><IBAN>DE84000000009876543210</IBAN></Id></DbtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Erstattung</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>TESTKIT-REF-2</NtryRef>
+        <Amt Ccy="EUR">150.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-01-02</Dt></BookgDt>
+        <ValDt><Dt>2026-01-02</Dt></ValDt>
+        <AcctSvcrRef>TESTKIT-REF-2</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>ICDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <Btch>
+            <MsgId>TESTKIT-BATCH</MsgId>
+            <NbOfTxs>2</NbOfTxs>
+            <TtlAmt Ccy="EUR">150.00</TtlAmt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+          </Btch>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-BATCH-1</EndToEndId></Refs>
+            <Amt Ccy="EUR">100.00</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Max Mustermann</Nm></Pty></Cdtr>
+              <CdtrAcct><Id><IBAN>DE84000000009876543210</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Miete Januar</Ustrd></RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-BATCH-2</EndToEndId></Refs>
+            <Amt Ccy="EUR">50.00</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Muster Stadtwerke</Nm></Pty></Cdtr>
+              <CdtrAcct><Id><IBAN>DE79000000001234567890</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Abschlag Januar</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Rpt>
+  </BkToCstmrAcctRpt>
+</Document>

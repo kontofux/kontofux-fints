@@ -1,0 +1,82 @@
+# This manifest inherits nothing from a surrounding workspace. Its path
+# dependencies are sibling crates of the family, each named with a version
+# as well, so that the crate builds the same in this repository's workspace
+# and as a git dependency, and could be published (checked by
+# tests/independence.rs, see ../kontofux-fints/docs/ARCHITECTURE.md §16.5 and §16.6).
+[package]
+name = "kontofux-fints-banking"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Accounts, balances, transactions and transfers in banking terms, on top of the kontofux-fints protocol library"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-banking"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "sepa"]
+categories = ["finance", "network-programming"]
+publish = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = []
+# `directory`: looking a bank up in the bank directory to fill in a setup.
+directory = ["dep:kontofux-fints-banks"]
+
+[dependencies]
+kontofux-fints = { version = "0.0.0", path = "../kontofux-fints" }
+kontofux-fints-formats = { version = "0.0.0", path = "../kontofux-fints-formats", features = ["kontofux-fints"] }
+kontofux-fints-banks = { version = "0.0.0", path = "../kontofux-fints-banks", optional = true }
+
+# Test support of the family: mock bank, memory store, fixed clock
+# (tests/api). A path without a version on purpose: Cargo drops such a
+# development dependency when the crate is packaged, so it never becomes a
+# requirement of a consumer.
+[dev-dependencies]
+kontofux-fints-testkit = { path = "../kontofux-fints-testkit" }
+
+# Named apart from the core's examples: in one workspace two examples of the
+# same name would be built to the same file.
+[[example]]
+name = "banking-setup"
+path = "examples/setup.rs"
+required-features = ["directory"]
+
+[[example]]
+name = "banking-read"
+path = "examples/read.rs"
+
+[[example]]
+name = "banking-transfer"
+path = "examples/transfer.rs"
+
+[[example]]
+name = "banking-scheduled"
+path = "examples/scheduled.rs"
+
+[[example]]
+name = "banking-services"
+path = "examples/services.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

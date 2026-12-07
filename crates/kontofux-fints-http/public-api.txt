@@ -1,0 +1,52 @@
+pub mod kontofux_fints_http
+pub use kontofux_fints_http::Delivery
+pub use kontofux_fints_http::Kind
+#[non_exhaustive] pub enum kontofux_fints_http::BuildError
+pub kontofux_fints_http::BuildError::ExtraRootsUnsupported
+pub kontofux_fints_http::BuildError::InvalidCertificate
+pub kontofux_fints_http::BuildError::InvalidCertificate::index: usize
+pub kontofux_fints_http::BuildError::InvalidTimeout
+pub kontofux_fints_http::BuildError::InvalidUrl
+pub kontofux_fints_http::BuildError::InvalidUserAgent
+pub kontofux_fints_http::BuildError::NoRoots
+pub kontofux_fints_http::BuildError::NotHttps
+pub kontofux_fints_http::BuildError::Verifier(alloc::boxed::Box<(dyn core::error::Error + core::marker::Send + core::marker::Sync + 'static)>)
+impl core::error::Error for kontofux_fints_http::BuildError
+pub fn kontofux_fints_http::BuildError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for kontofux_fints_http::BuildError
+pub fn kontofux_fints_http::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_http::BuildError
+pub fn kontofux_fints_http::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct kontofux_fints_http::Builder
+impl kontofux_fints_http::Builder
+pub const kontofux_fints_http::Builder::DEFAULT_CONNECT_TIMEOUT: core::time::Duration
+pub const kontofux_fints_http::Builder::DEFAULT_TIMEOUT: core::time::Duration
+pub const kontofux_fints_http::Builder::DEFAULT_USER_AGENT: &'static str
+pub fn kontofux_fints_http::Builder::build(self) -> core::result::Result<kontofux_fints_http::HttpsTransport, kontofux_fints_http::BuildError>
+pub fn kontofux_fints_http::Builder::connect_timeout(self, core::time::Duration) -> Self
+pub fn kontofux_fints_http::Builder::limits(self, &kontofux_fints::limits::Limits) -> Self
+pub fn kontofux_fints_http::Builder::root_certificate(self, impl core::convert::Into<alloc::vec::Vec<u8>>) -> Self
+pub fn kontofux_fints_http::Builder::timeout(self, core::time::Duration) -> Self
+pub fn kontofux_fints_http::Builder::user_agent(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints_http::Builder::without_platform_roots(self) -> Self
+impl core::clone::Clone for kontofux_fints_http::Builder
+pub fn kontofux_fints_http::Builder::clone(&self) -> Self
+impl core::fmt::Debug for kontofux_fints_http::Builder
+pub fn kontofux_fints_http::Builder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct kontofux_fints_http::HttpsTransport
+impl kontofux_fints_http::HttpsTransport
+pub fn kontofux_fints_http::HttpsTransport::builder(&str) -> kontofux_fints_http::Builder
+pub fn kontofux_fints_http::HttpsTransport::connect_timeout(&self) -> core::time::Duration
+pub fn kontofux_fints_http::HttpsTransport::max_message_len(&self) -> usize
+pub fn kontofux_fints_http::HttpsTransport::new(&str) -> core::result::Result<Self, kontofux_fints_http::BuildError>
+pub fn kontofux_fints_http::HttpsTransport::timeout(&self) -> core::time::Duration
+pub fn kontofux_fints_http::HttpsTransport::url(&self) -> &str
+impl core::clone::Clone for kontofux_fints_http::HttpsTransport
+pub fn kontofux_fints_http::HttpsTransport::clone(&self) -> Self
+impl core::fmt::Debug for kontofux_fints_http::HttpsTransport
+pub fn kontofux_fints_http::HttpsTransport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl kontofux_fints::blocking::Transport for kontofux_fints_http::HttpsTransport
+pub fn kontofux_fints_http::HttpsTransport::round_trip(&mut self, &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, kontofux_fints::transport::Error>
+pub fn kontofux_fints_http::HttpsTransport::round_trip_cancellable(&mut self, &[u8], &kontofux_fints::cancel::CancelToken) -> core::result::Result<alloc::vec::Vec<u8>, kontofux_fints::transport::Error>
+pub const kontofux_fints_http::CONTENT_TYPE: &str
+pub const kontofux_fints_http::MAX_HEAD_LEN: usize

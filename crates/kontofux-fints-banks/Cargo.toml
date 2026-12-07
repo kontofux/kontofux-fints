@@ -1,0 +1,49 @@
+# This manifest inherits nothing from a surrounding workspace. Its only
+# dependency is the family's leaf crate of value types, named with a version
+# as well, so that the crate builds the same in this repository's workspace,
+# as a git dependency and as a package of its own (checked by
+# tests/independence.rs, see ../kontofux-fints/docs/ARCHITECTURE.md §16.5).
+[package]
+name = "kontofux-fints-banks"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "A directory of German banks and their FinTS endpoints: lookup by Bankleitzahl, BIC or name (synthetic sample data so far)"
+# The licence of the code; the terms of real bank data are a separate
+# question (docs/DATA.md, "Publication").
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-banks"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "bankleitzahl", "bic"]
+categories = ["finance", "data-structures"]
+# Not to be published before the terms for the bank data are clarified
+# (docs/DATA.md, "Publication").
+publish = false
+
+[dependencies]
+kontofux-fints-types = { version = "0.0.0", path = "../kontofux-fints-types" }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

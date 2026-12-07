@@ -1,0 +1,113 @@
+# This manifest inherits nothing from a surrounding workspace and has no path
+# dependencies, so the crate builds the same in this repository's workspace,
+# as a git dependency and as a package of its own (checked by
+# tests/independence.rs, see docs/ARCHITECTURE.md §16.5).
+[package]
+name = "kontofux-fints"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Sans-IO client library for the German online-banking protocols HBCI and FinTS"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "sans-io"]
+categories = ["finance", "network-programming", "parser-implementations"]
+publish = false
+
+[features]
+default = ["getrandom"]
+# `env::OsEntropy`, the default entropy source of the drivers.
+getrandom = ["dep:getrandom"]
+# `Serialize`/`Deserialize` for the persisted values, as their canonical bytes,
+# and for `compat::QuirkRule` in its text form.
+serde = ["dep:serde"]
+# Enables `trace::TraceLevel::Full`: wire traces with nothing redacted.
+unredacted-trace = []
+# Tier 2 of docs/API.md §2: public, documented, but NOT covered by semver.
+# The protocol internals: wire syntax, segments, messages, the sans-IO
+# dialog engine, the security envelope, `op::Custom` and the raw parameter
+# catalogue. For the test kit, the fuzz targets and tools that need them;
+# an application builds on the stable surface without it.
+unstable-protocol = []
+# Tier 2 as well: the RAH-10 key medium (`rah`) and the cryptography traits
+# that `kontofux-fints-keys` implements. Not yet verified against a bank.
+unstable-rah = []
+
+[dependencies]
+# The family's value types (Decimal, Amount, Iban, Date, …; docs/API.md §6),
+# shared with the formats and the bank directory and re-exported in `types`.
+kontofux-fints-types = { version = "0.0.0", path = "../kontofux-fints-types" }
+zeroize = "1.8"
+getrandom = { version = "0.4", optional = true }
+serde = { version = "1.0.200", optional = true }
+
+# Test support of the family: mock bank, scripted transport, memory store
+# (tests/api). A path without a version on purpose: Cargo drops such a
+# development dependency when the crate is packaged, so it never becomes a
+# requirement of a consumer and the cycle with the testkit (which depends on
+# this crate) never reaches a registry.
+[dev-dependencies]
+kontofux-fints-testkit = { path = "../kontofux-fints-testkit" }
+
+# The examples are applications: they take the operating system's entropy
+# (an access builder without an entropy source needs `getrandom`).
+[[example]]
+name = "challenges"
+required-features = ["getrandom"]
+
+[[example]]
+name = "resume"
+required-features = ["getrandom"]
+
+[[example]]
+name = "securities"
+required-features = ["getrandom"]
+
+[[example]]
+name = "services"
+required-features = ["getrandom"]
+
+[[example]]
+name = "setup"
+required-features = ["getrandom"]
+
+[[example]]
+name = "statement"
+required-features = ["getrandom"]
+
+[[example]]
+name = "store"
+required-features = ["getrandom"]
+
+[[example]]
+name = "transfer"
+required-features = ["getrandom"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+# `docsrs` is set by docs.rs (package.metadata.docs.rs above).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(docsrs)"] }
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+# No panics on input (docs/ARCHITECTURE.md §15.1). Tests are exempt through
+# clippy.toml.
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

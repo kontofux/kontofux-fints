@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic camt.052.001.08, second page of the statement of booked_batch.xml: a document of its own, complete on its page (Messages E.7). -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08">
+  <BkToCstmrAcctRpt>
+    <GrpHdr>
+      <MsgId>TESTKIT-CAMT-2</MsgId>
+      <CreDtTm>2026-01-02T10:00:00+01:00</CreDtTm>
+    </GrpHdr>
+    <Rpt>
+      <Id>TESTKIT-RPT-2</Id>
+      <Acct>
+        <Id><IBAN>DE89370400440532013000</IBAN></Id>
+        <Ccy>EUR</Ccy>
+      </Acct>
+      <Ntry>
+        <NtryRef>TESTKIT-REF-3</NtryRef>
+        <Amt Ccy="EUR">12.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-01-02</Dt></BookgDt>
+        <ValDt><Dt>2026-01-02</Dt></ValDt>
+        <AcctSvcrRef>TESTKIT-REF-3</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-LATER</EndToEndId></Refs>
+            <Amt Ccy="EUR">12.00</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Muster Stadtwerke</Nm></Pty></Cdtr>
+            </RltdPties>
+            <RmtInf><Ustrd>Gebuehr</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Rpt>
+  </BkToCstmrAcctRpt>
+</Document>

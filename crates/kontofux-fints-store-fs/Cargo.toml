@@ -1,0 +1,58 @@
+# This manifest inherits nothing from a surrounding workspace. Its only path
+# dependency is the sibling crate `kontofux-fints`, named with a version as well, so
+# that the crate builds the same in this repository's workspace and as a git
+# dependency, and could be published (checked by tests/independence.rs, see
+# ../kontofux-fints/docs/ARCHITECTURE.md §16.5 and §16.6).
+[package]
+name = "kontofux-fints-store-fs"
+version = "0.0.0"
+edition = "2024"
+# One version above the core: advisory file locks are in the standard
+# library since 1.89, which keeps this crate free of `unsafe` and of a
+# dependency for them.
+rust-version = "1.89"
+description = "A reference file store for the kontofux-fints client library: one record per access, written atomically"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-store-fs"
+readme = "README.md"
+keywords = ["fints", "hbci", "banking", "storage"]
+categories = ["filesystem"]
+publish = false
+
+[dependencies]
+kontofux-fints = { version = "0.0.0", path = "../kontofux-fints", default-features = false }
+
+# The store contract of the family (`contract::store_contract`). A path
+# without a version on purpose: Cargo drops such a development dependency
+# when the crate is packaged, so it never becomes a requirement of a
+# consumer.
+[dev-dependencies]
+kontofux-fints-testkit = { path = "../kontofux-fints-testkit" }
+# The documentation examples are written as applications write them, with
+# the operating system's entropy (the core's default feature).
+kontofux-fints = { path = "../kontofux-fints", features = ["getrandom"] }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# The stable API documents every error and panic (docs/API.md §9).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"

@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the library does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go to a private report instead (see SECURITY.md).
+        **Never post** PINs, TANs, logins, account numbers, real IBANs, product registration numbers or unredacted wire traces.
+        For behaviour of a particular bank, use the "Bank compatibility report" form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Ideally a test or example against the mock bank of kontofux-fints-testkit, with synthetic data.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Revision
+      description: The commit or tag of kontofux-fints you use, and the crates and features.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Rust version and platform
+      placeholder: rustc 1.95.0, Debian 13 x86_64
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or redacted trace
+      description: Error messages, or a trace at TraceLevel::Redacted with names, IBANs and amounts removed.
+      render: text
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data check
+      options:
+        - label: This report contains no credentials, no account data and no unredacted trace.
+          required: true

@@ -1,0 +1,87 @@
+# A release: pushing a tag `vX.Y.Z` runs every check of the CI workflow and
+# then creates a *draft* GitHub release with the source archive and the
+# tag's section of CHANGELOG.md as its notes. A maintainer reviews and
+# publishes the draft by hand. Nothing is published anywhere else (the
+# crates say `publish = false`; crates.io comes later, ARCHITECTURE.md
+# §16.6).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    # The `./` form: actionlint does not accept the newer `$/` form yet.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+
+  release:
+    name: Draft release
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Creating the release and uploading its files.
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # All crates are released together under one version, the tag's.
+      - name: Check the crate versions
+        run: |
+          version="${TAG#v}"
+          status=0
+          for manifest in crates/*/Cargo.toml; do
+            declared=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$manifest" | head -n 1)
+            if [ "$declared" != "$version" ]; then
+              echo "::error file=$manifest::version $declared, but the tag is $TAG"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      # The section `## [X.Y.Z]` (or `## X.Y.Z`) of CHANGELOG.md, up to the
+      # next section; a release without one fails here.
+      - name: Release notes
+        run: |
+          version="${TAG#v}"
+          awk -v version="$version" '
+            /^## / { if (found) exit; heading = $2; gsub(/[][]/, "", heading); if (heading == version) { found = 1; next } }
+            found && !/^\[[^]]*\]: / { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error file=CHANGELOG.md::no section for $version"
+            exit 1
+          fi
+
+      # The tagged tree as it is in git (no untracked or ignored files),
+      # with checksums.
+      - name: Source archive
+        run: |
+          version="${TAG#v}"
+          mkdir "$RUNNER_TEMP/dist"
+          git archive --format=tar.gz --prefix="kontofux-fints-$version/" \
+            --output="$RUNNER_TEMP/dist/kontofux-fints-$version.tar.gz" "$GITHUB_SHA"
+          (cd "$RUNNER_TEMP/dist" && sha256sum -- *.tar.gz > SHA256SUMS)
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --draft --verify-tag \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "kontofux-fints $TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "$RUNNER_TEMP"/dist/*
