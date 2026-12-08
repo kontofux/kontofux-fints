@@ -179,6 +179,35 @@ text_value!(
     DocumentId, "document id", 256, plain
 );
 
+/// Gives the values a bank assigns and the persisted formats keep as text
+/// the constructor those formats read them back with.
+macro_rules! stored_value {
+    ($($name:ident),+) => {
+        $(
+            impl $name {
+                /// A value read back from a persisted form, in every shape
+                /// it can have been written in: one of [`Self::new`], or one
+                /// a bank sent outside the format (a blank at either end, a
+                /// control character, more characters than allowed), which
+                /// the tolerant reading of a message keeps as it is
+                /// (`from_wire`, docs/ARCHITECTURE.md §14.1). `None` for
+                /// what no message can hold: an empty value or a character
+                /// outside ISO 8859-1.
+                ///
+                /// A loader that asked for the format of [`Self::new`]
+                /// instead would refuse what the library itself saved, and
+                /// with it the whole state of an access.
+                pub(crate) fn from_stored(value: String) -> Option<Self> {
+                    let held = !value.is_empty() && value.chars().all(|c| u32::from(c) <= 0xFF);
+                    held.then_some(Self(value))
+                }
+            }
+        )+
+    };
+}
+
+stored_value!(SystemId, DialogId, TanMediumName);
+
 /// Identifies one recorded intent (an order a driver keeps in its record)
 /// within its access: `Access::orders_in_doubt`, `Access::accepted_orders`
 /// and [`Reply::intent`](crate::feedback::Reply::intent) name it.
@@ -267,6 +296,22 @@ mod tests {
         assert_eq!(UserId::new("€uro").unwrap_err().reason(), InvalidReason::InvalidCharacter);
         // Latin-1 letters count as one character each.
         assert!(TanMediumName::new(&"ä".repeat(32)).is_ok());
+    }
+
+    #[test]
+    fn a_stored_value_is_whatever_a_message_can_hold() {
+        // In the format, and as the tolerant reading keeps a value outside
+        // it: blanks at the ends, a control character, too long.
+        for held in ["SYSID0001", "M\u{fc}ller", " padded ", "a\0b", "\u{9f}", &"x".repeat(31)] {
+            let stored = SystemId::from_stored(held.to_owned());
+            assert_eq!(stored.as_ref().map(SystemId::as_str), Some(held));
+        }
+        // No element is empty, and none has a character beyond ISO 8859-1.
+        for never in ["", "\u{20ac}uro", "a\u{100}"] {
+            assert!(SystemId::from_stored(never.to_owned()).is_none(), "{never:?}");
+            assert!(DialogId::from_stored(never.to_owned()).is_none(), "{never:?}");
+            assert!(TanMediumName::from_stored(never.to_owned()).is_none(), "{never:?}");
+        }
     }
 
     #[test]

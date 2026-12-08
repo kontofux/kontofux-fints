@@ -364,3 +364,27 @@ fn tan_media(answer: &[u8]) -> bool {
     let transmit = Dialog::list_tan_media(&setup(), &state, &credentials(), &mut env(&mut entropy)).expect("media");
     fuzzed(transmit, answer, &mut state, &mut entropy)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Input;
+
+    /// What the fuzz target does with its input; whether the answer was
+    /// accepted.
+    fn engine_receive(data: &[u8]) -> bool {
+        let input = Input::split(data).expect("a selector");
+        let stage = Stage::of(input.selector);
+        stage.run(&input.bytes(stage.golden_answer()))
+    }
+
+    #[test]
+    fn a_state_with_a_system_id_outside_its_format_loads_again() {
+        // Found by the fuzzer: a patch of the synchronisation's answer that
+        // leaves a NUL byte at the end of the system id in HISYN. The
+        // engine keeps the id as the bank sent it; the state must still
+        // load after it was saved.
+        let found = [153, 0, 195, 0, 9, 93, 0, 0, 0, 0, 0, 0, 0, 0, 134, 0, 0, 134, 0, 0, 0, 1, 255, 195, 0];
+        assert!(engine_receive(&found), "the answer is accepted");
+    }
+}

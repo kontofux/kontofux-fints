@@ -149,11 +149,14 @@ impl Dialog<Authenticated> {
             _ => return Err(StateError::Corrupt),
         };
         let owner = AccessId::from_bytes(found.bytes(OWNER)?.ok_or(StateError::Corrupt)?).map_err(corrupt)?;
-        let system_id = found.text(SYSTEM_ID)?.map(|id| SystemId::new(&id)).transpose().map_err(corrupt)?;
+        // The ids are the bank's and kept as it sent them: read back as
+        // they were written, not in the format of their constructors.
+        let system_id = found.text(SYSTEM_ID)?.map(|id| SystemId::from_stored(id).ok_or(StateError::Corrupt));
+        let system_id = system_id.transpose()?;
         let context =
             DialogContext { owner, system_id, limits: Limits::default(), profile: Profile::default(), resolved: false };
         Ok(Self {
-            id: DialogId::new(&found.required_text(DIALOG_ID)?).map_err(corrupt)?,
+            id: DialogId::from_stored(found.required_text(DIALOG_ID)?).ok_or(StateError::Corrupt)?,
             next_message: found.required_number(NEXT_MESSAGE)?,
             protocol,
             method: TanMethodId::new(found.required_number(METHOD)?).map_err(corrupt)?,
@@ -228,6 +231,26 @@ mod tests {
         assert_eq!((loaded.id(), loaded.next_message_number(), loaded.method), (dialog.id(), 2, dialog.method));
         assert!(loaded.belongs_to(&setup()));
         assert_eq!(loaded.context.system_id, dialog.context.system_id);
+    }
+
+    #[test]
+    fn a_dialog_with_ids_outside_their_format_round_trips() {
+        // docs/ARCHITECTURE.md §14.1: the ids the client echoes are read
+        // byte for byte; the dialog of a challenge holds what the bank sent.
+        for id in ["ID0001 ", " ID0001", "ID000\0", "0123456789012345678901234567890123"] {
+            let system_id = Some(SystemId::from_wire(id.to_owned()));
+            let context = DialogContext::new(&setup(), &crate::state::AccessState::new(), system_id);
+            let dialog = Dialog::<Authenticated>::opened(
+                DialogId::from_wire(id.to_owned()),
+                Protocol::FinTs300,
+                TanMethodId::new(912).unwrap(),
+                crate::security::SecurityMethod::Pin,
+                Box::new(context),
+            );
+            let loaded = Dialog::<Authenticated>::from_bytes(&dialog.to_bytes()).unwrap();
+            assert_eq!(loaded.id(), dialog.id(), "{id:?}");
+            assert_eq!(loaded.context.system_id, dialog.context.system_id, "{id:?}");
+        }
     }
 
     #[test]
