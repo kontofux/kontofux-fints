@@ -429,6 +429,11 @@ Encoding and stability contract (`persist`):
    access it is refused with `Error::WrongAccess` before any I/O, so one bank's system id and
    parameters are never sent to, or trusted for, another.
 8. Loading is bounded: at most 64 MiB and 1 024 sections, lengths checked before copying.
+9. Whatever an answer of the bank leaves in a state or a challenge loads again. A value the bank
+   assigned and the client echoes (the system id, the dialog id, the name of the chosen TAN medium)
+   is kept as the tolerant reading left it (§14.1), also padded, with a control character or longer
+   than its format, and is read back under that rule, not under the stricter one of its
+   constructor; parameter data are decoded under the limits they were accepted with.
 
 With the `serde` feature, persisted values implement `Serialize`/`Deserialize` as these bytes.
 

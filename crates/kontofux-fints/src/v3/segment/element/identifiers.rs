@@ -105,3 +105,29 @@ checked_element! {
     Bic => parse;
     SegmentId => new;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_id_read_tolerantly_is_one_the_persisted_formats_load() {
+        // The state and a challenge keep these ids as text and read them
+        // back with `from_stored`: whatever a message can put into them must
+        // pass, each byte at the start, inside and at the end of the value.
+        for byte in 0..=u8::MAX {
+            for bytes in [[byte, b'I', b'D'], [b'I', byte, b'D'], [b'I', b'D', byte]] {
+                let raw = RawValue::Text(Cow::Borrowed(bytes.as_slice()));
+                let system = SystemId::decode_tolerant(&raw).unwrap().into_value();
+                assert_eq!(SystemId::from_stored(system.as_str().to_owned()), Some(system), "{bytes:?}");
+                let dialog = DialogId::decode_tolerant(&raw).unwrap().into_value();
+                assert_eq!(DialogId::from_stored(dialog.as_str().to_owned()), Some(dialog), "{bytes:?}");
+                let medium = TanMediumName::decode_tolerant(&raw).unwrap().into_value();
+                assert_eq!(TanMediumName::from_stored(medium.as_str().to_owned()), Some(medium), "{bytes:?}");
+            }
+        }
+        let long = [b'x'; 300];
+        let system = SystemId::decode_tolerant(&RawValue::Text(Cow::Borrowed(&long))).unwrap().into_value();
+        assert_eq!(SystemId::from_stored(system.as_str().to_owned()), Some(system));
+    }
+}

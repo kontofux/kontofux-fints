@@ -23,6 +23,11 @@
 //! Parameter data are parsed again on load, tolerantly and without the
 //! deviations being reported (they were reported when the bank sent them).
 //! Sections with other tags come from a newer release and are written back.
+//!
+//! Every state an answer of the bank can leave behind loads again: a value
+//! the bank assigned (the system id, the name of the chosen TAN medium) is
+//! read back in whatever shape the tolerant reading of the message kept it
+//! (`from_stored`), not in the stricter format of its constructor.
 
 use super::{AccessState, BankParameters, ParametersAge, StateError, UserParameters};
 use crate::compat::{Conformance, Deviations, Symptom};
@@ -148,13 +153,13 @@ impl AccessState {
                 self.user = Some(loaded.map_err(named("user parameters"))?);
             }
             SECTION_SYSTEM_ID => {
-                let id = text(bytes).and_then(|text| SystemId::new(&text).map_err(|_| StateError::Corrupt));
+                let id = text(bytes).and_then(|text| SystemId::from_stored(text).ok_or(StateError::Corrupt));
                 self.system_id = Some(id.map_err(named("system id"))?);
             }
             SECTION_ALLOWED => self.allowed = allowed_methods(bytes).map_err(named("allowed TAN methods"))?,
             SECTION_METHOD => self.tan_method = Some(method(bytes).map_err(named("TAN method"))?),
             SECTION_MEDIUM => {
-                let name = text(bytes).and_then(|text| TanMediumName::new(&text).map_err(|_| StateError::Corrupt));
+                let name = text(bytes).and_then(|text| TanMediumName::from_stored(text).ok_or(StateError::Corrupt));
                 self.tan_medium = Some(name.map_err(named("TAN medium"))?);
             }
             SECTION_SYMPTOM => drop(self.observed.record(decode_symptom(bytes).map_err(named("observed symptom"))?)),
@@ -192,7 +197,7 @@ fn load_parameters<T>(
         _ => StateError::Corrupt,
     })?;
     let segments = message.segments().map(|segment| segment.to_owned_segment()).collect();
-    let mut cx = DecodeCx::new(Conformance::Tolerant, &mut deviations);
+    let mut cx = DecodeCx::new(Conformance::Tolerant, &mut deviations).within(limits);
     build(segments, &mut cx).map_err(|_| StateError::Corrupt)
 }
 
@@ -315,6 +320,56 @@ mod tests {
 
         let loaded = AccessState::from_bytes(&state.to_bytes()).unwrap();
         assert_eq!(loaded, state);
+    }
+
+    /// Values as the tolerant reading of a bank's message keeps them: a
+    /// blank at either end, a control character, more characters than the
+    /// format allows; and one in the format with a character above U+007F.
+    const AS_RECEIVED: [&str; 5] =
+        ["SYSID0001 ", " SYSID0001", "SYSID000\0", "0123456789012345678901234567890123", "M\u{fc}ller"];
+
+    #[test]
+    fn a_system_id_outside_its_format_survives_a_round_trip() {
+        // docs/ARCHITECTURE.md §14.1: the ids the client echoes are read
+        // byte for byte, so the state holds what the bank sent.
+        for id in AS_RECEIVED {
+            let state = AccessState { system_id: Some(SystemId::from_wire(id.to_owned())), ..AccessState::default() };
+            assert_eq!(AccessState::from_bytes(&state.to_bytes()).as_ref(), Ok(&state), "{id:?}");
+        }
+    }
+
+    #[test]
+    fn a_tan_medium_named_outside_its_format_survives_a_round_trip() {
+        // The name comes from the bank's list of media (`HITAB`) and is
+        // chosen as it was read.
+        for name in AS_RECEIVED {
+            let method = TanMethodId::new(912).unwrap();
+            let mut state = AccessState { allowed: vec![method], tan_method: Some(method), ..AccessState::default() };
+            state.select_tan_medium(TanMediumName::from_wire(name.to_owned())).unwrap();
+            let loaded = AccessState::from_bytes(&state.to_bytes());
+            let chosen = loaded.as_ref().map(|loaded| loaded.selected_tan_medium().map(TanMediumName::as_str));
+            assert_eq!(chosen, Ok(Some(name)));
+        }
+    }
+
+    #[test]
+    fn a_text_no_message_can_hold_is_corrupt() {
+        // Empty, not UTF-8, or a character outside ISO 8859-1.
+        for (tag, section) in [(SECTION_SYSTEM_ID, "system id"), (SECTION_MEDIUM, "TAN medium")] {
+            for bytes in [Vec::new(), vec![0xFF], "\u{20ac}".as_bytes().to_vec()] {
+                let stored = persist::encode(persist::Kind::State, &[Section { tag, bytes }]);
+                assert_eq!(AccessState::from_bytes(&stored), Err(StateError::CorruptSection { section }));
+            }
+        }
+    }
+
+    #[test]
+    fn stored_parameters_are_decoded_within_the_limits_given() {
+        // The segments are decoded one by one under the limits of the
+        // setup too, as they were when the bank sent them.
+        let limits = Limits::default().with_max_message_len(Limits::default().max_message_len() * 2);
+        let decoded_within = load_parameters(b"HIUPA:4:4:3+testuser+7+0'", &limits, |_, cx| Ok(cx.limits().clone()));
+        assert_eq!(decoded_within, Ok(limits));
     }
 
     #[test]

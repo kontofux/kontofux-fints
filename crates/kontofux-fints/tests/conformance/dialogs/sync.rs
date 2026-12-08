@@ -11,15 +11,33 @@ use super::{built, codes, done, exchange, run_anonymous, run_sync};
 use crate::support::fixture::{SYSTEM_ID, SequenceEntropy, credentials, env, setup};
 
 fn synchronise(state: &mut AccessState) -> Executed<Synchronize> {
+    synchronise_answered(state, vector!("dialogs/sync/01-sync.response.fints"))
+}
+
+fn synchronise_answered(state: &mut AccessState, response: &[u8]) -> Executed<Synchronize> {
     let mut entropy = SequenceEntropy::new();
     let transmit = built(Dialog::synchronize(&setup(), state, &credentials(), &mut env(&mut entropy)));
-    done(exchange(
-        transmit,
-        vector!("dialogs/sync/01-sync.request.fints"),
-        vector!("dialogs/sync/01-sync.response.fints"),
-        state,
-        &mut entropy,
-    ))
+    done(exchange(transmit, vector!("dialogs/sync/01-sync.request.fints"), response, state, &mut entropy))
+}
+
+/// The vector's answer with `system_id` in `HISYN`, the sizes of the
+/// message and of the encrypted data made to fit.
+fn answer_assigning(system_id: &str) -> Vec<u8> {
+    // ISO 8859-1: every byte is a character.
+    let vector: String = vector!("dialogs/sync/01-sync.response.fints").iter().map(|&byte| char::from(byte)).collect();
+    let size = |text: &str, from: &str, until: char| -> usize {
+        let (_, rest) = text.split_once(from).expect("the size is there");
+        rest.split_once(until).expect("the size ends").0.parse().expect("a size")
+    };
+    let (message, data) = (size(&vector, "HNHBK:1:3+", '+'), size(&vector, "HNVSD:999:1+@", '@'));
+    let grown = |size: usize| size + system_id.chars().count() - SYSTEM_ID.len();
+    vector
+        .replace(&format!("HNHBK:1:3+{message:012}"), &format!("HNHBK:1:3+{:012}", grown(message)))
+        .replace(&format!("HNVSD:999:1+@{data}@"), &format!("HNVSD:999:1+@{}@", grown(data)))
+        .replace(&format!("+{SYSTEM_ID}'"), &format!("+{system_id}'"))
+        .chars()
+        .map(|character| u8::try_from(character).expect("ISO 8859-1"))
+        .collect()
 }
 
 fn after_anonymous() -> AccessState {
@@ -46,6 +64,24 @@ fn the_bank_assigns_a_system_id() {
     assert_eq!(state.system_id(), Some(&SystemId::new(SYSTEM_ID).unwrap()));
     let summary = executed.outcome.expect("accepted").into_value();
     assert!(summary.new_system_id());
+}
+
+#[test]
+fn a_system_id_outside_its_format_is_kept_as_sent_and_persists() {
+    // [Formals B.4.2] "Kundensystem-ID" is an `id`, `an ..30`. A bank that
+    // pads it, sends a control character or more characters is tolerated:
+    // the id is the bank's own value, read byte for byte. What the state
+    // then holds must load again after it was saved.
+    for system_id in ["SYSID0001 ", " SYSID0001", "SYSID000\0", "SYSID000\u{7f}", "SYSID0001-0123456789-0123456789-X"] {
+        let mut state = after_anonymous();
+        let executed = synchronise_answered(&mut state, &answer_assigning(system_id));
+        assert!(executed.outcome.is_ok(), "{system_id:?}");
+        assert_eq!(state.system_id().map(SystemId::as_str), Some(system_id));
+        let saved = state.to_bytes();
+        let loaded = AccessState::from_bytes(&saved).unwrap_or_else(|error| panic!("{system_id:?} loads: {error}"));
+        assert_eq!(loaded.system_id(), state.system_id());
+        assert_eq!(loaded.to_bytes(), saved, "{system_id:?}");
+    }
 }
 
 #[test]
