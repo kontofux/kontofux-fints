@@ -433,7 +433,7 @@ Encoding and stability contract (`persist`):
    assigned and the client echoes (the system id, the dialog id, the name of the chosen TAN medium)
    is kept as the tolerant reading left it (§14.1), also padded, with a control character or longer
    than its format, and is read back under that rule, not under the stricter one of its
-   constructor.
+   constructor; parameter data are decoded under the limits they were accepted with.
 
 With the `serde` feature, persisted values implement `Serialize`/`Deserialize` as these bytes.
 

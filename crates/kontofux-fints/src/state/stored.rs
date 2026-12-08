@@ -197,7 +197,7 @@ fn load_parameters<T>(
         _ => StateError::Corrupt,
     })?;
     let segments = message.segments().map(|segment| segment.to_owned_segment()).collect();
-    let mut cx = DecodeCx::new(Conformance::Tolerant, &mut deviations);
+    let mut cx = DecodeCx::new(Conformance::Tolerant, &mut deviations).within(limits);
     build(segments, &mut cx).map_err(|_| StateError::Corrupt)
 }
 
@@ -361,6 +361,15 @@ mod tests {
                 assert_eq!(AccessState::from_bytes(&stored), Err(StateError::CorruptSection { section }));
             }
         }
+    }
+
+    #[test]
+    fn stored_parameters_are_decoded_within_the_limits_given() {
+        // The segments are decoded one by one under the limits of the
+        // setup too, as they were when the bank sent them.
+        let limits = Limits::default().with_max_message_len(Limits::default().max_message_len() * 2);
+        let decoded_within = load_parameters(b"HIUPA:4:4:3+testuser+7+0'", &limits, |_, cx| Ok(cx.limits().clone()));
+        assert_eq!(decoded_within, Ok(limits));
     }
 
     #[test]
