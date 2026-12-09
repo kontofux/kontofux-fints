@@ -1,0 +1,31 @@
+# The maintainers' tool that derives the data file of kontofux-fints-banks
+# from the FinTS institute list (../../crates/kontofux-fints-banks/docs/DATA.md).
+# Not one of the library's crates: it is never published, no crate depends
+# on it, and no build runs it.
+[package]
+name = "kontofux-fints-banks-import"
+version = "0.0.0"
+edition = "2024"
+# As kontofux-fints-keys, for the shared sha2 0.11 (1.88).
+rust-version = "1.89"
+description = "Derives the data file of kontofux-fints-banks from the FinTS institute list"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kontofux/kontofux-fints"
+publish = false
+
+[dependencies]
+kontofux-fints-banks = { version = "0.0.0", path = "../../crates/kontofux-fints-banks" }
+sha2 = { version = "0.11", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# No panics on input. Tests are exempt through clippy.toml.
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"

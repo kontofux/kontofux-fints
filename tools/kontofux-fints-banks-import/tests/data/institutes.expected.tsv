@@ -1,0 +1,9 @@
+kontofux-fints-banks	1
+kind	official
+date	2026-10-12
+source	FinTS institute list of Die Deutsche Kreditwirtschaft, file "institutes.csv", SHA-256 f9495d16998cfc53722bd3d529e92e7d6064cfcc3abb54db5630b65cbb04ec26
+B	00000001	BSPLXXM1XXX	Beispielbank Musterstadt	Musterstadt	https://fints.beispielbank.invalid/pintan	300	pintan
+B	00000010	MUSTXXB1XXX	Musterbank für Übungszwecke	Übungshausen	https://banking.musterbank.invalid/fints30	220,300	pintan,key-file,chip-card
+B	00000011	SPARXXK1XXX	Kreissparkasse Nirgendwo – Probe	Nirgendwo an der Probe	https://hbci.sparkasse-nirgendwo.invalid/	300	pintan
+B	00000020		Genossenschaftsbank Testdorf	Testdorf		300	key-file
+B	00000030	UNSIXXA1XXX	Unsichere Bank	Klartexthausen		300	

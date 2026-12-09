@@ -544,6 +544,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kontofux-fints-banks-import"
+version = "0.0.0"
+dependencies = [
+ "kontofux-fints-banks",
+ "sha2",
+]
+
+[[package]]
 name = "kontofux-fints-formats"
 version = "0.0.0"
 dependencies = [

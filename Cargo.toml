@@ -16,6 +16,9 @@ members = [
     "crates/kontofux-fints-testkit",
     "crates/kontofux-fints-http",
     "crates/kontofux-fints-keys",
+    # The maintainers' import tool for the bank data: no crate of the
+    # family, never published (crates/kontofux-fints-banks/docs/DATA.md).
+    "tools/kontofux-fints-banks-import",
 ]
 # The fuzz targets (fuzz/README.md) need nightly and cargo-fuzz; they are a
 # workspace of their own and never part of a normal build.

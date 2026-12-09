@@ -1,0 +1,5 @@
+# The no-panic lints of Cargo.toml apply to library code, not to tests.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
