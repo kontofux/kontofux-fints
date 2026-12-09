@@ -13,10 +13,11 @@ use support::{AppError, Ui};
 
 fn run(ui: &Ui) -> Result<(), AppError> {
     // 1. Which bank? The directory turns a Bankleitzahl, a BIC or a name
-    //    into the bank and the address of its FinTS access. Its embedded
-    //    data is a synthetic sample: `endpoint` refuses it for real banking,
-    //    `sample_endpoint` is for examples like this one.
-    let directory = Directory::embedded();
+    //    into the bank and the address of its FinTS access. A real
+    //    application uses `Directory::embedded()` and `endpoint`; this
+    //    example uses the sample of banks that do not exist, which only
+    //    `sample_endpoint` accepts.
+    let directory = Directory::sample();
     ui.show(&format!("bank data of {}", directory.info().date()));
     let endpoint = directory::sample_endpoint(&directory, "000 000 01")?;
     // The directory suggests; the user confirms (and may correct the address).

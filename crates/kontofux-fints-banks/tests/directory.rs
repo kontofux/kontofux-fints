@@ -1,9 +1,9 @@
-//! The directory through its public API, on the embedded sample data and
-//! on data files as an application would load them.
+//! The directory through its public API: the embedded data, and the
+//! synthetic sample and data files as an application would load them.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
-use kontofux_fints_banks::format::{self, SkipReason};
+use kontofux_fints_banks::format::{self, Limits, SkipReason};
 use kontofux_fints_banks::{Bank, BankCode, Bic, DataInfo, DataKind, Date, Directory, ProtocolVersion, Service};
 
 fn code(value: &str) -> BankCode {
@@ -14,12 +14,72 @@ fn names(banks: &[&Bank]) -> Vec<String> {
     banks.iter().map(|bank| bank.name().to_owned()).collect()
 }
 
+/// The embedded data without its comment lines, as `format::write` would
+/// write it.
+fn without_comments(data: &[u8]) -> String {
+    std::str::from_utf8(data).unwrap().lines().filter(|line| !line.starts_with('#')).map(|l| format!("{l}\n")).collect()
+}
+
 #[test]
-fn the_embedded_data_loads_completely_and_says_it_is_a_sample() {
+fn the_embedded_data_loads_completely_and_is_the_official_list() {
     let embedded = include_bytes!("../data/banks.tsv");
     let loaded = Directory::from_bytes(embedded).unwrap();
     assert_eq!(loaded.skipped_total, 0, "{:?}", loaded.skipped);
     let directory = Directory::embedded();
+    assert_eq!(directory.len(), loaded.directory.len());
+    // The institute list names somewhat under two thousand bank codes.
+    assert!(directory.len() > 1000, "{}", directory.len());
+
+    let info = directory.info();
+    assert_eq!(info.kind(), DataKind::Official);
+    assert!(info.date() >= Date::new(2026, 10, 12).unwrap(), "{}", info.date());
+    assert_eq!(info.sources().len(), 1);
+    assert!(info.sources()[0].starts_with("FinTS institute list of Die Deutsche Kreditwirtschaft"));
+    assert!(info.sources()[0].contains("SHA-256 "));
+    // The import tool's output, unchanged: canonical, so that a data update
+    // is reproducible byte for byte.
+    assert_eq!(directory.to_text(), without_comments(embedded));
+    assert!(embedded.split(|byte| *byte == b'\n').all(|line| !line.starts_with(b"#")), "the import writes no comments");
+}
+
+#[test]
+fn the_embedded_data_gives_only_plain_https_addresses_and_no_sample_banks() {
+    let directory = Directory::embedded();
+    let mut with_address = 0;
+    for bank in &directory {
+        // German bank codes never start with 0; only the sample's do.
+        assert!(!bank.bank_code().code().starts_with('0'), "{}", bank.bank_code());
+        if let Some(url) = bank.pin_tan_url() {
+            with_address += 1;
+            let host = url.strip_prefix("https://").unwrap().split(['/', ':']).next().unwrap();
+            assert!(!host.ends_with(".invalid"), "{url}");
+            assert!(bank.offers(Service::PinTan), "{}", bank.bank_code());
+        } else {
+            assert!(!bank.offers(Service::PinTan), "{}", bank.bank_code());
+        }
+    }
+    assert!(with_address * 10 > directory.len() * 9, "most banks have a PIN/TAN address: {with_address}");
+}
+
+#[test]
+fn the_embedded_data_is_well_within_the_limits_of_the_reader() {
+    // Room to grow: ten times the banks and the size, and lines a quarter
+    // of the longest allowed, still load with the default limits.
+    let embedded = include_bytes!("../data/banks.tsv");
+    let limits = Limits::default();
+    let directory = Directory::embedded();
+    assert!(directory.len() * 10 <= limits.max_banks, "{}", directory.len());
+    assert!(embedded.len() * 10 <= limits.max_len, "{}", embedded.len());
+    let longest = embedded.split(|byte| *byte == b'\n').map(<[u8]>::len).max().unwrap();
+    assert!(longest * 4 <= limits.max_line_len, "{longest}");
+}
+
+#[test]
+fn the_sample_loads_completely_and_says_it_is_a_sample() {
+    let data = include_bytes!("../data/sample.tsv");
+    let loaded = Directory::from_bytes(data).unwrap();
+    assert_eq!(loaded.skipped_total, 0, "{:?}", loaded.skipped);
+    let directory = Directory::sample();
     assert_eq!(directory.len(), loaded.directory.len());
     assert_eq!(directory.len(), 6);
     assert!(!directory.is_empty());
@@ -27,20 +87,13 @@ fn the_embedded_data_loads_completely_and_says_it_is_a_sample() {
     assert_eq!(directory.info().kind(), DataKind::Sample);
     assert_eq!(directory.info().date(), Date::new(2026, 11, 18).unwrap());
     assert!(directory.info().sources()[0].contains("synthetic"));
-    // The file in the repository is in canonical form: the import tool's
-    // output is reproducible byte for byte (comments aside).
-    let without_comments: String = std::str::from_utf8(embedded)
-        .unwrap()
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .map(|l| format!("{l}\n"))
-        .collect();
-    assert_eq!(directory.to_text(), without_comments);
+    // In canonical form, as the import tool writes (comments aside).
+    assert_eq!(directory.to_text(), without_comments(data));
 }
 
 #[test]
 fn the_sample_cannot_be_mistaken_for_real_banks() {
-    for bank in &Directory::embedded() {
+    for bank in &Directory::sample() {
         // No German bank code starts with 0, `XX` is no country, and
         // `.invalid` is a reserved top-level domain.
         assert!(bank.bank_code().code().starts_with("000000"), "{}", bank.bank_code());
@@ -50,11 +103,14 @@ fn the_sample_cannot_be_mistaken_for_real_banks() {
             assert!(host.ends_with(".invalid"), "{url}");
         }
     }
+    // None of them is in the embedded data.
+    let embedded = Directory::embedded();
+    assert!(Directory::sample().iter().all(|bank| embedded.by_bank_code(bank.bank_code()).is_none()));
 }
 
 #[test]
 fn a_bank_is_found_by_its_bank_code() {
-    let directory = Directory::embedded();
+    let directory = Directory::sample();
     let bank = directory.by_bank_code(&code("00000010")).unwrap();
     assert_eq!(bank.name(), "Musterbank für Übungszwecke");
     assert_eq!(bank.location(), "Übungshausen");
@@ -71,7 +127,7 @@ fn a_bank_is_found_by_its_bank_code() {
 
 #[test]
 fn banks_are_found_by_bic_with_or_without_the_primary_branch_code() {
-    let directory = Directory::embedded();
+    let directory = Directory::sample();
     let short = directory.by_bic(&Bic::parse("BSPLXXM1").unwrap());
     assert_eq!(names(&short), ["Beispielbank Musterstadt"]);
     assert_eq!(names(&directory.by_bic(&Bic::parse("bsplxxm1xxx").unwrap())), names(&short));
@@ -85,7 +141,7 @@ fn banks_are_found_by_bic_with_or_without_the_primary_branch_code() {
 
 #[test]
 fn banks_are_found_by_name_town_and_fragments() {
-    let directory = Directory::embedded();
+    let directory = Directory::sample();
     // Every word must match; the name starting with the first word wins.
     assert_eq!(
         names(&directory.search("beispielbank", 10)),
@@ -112,7 +168,7 @@ fn banks_are_found_by_name_town_and_fragments() {
 
 #[test]
 fn an_application_can_replace_and_overlay_the_data_at_run_time() {
-    let mut directory = Directory::embedded();
+    let mut directory = Directory::sample();
     let update = "kontofux-fints-banks\t1\nkind\tofficial\ndate\t2027-03-08\nsource\tupdate of the application\n\
                   B\t00000001\tBSPLXXM1\tBeispielbank Musterstadt\tMusterstadt\thttps://neu.beispielbank.invalid/fints\t300\tpintan\n\
                   B\t00000050\t\tNeue Bank\tNeustadt\thttps://fints.neuebank.invalid/\t300\tpintan\n\
@@ -142,7 +198,7 @@ fn an_application_can_replace_and_overlay_the_data_at_run_time() {
     // Older data laid over newer data still replaces banks, but does not
     // make the directory look fresher or older than it is.
     let before = directory.info().date();
-    directory.overlay(Directory::embedded());
+    directory.overlay(Directory::sample());
     assert_eq!(directory.info().date(), before);
     assert_eq!(
         directory.by_bank_code(&code("00000001")).unwrap().pin_tan_url(),

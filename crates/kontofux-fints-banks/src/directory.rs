@@ -3,8 +3,11 @@
 use crate::entry::{Bank, BankCode, Bic};
 use crate::format::{self, DataInfo, Limits, LoadError, Loaded};
 
-/// The data shipped inside the crate.
+/// The data shipped inside the crate: derived from the FinTS institute list
+/// (`docs/DATA.md`).
 const EMBEDDED: &str = include_str!("../data/banks.tsv");
+/// Banks that do not exist, for examples and tests.
+const SAMPLE: &str = include_str!("../data/sample.tsv");
 
 /// The most banks a search returns, whatever limit is asked for.
 const MAX_RESULTS: usize = 1000;
@@ -63,18 +66,23 @@ fn search_text(bank: &Bank) -> (String, usize) {
 }
 
 impl Directory {
-    /// The directory shipped with the crate.
-    ///
-    /// **In this version the embedded data is a synthetic sample**: a
-    /// handful of banks that do not exist ([`DataInfo::kind`] says so). The
-    /// real data set arrives with a later version; see `docs/DATA.md`.
+    /// The directory shipped with the crate: the banks of the FinTS
+    /// institute list of Die Deutsche Kreditwirtschaft, as of the day
+    /// [`DataInfo::date`] names ([`DataInfo::kind`] is
+    /// [`DataKind::Official`](format::DataKind::Official)). Banks change
+    /// their addresses several times a year: see the crate documentation
+    /// for updating the data at run time.
     pub fn embedded() -> Self {
-        // The embedded data is checked by the tests of this crate; should it
-        // ever not load, the directory is empty rather than a panic.
-        match format::parse(EMBEDDED.as_bytes(), &Limits::default()) {
-            Ok(loaded) => loaded.directory,
-            Err(_) => Self::new(DataInfo::new(format::DataKind::Other, kontofux_fints_types::Timestamp::EPOCH.date())),
-        }
+        parse_or_empty(EMBEDDED)
+    }
+
+    /// Six banks that do not exist, for examples and tests: their bank
+    /// codes start with `0`, their BICs name the country `XX`, their
+    /// addresses are under the reserved domain `.invalid`.
+    /// [`DataInfo::kind`] is [`DataKind::Sample`](format::DataKind::Sample);
+    /// never offer these banks for real banking.
+    pub fn sample() -> Self {
+        parse_or_empty(SAMPLE)
     }
 
     /// Reads a data file in the format of [`crate::format`], with the
@@ -262,6 +270,15 @@ impl Directory {
     /// updated copy ([`crate::format::write`]).
     pub fn to_text(&self) -> String {
         format::write(self)
+    }
+}
+
+/// The data shipped inside the crate, which the tests of this crate check;
+/// should it ever not load, the directory is empty rather than a panic.
+fn parse_or_empty(data: &str) -> Directory {
+    match format::parse(data.as_bytes(), &Limits::default()) {
+        Ok(loaded) => loaded.directory,
+        Err(_) => Directory::new(DataInfo::new(format::DataKind::Other, kontofux_fints_types::Timestamp::EPOCH.date())),
     }
 }
 

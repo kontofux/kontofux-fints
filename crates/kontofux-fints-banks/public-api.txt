@@ -230,6 +230,7 @@ pub fn kontofux_fints_banks::Directory::iter(&self) -> core::slice::iter::Iter<'
 pub fn kontofux_fints_banks::Directory::len(&self) -> usize
 pub fn kontofux_fints_banks::Directory::new(kontofux_fints_banks::format::DataInfo) -> Self
 pub fn kontofux_fints_banks::Directory::overlay(&mut self, kontofux_fints_banks::Directory)
+pub fn kontofux_fints_banks::Directory::sample() -> Self
 pub fn kontofux_fints_banks::Directory::search(&self, &str, usize) -> alloc::vec::Vec<&kontofux_fints_banks::Bank>
 pub fn kontofux_fints_banks::Directory::to_text(&self) -> alloc::string::String
 impl core::clone::Clone for kontofux_fints_banks::Directory

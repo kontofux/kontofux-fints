@@ -76,7 +76,7 @@ impl std::error::Error for LookupError {}
 /// ```
 /// use kontofux_fints_banking::directory::{Directory, LookupError, endpoint, sample_endpoint};
 ///
-/// let directory = Directory::embedded(); // the synthetic sample
+/// let directory = Directory::sample(); // banks that do not exist
 /// assert_eq!(endpoint(&directory, "000 000 01"), Err(LookupError::SampleData));
 /// let found = sample_endpoint(&directory, "000 000 01")?;
 /// assert_eq!(found.url, "https://fints.beispielbank.invalid/pintan");
@@ -135,13 +135,13 @@ mod tests {
 
     #[test]
     fn a_bank_code_leads_to_what_setup_and_transport_need() {
-        let directory = Directory::embedded();
+        let directory = Directory::sample();
         assert_eq!(endpoint(&directory, "000 000 01"), Err(LookupError::SampleData), "never a sample for real");
         let endpoint = sample_endpoint(&directory, "000 000 01").unwrap();
         assert_eq!(endpoint.bank, BankCode::germany("00000001").unwrap());
         assert_eq!(endpoint.url, "https://fints.beispielbank.invalid/pintan");
         assert_eq!(endpoint.name, "Beispielbank Musterstadt");
-        assert!(endpoint.sample, "the embedded data is a sample");
+        assert!(endpoint.sample, "the sample says so");
 
         let picked = directory.search("kreissparkasse", 1);
         assert_eq!(endpoint_in(&directory, picked[0]).unwrap().url, "https://hbci.sparkasse-nirgendwo.invalid/");
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn what_the_directory_cannot_answer_is_said_plainly() {
-        let directory = Directory::embedded();
+        let directory = Directory::sample();
         assert_eq!(sample_endpoint(&directory, "1234"), Err(LookupError::InvalidBankCode));
         assert_eq!(sample_endpoint(&directory, "00000003"), Err(LookupError::UnknownBank));
         assert_eq!(sample_endpoint(&directory, "00000099"), Err(LookupError::NoPinTanAccess));

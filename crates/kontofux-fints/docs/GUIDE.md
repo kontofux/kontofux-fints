@@ -38,11 +38,13 @@ offline against the mock bank of `kontofux-fints-testkit`.
 [`blocking::Bank`](https://docs.rs/kontofux-fints-banking/latest/kontofux_fints_banking/blocking/struct.Bank.html).
 
 The directory turns what the user knows into what the library needs. It suggests; the user
-confirms. Its embedded data is a synthetic sample: `directory::endpoint` refuses it
-(`LookupError::SampleData`), `sample_endpoint` is for examples and tests.
+confirms. A real application uses the embedded data, derived from the FinTS institute list
+(`Directory::embedded()`), with `directory::endpoint`. The example uses the sample of banks that
+do not exist (`Directory::sample()`), which `endpoint` refuses (`LookupError::SampleData`) and
+only `sample_endpoint` accepts, for examples and tests.
 
 ```rust
-let directory = Directory::embedded();
+let directory = Directory::sample();
 ui.show(&format!("bank data of {}", directory.info().date()));
 let endpoint = directory::sample_endpoint(&directory, "000 000 01")?;
 // The directory suggests; the user confirms (and may correct the address).

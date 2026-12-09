@@ -61,7 +61,7 @@ by semantic versioning
 | [`kontofux-fints`](crates/kontofux-fints) | the protocol: operations, strong customer authentication, state, async and blocking drivers, transport and store traits (stable); wire syntax, segments, security, dialog engine and RAH-10 media (tier 2, behind `unstable-*`) | `kontofux-fints-types`, `zeroize` | `getrandom` (default): OS entropy for the drivers; `serde`: `Serialize`/`Deserialize` of persisted values; `unredacted-trace`: wire traces without redaction (debugging only); `unstable-protocol`, `unstable-rah`: tier 2, not covered by semver | implemented |
 | [`kontofux-fints-formats`](crates/kontofux-fints-formats) | MT940/MT942, camt.052/053/054, pain.001, pain.002, pain.008, the securities messages (MT 502, 513, 515, 535, 536); statement model, SEPA character set with the purpose conversion, schema negotiation, format detection | `kontofux-fints-types`, `quick-xml` (with `xml`) | `xml` (default): the ISO 20022 formats; `kontofux-fints`: conversions from and to `kontofux-fints`'s payload types | implemented |
 | [`kontofux-fints-banking`](crates/kontofux-fints-banking) | **the stable application API**: accounts, balances, transactions (two-level, with a flat view), electronic statements, transfers prepared and submitted (immediate, instant, scheduled, batch), standing orders, direct debits, securities reading, PIN and TAN media, in banking terms, on top of `kontofux-fints` and `kontofux-fints-formats` | `kontofux-fints`, `kontofux-fints-formats` | `directory`: fill a setup from `kontofux-fints-banks` | implemented |
-| [`kontofux-fints-banks`](crates/kontofux-fints-banks) | bank directory: Bankleitzahl, BIC or name to the bank's FinTS address | `kontofux-fints-types` | none | implemented; **data is a synthetic sample** |
+| [`kontofux-fints-banks`](crates/kontofux-fints-banks) | bank directory: Bankleitzahl, BIC or name to the bank's FinTS address | `kontofux-fints-types` | none | implemented; data derived from the FinTS institute list of Die Deutsche Kreditwirtschaft, not under the project's licence |
 | [`kontofux-fints-store-fs`](crates/kontofux-fints-store-fs) | reference file store for the drivers: atomic, compare-and-swap, `0600` | `kontofux-fints` | none | implemented |
 | [`kontofux-fints-keys`](crates/kontofux-fints-keys) | RAH-10 key files: software keys, their cryptography (RustCrypto), a passphrase-protected file format | `kontofux-fints` (with `unstable-rah`), RustCrypto crates | none | implemented; tier 2, not verified against a bank |
 | [`kontofux-fints-testkit`](crates/kontofux-fints-testkit) | test support (development dependency): mock bank, scripted transport, recorder and exact replay, memory store with faults, fixed clock and entropy, the transport and store contracts | `kontofux-fints` (with `unstable-*`), `rustls` (optional) | `transport-contract`: the transport contract's TLS test server | implemented; recording files and redaction are future work |
@@ -146,7 +146,7 @@ false`); an application depends on the crates through this repository.
 | the documents only, with or without FinTS | `kontofux-fints-formats` | MT940/MT942, camt.052/053/054, pain.002 and MT 535/536 readers, the pain.001, pain.008 and MT 502 writers |
 | a transport | `kontofux-fints-http` (blocking) or its own `client::Transport`/`blocking::Transport` | HTTPS with rustls and the platform's trust store |
 | state in files | `kontofux-fints-store-fs`, or two functions over its own database | the driver's store with write-ahead record of orders |
-| a bank's FinTS address from Bankleitzahl, BIC or name | `kontofux-fints-banks` (feature `directory` of the banking crate fills a setup from it) | lookup; **the data is a synthetic sample** until the terms of the real data are settled (ARCHITECTURE.md §16.7) |
+| a bank's FinTS address from Bankleitzahl, BIC or name | `kontofux-fints-banks` (feature `directory` of the banking crate fills a setup from it) | lookup; the data is derived from the FinTS institute list and is not under the project's licence (`DATA.md`, "Publication") |
 | tests without a bank | `kontofux-fints-testkit` as a `[dev-dependencies]` entry | the mock bank, scripted transport, memory store |
 
 Every application supplies its own product registration with Die Deutsche
@@ -248,4 +248,8 @@ crates must therefore be distributable under GPL-3.0-or-later as well.
 Licensing of every file is declared in [`REUSE.toml`](REUSE.toml)
 ([REUSE](https://reuse.software/)); the code and data are written from the
 public specifications, and nothing is copied from other HBCI/FinTS
-implementations.
+implementations. The one exception to the licence is the bank directory's
+data, `crates/kontofux-fints-banks/data/banks.tsv`: it is derived from the
+FinTS institute list of Die Deutsche Kreditwirtschaft and not covered by
+the GPL ([`LICENSES/LicenseRef-DK-FinTS-Institute-List.txt`](LICENSES/LicenseRef-DK-FinTS-Institute-List.txt),
+[`DATA.md`](crates/kontofux-fints-banks/docs/DATA.md), "Publication").

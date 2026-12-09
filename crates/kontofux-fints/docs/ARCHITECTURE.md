@@ -758,6 +758,9 @@ an optional passive `TraceSink`, which observes and cannot influence the protoco
 `TraceLevel::Redacted`, the highest by default, renders messages through the segment schema:
 `secret` fields removed, `personal` replaced, free text and identifiers as their length unless
 `public`; the signature tail by structure only, so PIN and TAN are never decoded for a trace.
+The application's registration number (`ProductId`, in `HKVVB`) is not public either: it shows as
+`ProductId(<redacted>)` there, as in every `Debug` of the types that hold it, and errors never
+repeat it. Texts the bank writes (return codes) are shown as sent.
 `Full` exists only with the feature `unredacted-trace`, for a developer's own account.
 
 ### 15.4 The default HTTPS transport (`kontofux-fints-http`)
@@ -917,14 +920,17 @@ helps to fill them in (feature `directory` of `kontofux-fints-banking`).
 - **Hostile data**: only `https` addresses without user information are accepted; a result is a
   suggestion the user confirms; data files come only from the application's own channel, because
   the address is where the PIN goes.
-- **The import tool** (designed in `docs/DATA.md`, not written) is an ordinary binary run by hand,
-  **never a build script**, from the institute list of Die Deutsche Kreditwirtschaft (only for
-  registered products [R 23, R 40]) and the Bundesbank's Bankleitzahlendatei [R 39], with
-  deterministic output that names its inputs and their SHA-256 sums.
-- **What ships**: a synthetic sample of six banks that do not exist (bank codes starting with `0`,
-  BICs with country `XX`, hosts under `.invalid`). **No real bank data is in the repository**;
-  whether the institute list may be redistributed is open (§21 item 14), and until then the crate
-  is not published.
+- **The import tool** (`tools/kontofux-fints-banks-import`, `docs/DATA.md`) is an ordinary binary
+  run by hand, **never a build script**, from the institute list of Die Deutsche Kreditwirtschaft
+  (only for registered products [R 23, R 40]), with deterministic output that names its input and
+  its SHA-256 sum. It knows one layout and refuses any other, and stops when rows of one bank code
+  name different addresses. The Bundesbank's Bankleitzahlendatei [R 39] is not needed: the list
+  carries BIC, name and town itself.
+- **What ships**: `Directory::embedded()`, the banks of the institute list in derived form (the
+  list itself is not in the repository; the data is not under the project's licence, §21 item 14),
+  and `Directory::sample()`, six banks that do not exist (bank codes starting with `0`, BICs with
+  country `XX`, hosts under `.invalid`) for examples and tests. The crate is not published on
+  crates.io.
 
 ## 17. Testing
 
@@ -1086,7 +1092,10 @@ Decided items keep their number, so that references stay valid.
     explicit dialog (API.md §3).
 13. **Parallel dialogs (open).** One dialog per access (§12.2); liftable once banks are known to
     accept parallel dialogs of one system id and the record can hold several challenges.
-14. **Bank data (open).** Whether the institute list may be redistributed, who runs the import, and
+14. **Bank data (partly decided).** Decided (2026-12-09): the repository includes the data derived
+    from the institute list, marked as Die Deutsche Kreditwirtschaft's and not under the project's
+    licence; the list itself is not in the repository; a maintainer runs the import
+    (`docs/DATA.md` in `kontofux-fints-banks`). Open: publication of the crate on crates.io, and
     whether an update channel for data files is wanted (§16.7).
 15. **Names of new crates (partly decided).** `kontofux-fints-types` approved (2026-12-06);
     `kontofux-fints-banks` and `kontofux-fints-store-fs` are proposals.

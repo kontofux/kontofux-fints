@@ -8,8 +8,9 @@
 //! leaf crate `kontofux-fints-types`, re-exported here (docs/API.md §6).
 //!
 //! Types that hold personal data (user id, customer id, system id, IBAN,
-//! account references) have a redacting [`fmt::Debug`] and no
-//! [`fmt::Display`]; the value is reached through an explicit accessor.
+//! account references) or the application's registration number
+//! ([`ProductId`]) have a redacting [`fmt::Debug`] and no [`fmt::Display`];
+//! the value is reached through an explicit accessor.
 //! [`Pin`] and [`Tan`] additionally erase their memory when dropped.
 
 mod account;
@@ -136,6 +137,10 @@ text_value!(
     /// The registration number Die Deutsche Kreditwirtschaft assigned to the
     /// *application* ("Produktbezeichnung", `an ..25`, Formals C.3.1.3).
     /// The library has none of its own and never supplies a default.
+    ///
+    /// Not public: `Debug` shows `ProductId(<redacted>)`, there is no
+    /// `Display`, errors never repeat it, and a redacted trace shows the
+    /// placeholder in `HKVVB`; only [`Self::as_str`] gives the value.
     ProductId, "product id", 25, redacted
 );
 text_value!(

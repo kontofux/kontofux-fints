@@ -46,5 +46,6 @@ mod setup;
 mod standing;
 mod store;
 mod tolerance;
+mod trace;
 mod transfer;
 mod versions;

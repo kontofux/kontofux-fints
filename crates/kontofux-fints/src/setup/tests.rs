@@ -88,3 +88,37 @@ fn product_versions_are_at_most_five_characters() {
     assert_eq!(Product::new(id(), "").unwrap_err().reason(), InvalidReason::Empty);
     assert_eq!(Product::new(id(), "1\n").unwrap_err().reason(), InvalidReason::InvalidCharacter);
 }
+
+/// The application's registration number is not public: no `Debug` of the
+/// types that hold it shows it, like a PIN.
+#[test]
+fn the_product_registration_never_shows_in_debug() {
+    const REGISTRATION: &str = "0123456789ABCDEF";
+    let setup = builder().product(product()).build().unwrap();
+    let shown = [
+        format!("{:?}", product().id()),
+        format!("{:#?}", product()),
+        format!("{:?}", builder().product(product())),
+        format!("{setup:?}"),
+        format!("{:#?}", setup.clone()),
+    ];
+    for text in shown {
+        assert!(!text.contains(REGISTRATION), "{text}");
+        assert!(text.contains("ProductId(<redacted>)"), "{text}");
+    }
+    // The version is no secret.
+    assert!(format!("{:?}", product()).contains("\"1.0\""));
+}
+
+/// An invalid registration number is refused without being repeated.
+#[test]
+fn a_refused_product_registration_is_not_repeated_in_the_error() {
+    for refused in ["SECRET-REGISTRATION-NUMBER-TOO-LONG", " SECRETREG", "SECRET\nREG", "SECRET€REG"] {
+        let error = ProductId::new(refused).unwrap_err();
+
+        for text in [error.to_string(), format!("{error:?}")] {
+            assert!(!text.contains("SECRET") && !text.contains("REG"), "{text}");
+        }
+    }
+    assert_eq!(builder().build().unwrap_err().to_string(), "the application's product registration is missing");
+}

@@ -8,17 +8,18 @@ name = "kontofux-fints-banks"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.85"
-description = "A directory of German banks and their FinTS endpoints: lookup by Bankleitzahl, BIC or name (synthetic sample data so far)"
-# The licence of the code; the terms of real bank data are a separate
-# question (docs/DATA.md, "Publication").
+description = "A directory of German banks and their FinTS endpoints: lookup by Bankleitzahl, BIC or name"
+# The licence of the code. The embedded bank data (data/banks.tsv) is not
+# under it: it is derived from the institute list of Die Deutsche
+# Kreditwirtschaft (REUSE.toml, docs/DATA.md, "Publication").
 license = "GPL-3.0-or-later"
 repository = "https://github.com/kontofux/kontofux-fints"
 homepage = "https://github.com/kontofux/kontofux-fints/tree/main/crates/kontofux-fints-banks"
 readme = "README.md"
 keywords = ["fints", "hbci", "banking", "bankleitzahl", "bic"]
 categories = ["finance", "data-structures"]
-# Not to be published before the terms for the bank data are clarified
-# (docs/DATA.md, "Publication").
+# Not published on crates.io: the embedded bank data is not the project's to
+# license (docs/DATA.md, "Publication").
 publish = false
 
 [dependencies]
