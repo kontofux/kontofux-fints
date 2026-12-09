@@ -758,6 +758,9 @@ an optional passive `TraceSink`, which observes and cannot influence the protoco
 `TraceLevel::Redacted`, the highest by default, renders messages through the segment schema:
 `secret` fields removed, `personal` replaced, free text and identifiers as their length unless
 `public`; the signature tail by structure only, so PIN and TAN are never decoded for a trace.
+The application's registration number (`ProductId`, in `HKVVB`) is not public either: it shows as
+`ProductId(<redacted>)` there, as in every `Debug` of the types that hold it, and errors never
+repeat it. Texts the bank writes (return codes) are shown as sent.
 `Full` exists only with the feature `unredacted-trace`, for a developer's own account.
 
 ### 15.4 The default HTTPS transport (`kontofux-fints-http`)

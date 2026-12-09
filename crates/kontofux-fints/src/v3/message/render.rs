@@ -160,6 +160,31 @@ mod tests {
     }
 
     #[test]
+    fn the_product_registration_is_not_rendered() {
+        // [Formals C.3.1.3] HKVVB carries the application's registration
+        // number ("Produktbezeichnung"), which is not public.
+        let text = render(SYNC, &Limits::default());
+        let hkvvb = text.lines().find(|line| line.contains("HKVVB")).unwrap_or_default();
+
+        assert!(hkvvb.contains("product: ProductId(<redacted>)"), "{hkvvb}");
+        assert!(!text.contains("EXAMPLEPRODUCT"), "{text}");
+    }
+
+    #[test]
+    fn a_product_registration_the_bank_would_refuse_is_not_rendered_either() {
+        // Beyond `an ..25` (read tolerantly, still redacted), as binary data
+        // and in a group (not decodable: shown by kind and length).
+        let long = "SECRETREGISTRATION".repeat(3);
+        for product in [long.as_str(), "@18@SECRETREGISTRATION", "SECRET:REGISTRATION"] {
+            let segment = format!("HKVVB:4:3+12+0+1+{product}+1.0'");
+            let text = render(segment.as_bytes(), &Limits::default());
+
+            assert!(text.starts_with("HKVVB:4:3 "), "{text}");
+            assert!(!text.contains("SECRET") && !text.contains("REGISTRATION"), "{text}");
+        }
+    }
+
+    #[test]
     fn the_signature_tail_is_shown_without_decoding_its_secrets() {
         // [PINTAN B.9.7] HNSHA carries PIN and TAN in "Benutzerdefinierte
         // Signatur" (DE 4). A trace never decodes them: here a PIN beyond

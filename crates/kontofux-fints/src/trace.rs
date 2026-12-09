@@ -18,7 +18,8 @@ pub enum TraceLevel {
     /// Additionally the message, rendered through the segment schema with
     /// secrets removed, personal fields replaced by `<personal>` and free
     /// text shown as its length, except return texts, TAN method names and
-    /// the bank's name. A segment the library does not decode is shown by
+    /// the bank's name. The application's registration number shows as
+    /// `ProductId(<redacted>)`. A segment the library does not decode is shown by
     /// its structure: codes (at most four digits, `J`/`N`) in clear, every
     /// other value by kind and length; so are the code-like parameters of
     /// return codes (the methods of 3920).

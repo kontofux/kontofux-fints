@@ -21,7 +21,9 @@ Nothing has been released yet. The first release will contain:
   electronic statements, single, instant, scheduled and batch transfers,
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; async and blocking drivers;
-  persisted state with a write-ahead record of orders; redacted wire traces.
+  persisted state with a write-ahead record of orders; redacted wire traces
+  and `Debug` output that never show PINs, TANs, personal identifiers or the
+  application's registration number.
   RAH-10 key media behind the unstable feature `unstable-rah`.
 - `kontofux-fints-banking`: the stable application API in banking terms.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,

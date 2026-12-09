@@ -23,6 +23,9 @@ pub use self::access::AccessId;
 /// library it uses. Since 1 August 2019 banks only serve products registered
 /// with Die Deutsche Kreditwirtschaft; the registration number is the product
 /// id. This library has no registration of its own and supplies no default.
+///
+/// The registration number is not public: the `Debug` of this type, of
+/// [`Setup`] and of its builder shows it as `ProductId(<redacted>)`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Product {
     id: ProductId,
