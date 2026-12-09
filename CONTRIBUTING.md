@@ -103,7 +103,7 @@ documented behaviour of a bank (GUIDE.md, "Bank specifics").
 - **Never a real bank, never the network.** Tests, examples and doc tests
   use the offline stand-ins: the testkit's mock bank and scripted
   transport, hosts under `.invalid`, the synthetic sample of
-  `kontofux-fints-banks`; the only sockets are TLS test servers on
+  `kontofux-fints-banks` (`Directory::sample()`); the only sockets are TLS test servers on
   127.0.0.1 inside the test process (`kontofux-fints-http`). No CI job or
   tool may contact a bank. Only a maintainer tries a real bank, by hand
   (ARCHITECTURE.md §19).

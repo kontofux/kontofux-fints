@@ -21,3 +21,14 @@ path = "CODE_OF_CONDUCT.md"
 precedence = "override"
 SPDX-FileCopyrightText = "2014-2021 Coraline Ada Ehmke and the Contributor Covenant contributors <https://www.contributor-covenant.org>"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# The embedded bank data: derived from the FinTS institute list of Die
+# Deutsche Kreditwirtschaft by tools/kontofux-fints-banks-import. The data is
+# DK's; the project holds no licence grant for it, and it is not covered by
+# the project's licence (crates/kontofux-fints-banks/docs/DATA.md,
+# "Publication").
+[[annotations]]
+path = "crates/kontofux-fints-banks/data/banks.tsv"
+precedence = "override"
+SPDX-FileCopyrightText = "Die Deutsche Kreditwirtschaft"
+SPDX-License-Identifier = "LicenseRef-DK-FinTS-Institute-List"

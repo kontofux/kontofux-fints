@@ -1,0 +1,11 @@
+kontofux-fints-banks	1
+kind	sample
+date	2026-11-18
+source	synthetic sample written by hand: none of these banks exists
+# bank code	BIC	name	location	PIN/TAN URL	protocol versions	services
+B	00000001	BSPLXXM1	Beispielbank Musterstadt	Musterstadt	https://fints.beispielbank.invalid/pintan	300	pintan
+B	00000002	BSPLXXM1002	Beispielbank Musterstadt, Filiale Hafen	Musterstadt	https://fints.beispielbank.invalid/pintan	300	pintan
+B	00000010	MUSTXXB1	Musterbank für Übungszwecke	Übungshausen	https://banking.musterbank.invalid/fints30	220,300	pintan,key-file,chip-card
+B	00000011	SPARXXK1	Kreissparkasse Nirgendwo	Nirgendwo an der Probe	https://hbci.sparkasse-nirgendwo.invalid/	300,410	pintan
+B	00000020		Genossenschaftsbank Testdorf	Testdorf		300	key-file
+B	00000099	OHNEXXF1	Bank ohne Onlinezugang	Leerstadt			

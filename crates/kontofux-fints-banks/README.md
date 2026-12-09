@@ -3,17 +3,21 @@
 A directory of German banks and their FinTS endpoints: given a Bankleitzahl,
 a BIC or a name, which bank is it and where is its FinTS access?
 
-**Status: API and implementation complete; the data is a synthetic
-sample.** Lookup, data format, run-time replacement and overlay work and are
-tested. The data embedded in this version is six banks that do not exist.
-**No real bank data is in this crate yet**, and the crate is not to be
-published before the terms for that data are clarified
+**Status: API and implementation complete; real data embedded.** Lookup,
+data format, run-time replacement and overlay work and are tested. The
+embedded data is derived from the FinTS institute list of Die Deutsche
+Kreditwirtschaft; it is not covered by the code's licence, and the crate is
+not published on crates.io
 ([`docs/DATA.md`](https://github.com/kontofux/kontofux-fints/blob/main/crates/kontofux-fints-banks/docs/DATA.md)).
+A synthetic sample of six banks that do not exist serves examples and
+tests.
 
 ```rust
 use kontofux_fints_banks::{BankCode, Directory};
 
-let directory = Directory::embedded();
+// The real banks are in `Directory::embedded()`; this example uses the
+// sample, whose banks do not exist.
+let directory = Directory::sample();
 let bank = directory.by_bank_code(&BankCode::germany("00000001")?).ok_or("unknown bank")?;
 let url = bank.pin_tan_url().ok_or("this bank has no PIN/TAN access")?;   // always https
 let found = directory.search("sparkasse nirgend", 10);
@@ -39,9 +43,9 @@ let found = directory.search("sparkasse nirgend", 10);
 A lookup result is a suggestion: bank data goes out of date, so let the
 user confirm the bank and correct the address.
 
-The real data set is produced by an import tool that is run by hand from
-the two official source files; its design, the sources and the open
-question of publication are in [`docs/DATA.md`](https://github.com/kontofux/kontofux-fints/blob/main/crates/kontofux-fints-banks/docs/DATA.md).
+The embedded data is produced by an import tool that a maintainer runs by
+hand on the institute list; the format, the tool, the mapping of the list's
+columns and the terms of the data are in [`docs/DATA.md`](https://github.com/kontofux/kontofux-fints/blob/main/crates/kontofux-fints-banks/docs/DATA.md).
 
 Minimum supported Rust version: 1.85 (edition 2024).
 
@@ -51,9 +55,11 @@ Part of the [kontofux-fints](https://github.com/kontofux/kontofux-fints)
 crate family. Pre-release: nothing is published on crates.io yet, and the
 library has not yet been used with a real bank. It belongs to the stable
 tier of the family (`kontofux-fints` docs/API.md §2): from the first release
-on, its public API follows semantic versioning. The embedded data is a
-synthetic sample; the code's licence does not settle the terms of real bank
-data (docs/DATA.md).
+on, its public API follows semantic versioning.
 
-Licensed under the GNU General Public License, version 3 or later
-(`GPL-3.0-or-later`).
+The code is licensed under the GNU General Public License, version 3 or
+later (`GPL-3.0-or-later`). The embedded bank data (`data/banks.tsv`) is
+not: it is derived from the FinTS institute list of Die Deutsche
+Kreditwirtschaft, which provides the list to registered FinTS products, and
+the project holds no licence grant for it (`LicenseRef-DK-FinTS-Institute-List`,
+docs/DATA.md, "Publication").

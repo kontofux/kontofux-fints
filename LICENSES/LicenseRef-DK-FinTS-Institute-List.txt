@@ -1,0 +1,18 @@
+Provenance of the bank data in crates/kontofux-fints-banks/data/banks.tsv
+
+The bank data in this file is derived from the FinTS institute list
+("FinTS-Institutsliste") of Die Deutsche Kreditwirtschaft. Die Deutsche
+Kreditwirtschaft provides that list to products registered for FinTS.
+
+The file contains the data in derived form only: per bank code the BIC,
+name, town, the address of the PIN/TAN access, the protocol versions and
+the security methods, converted by the import tool of this repository
+(tools/kontofux-fints-banks-import). The source line in the file names the
+list it was derived from and that list's SHA-256 sum. The list itself is not
+part of the repository.
+
+The data is not covered by the licence of this project (GPL-3.0-or-later),
+and the project grants no licence for it: it holds none. The rights in the
+data remain with Die Deutsche Kreditwirtschaft and the institutes it
+describes. Whoever wants to use the data beyond running this software
+should obtain the list from Die Deutsche Kreditwirtschaft.

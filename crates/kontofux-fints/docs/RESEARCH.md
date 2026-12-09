@@ -298,14 +298,16 @@ hold as written. [VOP], [Codes] and [Messages] were not read again.
   automated processing of payments only" and is neither an address list nor a list of branches.
   [S] The character encoding of names with umlauts (the published text file is commonly ISO
   8859-1 despite "ASCII") was not verified.
-- **R 40** [S] The institute list of Die Deutsche Kreditwirtschaft for registered products is a
-  semicolon-separated table with, per row, a bank code, BIC, institute name, town, data centre,
-  organisation, the host of the classic HBCI access, the HBCI version, flags for the key-based
-  security methods, the URL of the PIN/TAN access and its FinTS version, and the date of the last
-  change; a bank code can occur in several rows. The list was not available in this research (it
-  is distributed to registered products only, R 23): column names, encoding and the terms for
-  redistribution are to be taken from the list and its accompanying terms once a maintainer has
-  them.
+- **R 40** [V, the list as received by the maintainers, 2026] The institute list of Die Deutsche
+  Kreditwirtschaft for registered products is a semicolon-separated table in Windows-1252 with
+  CR LF line ends; a field in double quotes can span lines. Per row: running number, bank code,
+  BIC, institute name, town, data centre, organisation, the host and the IP address of the
+  classic HBCI access, the HBCI version, one `ja`/empty flag per security profile (DDV, RDH-1 to
+  RDH-10, RAH-7, RAH-9, RAH-10), the URL of the PIN/TAN access and its FinTS version
+  (`FinTS V3.0`), and the date of the last change (`DD.MM.YYYY`). A bank code occurs in several
+  rows for banks with branches; the table ends with empty rows. The exact header is in the import
+  tool (`tools/kontofux-fints-banks-import`); how the repository holds the derived data is in
+  `kontofux-fints-banks/docs/DATA.md`, "Publication".
 - **R 41** [V for the character set and the slash rule, by quotation; S for the lengths] The
   SEPA character set every bank must accept is the Latin letters, the digits, the blank and
   `/ - ? : ( ) . , ' +`. References, identifications and identifiers are restricted to it and in
@@ -360,8 +362,9 @@ can confirm.
   the source for the older segment versions; FinTS 4.1 is not scheduled.
 - Whether a FinTS library needs its own registration in addition to the product that embeds it (R 22
   lists libraries; the page does not settle the embedding case). *Open* (maintainers' decision).
-- The institute list (R 40): its exact columns and encoding, and above all the terms under which
-  its content may be redistributed inside a published crate. *Open* (maintainers' decision).
+- The institute list (R 40): columns and encoding *settled* by the list itself. The repository
+  includes data derived from it, not under the project's licence; whether it may go into a crate
+  published on crates.io is *open* (maintainers' decision).
 - Whether an order with a decoupled approval is executed when the user approves or only when the
   client sends the status request. *Settled conservatively*: every path
   that drops a pending approval leaves the order in doubt, and the record keeps it until the

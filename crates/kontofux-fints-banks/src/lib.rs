@@ -1,12 +1,13 @@
 //! A directory of German banks and their FinTS endpoints.
 //!
-//! **Status: API and implementation complete, data synthetic.** Lookup,
-//! data format, run-time replacement and overlay work and are tested. The
-//! data embedded in this version is a *sample of banks that do not exist*,
-//! so that the API can be used and tested; no real bank data is included
-//! yet. `docs/DATA.md` describes the sources of the real data, the import
-//! tool that will produce it, and why publishing it depends on terms that
-//! are not settled.
+//! **Status: API and implementation complete, real data embedded.**
+//! Lookup, data format, run-time replacement and overlay work and are
+//! tested. The embedded data ([`Directory::embedded`]) is derived from the
+//! FinTS institute list of Die Deutsche Kreditwirtschaft; it is not covered
+//! by the code's licence. A sample of banks that do not exist
+//! ([`Directory::sample`]) serves examples and tests. `docs/DATA.md`
+//! describes the format, the import tool, the mapping of the list's columns
+//! and the terms of the data.
 //!
 //! The crate answers one question for an application that sets up online
 //! banking: *given what the user knows (a Bankleitzahl, a BIC from a bank
@@ -16,7 +17,9 @@
 //! ```
 //! use kontofux_fints_banks::{BankCode, Directory, Service};
 //!
-//! let directory = Directory::embedded();
+//! // The banks of the institute list are in `Directory::embedded()`; the
+//! // example uses the sample, whose banks do not exist.
+//! let directory = Directory::sample();
 //! // The user typed a Bankleitzahl …
 //! let bank = directory.by_bank_code(&BankCode::germany("00000001")?).ok_or("unknown bank")?;
 //! assert_eq!(bank.name(), "Beispielbank Musterstadt");

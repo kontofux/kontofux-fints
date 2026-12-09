@@ -1,17 +1,26 @@
 # The data of `kontofux-fints-banks`
 
-What the directory's data is, where the real data will come from, how it is
-produced, and why none of it is in the repository yet.
+What the directory's data is, where it comes from, how it is produced and
+updated, and under which terms it is in the repository.
 
 ## What ships now
 
-`data/banks.tsv` is a **synthetic sample**: six banks that do not exist,
-written by hand so that the API, the tests and the examples work. They
-cannot be mistaken for real ones: their bank codes start with `0` (no German
-Bankleitzahl does), their BICs name the country `XX`, and their addresses
-are under the reserved top-level domain `.invalid`. The file says
-`kind	sample`, which `Directory::info().kind()` reports as
-`DataKind::Sample`; a test keeps all of this true.
+- **`data/banks.tsv`**, the data of `Directory::embedded()`: the banks of
+  the FinTS institute list of Die Deutsche Kreditwirtschaft (DK), derived
+  from the list by the import tool described below. The file says
+  `kind	official`, which `Directory::info().kind()` reports as
+  `DataKind::Official`, the day the list describes (`date`) and one
+  `source` line with the list's file name and SHA-256 sum. It holds only
+  what the directory needs (bank code, BIC, name, town, PIN/TAN address,
+  protocol versions, services); the list itself is not in the repository
+  (see "Publication").
+- **`data/sample.tsv`**, the data of `Directory::sample()`: six banks that do
+  not exist, written by hand so that examples and tests have fixed data that
+  does not change with the real list. They cannot be mistaken for real
+  ones: their bank codes start with `0` (no German Bankleitzahl does),
+  their BICs name the country `XX`, and their addresses are under the
+  reserved top-level domain `.invalid`. The file says `kind	sample`
+  (`DataKind::Sample`); a test keeps all of this true.
 
 ## The format
 
@@ -34,7 +43,7 @@ B<TAB>bank code<TAB>BIC<TAB>name<TAB>town<TAB>PIN/TAN URL<TAB>versions<TAB>servi
 | name | 1 to 120 characters |
 | town | up to 120 characters, or empty |
 | PIN/TAN URL | an `https` URL, or empty. A line with another scheme is skipped |
-| versions | comma-separated numbers of the "HBCI-Version" field: `220`, `300`, `410` |
+| versions | comma-separated protocol versions as numbers: `220` for HBCI 2.2, `300` for FinTS 3.0 |
 | services | comma-separated: `pintan`, `key-file`, `chip-card` |
 
 Rules for readers: lines end with LF (CR LF is accepted); empty lines and
@@ -43,7 +52,7 @@ line that cannot be used (invalid value, repeated bank code, unknown record
 type) is skipped and reported, and the rest is used; unknown items of the
 two lists are left out. A file without the magic, with a higher format
 version or without a valid `date` is refused as a whole. Sizes are bounded
-(`format::Limits`).
+(`format::Limits`; the embedded data uses less than a tenth of each bound).
 
 Rules for writers (`format::write`, and the import tool): the header in the
 order above, then the banks sorted by bank code, lists in a fixed order, no
@@ -55,74 +64,126 @@ thousand lines; nothing is gained by packing it. What is gained by text: a
 data update is a diff a reviewer can read, and the output of the import is
 reproducible byte for byte.
 
-## The sources of the real data
+## The source
 
-Two official files, combined by bank code:
-
-1. **The institute list of Die Deutsche Kreditwirtschaft** ("FinTS
-   Institute"): per institute the bank code, BIC, name, town, the address
-   of the PIN/TAN access with its FinTS version, the host of the classic
-   HBCI access with its version, and which key-based security methods the
-   bank supports. This is the only authoritative source of the FinTS
-   addresses. It is distributed to registered products only; its exact
-   columns and encoding are to be taken from the list itself
-   (`../../kontofux-fints/docs/RESEARCH.md`, R 23 and R 40).
-2. **The Bankleitzahlendatei of the Deutsche Bundesbank**: every valid bank
-   code with name, postal code, town, short name and BIC. Public, published
-   four times a year, fixed-length records of 168 characters (174 in the
-   extended version); the record layout is verified in
-   `../../kontofux-fints/docs/RESEARCH.md`, R 39.
+**The FinTS institute list of Die Deutsche Kreditwirtschaft**, the only
+authoritative source of the FinTS addresses. DK provides it to products
+registered for FinTS. It is a semicolon-separated table in Windows-1252
+with CR LF line ends, one row per institute or branch: running number, bank
+code, BIC, name, town, data centre, banking association, the host and IP
+address of the classic HBCI access, its HBCI version, one column per
+key-based security profile (DDV, RDH-1 to RDH-10, RAH-7, RAH-9, RAH-10,
+each `ja` or empty), the address of the PIN/TAN access with its FinTS
+version, and the date of the row's last change. A bank code can occur in
+several rows (branches); the list ends with a block of empty rows. DK also
+sends a history of the changes as a PDF; the tool does not read it.
 
 Nothing else is used. In particular nothing is taken from bank lists that
-other projects derived from these sources (AqBanking's `banks.data`, the
+other projects derived from the sources (AqBanking's `banks.data`, the
 tables of other FinTS libraries): they are under licences of their own, and
-a reproducible import needs the originals anyway.
+a reproducible import needs the original anyway.
 
-## The import tool (designed, not written)
+**Not used: the Bankleitzahlendatei of the Deutsche Bundesbank** (every
+valid bank code with name, town and BIC; public, fixed-length records,
+`../../kontofux-fints/docs/RESEARCH.md`, R 39). An earlier design combined
+both files. The institute list now carries BIC, name and town itself, and
+the directory exists to find a bank's FinTS access, which only the
+institute list knows: a bank that is not in it cannot be reached through
+FinTS, and the Bundesbank file would add only banks without an address.
+Should a later need arise, the Bundesbank file is the one other input to
+consider: for example its successor bank codes (an IBAN can still carry the
+code of a bank that has merged into another), or names for codes the
+institute list lacks. That would be a new, optional input of the tool with
+tests of its own; it is not implemented.
 
-An ordinary binary in the repository, `kontofux-fints-banks-import`, run by hand by
-the maintainer when a source file changed. **It is not a build script.** A
-build never reads source data, never touches the network and always
-compiles the committed `data/banks.tsv`; anyone can build the crate without
-having the sources.
+## The import tool
+
+`tools/kontofux-fints-banks-import` in the family's repository: an
+ordinary binary outside the published crates, run by hand by a maintainer
+when a new list arrives. It depends on `kontofux-fints-banks` for the
+format. **It is not a build script**: a build never reads source data,
+never touches the network and always compiles the committed
+`data/banks.tsv`; anyone can build the crate without having the list.
 
 ```sh
-kontofux-fints-banks-import \
-    --institutes fints_institute.csv \
-    --bankleitzahlen blz-aktuell-txt-data.txt \
-    --date 2026-12-07 \
+cargo run -p kontofux-fints-banks-import -- \
+    --institutes "fints_institute.csv" \
     --output crates/kontofux-fints-banks/data/banks.tsv
 ```
 
-1. **Inputs are files given on the command line.** The tool downloads
-   nothing. Obtaining the files is a manual step, because one of them is
-   only available to registered products.
-2. **Read the Bankleitzahlendatei.** Keep the records with flag `1` (the
-   payment service provider that holds the bank code: exactly one per bank
-   code) that are not marked as deleted (`D`). Take name, town and BIC.
-   Convert from the file's encoding to UTF-8.
-3. **Read the institute list.** Per bank code, take the PIN/TAN address and
-   version and the security methods. Where a bank code occurs in several
-   rows, they must agree on the address, or the tool stops and names the
-   rows: a silent choice between two addresses is not acceptable for a
-   value that decides where a PIN is sent.
-4. **Combine.** Every bank code of the Bundesbank file becomes a bank; the
-   institute list adds the access data. A bank code that is only in the
-   institute list is reported and included with the list's own name. An
-   address that is not `https` is reported and left out.
-5. **Write** with `kontofux_fints_banks::format::write`: sorted, canonical, with
-   `kind	official`, the date the data becomes valid, and one `source` line
-   per input with its file name and SHA-256 sum.
-6. **Check**: the output is read back with the crate's own reader and must
-   load without a skipped line.
+1. **The input is the file given on the command line.** The tool downloads
+   nothing and reads nothing else.
+2. **Encoding.** UTF-8 if the file starts with a byte order mark or is
+   valid UTF-8 as a whole, otherwise Windows-1252; a byte that
+   Windows-1252 does not define stops the tool.
+3. **Layout.** Fields in double quotes may contain separators and line
+   breaks. The header must be exactly the one layout the tool knows (runs
+   of blanks inside a header cell count as one blank): a renamed, moved,
+   added or missing column stops the tool, naming the column, rather than
+   being read by position. A new layout is a change of the tool.
+4. **Rows.** A row without any value besides its running number is skipped
+   and counted. Every other row must have as many fields as the header and
+   values the tool understands; otherwise the tool stops, naming the line
+   and the column. Names and towns are taken with line breaks and runs of
+   blanks made one blank.
+5. **Bank codes with several rows** must agree on the PIN/TAN address, or
+   the tool stops and names every such bank code with the lines and
+   addresses: a silent choice between two addresses is not acceptable for
+   a value that decides where a PIN is sent. A row without an address
+   takes no part in this comparison. The bank's name is the one most of
+   its rows give (on a tie, the first row's); town and BIC are those of the
+   first row with that name; versions and services are those of all rows
+   together. Codes whose rows differ in name, town, BIC or services are
+   reported.
+6. **Values left out, reported:** a PIN/TAN address that is not a plain
+   `https` URL (the bank is written without one, and without `pintan`); a
+   BIC that is no valid BIC (the list has placeholders such as `#NV`; the
+   bank is written without one).
+7. **Date.** The newest "Datum letzte Änderung" of the list, the day the
+   list describes; `--date YYYY-MM-DD` sets a later day, an earlier one is
+   refused. A list without any change date needs `--date`.
+8. **Write** with `kontofux_fints_banks::format::write`: sorted, canonical,
+   `kind	official`, the date, and one `source` line with the input's file
+   name and SHA-256 sum. The output is written to a temporary file and
+   renamed over the old one, so a failed run leaves it untouched.
+9. **Check**: the output is read back with the crate's own reader and must
+   load without a skipped line, with every bank, and write back to the same
+   bytes.
 
-Reproducible: the same two inputs and the same date give the same bytes, so
-a reviewer who has the inputs can verify a data update, and the `source`
-lines say which inputs those were.
+The tool prints a report: rows read, empty rows skipped, banks written,
+bank codes with several rows, the differences of step 5 and the values of
+step 6.
 
-The tool will live outside the published crates (`tools/kontofux-fints-banks-import`
-in the family's repository), depend on `kontofux-fints-banks` for the format, and have
-tests with synthetic input files in the two source formats.
+### From the columns of the list to the format
+
+| Column of the list | Field of the format |
+|---|---|
+| `BLZ` | bank code |
+| `BIC` | BIC (left out if invalid) |
+| `Institut` | name (step 5) |
+| `Ort` | town (step 5) |
+| `PIN/TAN-Zugang URL` | PIN/TAN URL; a valid `https` address adds `pintan` to the services |
+| `HBCI-Version` (`2.2`, `3.0`) | versions (`220`, `300`) |
+| `Version` (`FinTS V3.0`) | versions (`300`) |
+| `DDV` = `ja` | services: `chip-card` |
+| any of `RDH-1` … `RDH-10`, `RAH-7`, `RAH-9`, `RAH-10` = `ja` | services: `key-file` |
+| `Datum letzte Änderung` (`DD.MM.YYYY`) | `date`: the newest of all rows (step 7) |
+| `Nr.` | only in messages |
+| `RZ`, `Organisation`, `HBCI-Zugang DNS`, `HBCI- Zugang IP-Adresse` | not used: the format has no field for them |
+
+A version is written `major.minor` (or `major.minor.patch`), one digit
+each; a flag is `ja` or empty. Any other value stops the tool, naming the
+line and column, rather than being guessed. The versions of a bank are
+those of both accesses together: the format has one list. The list does
+not say whether an RDH or RAH profile is used with a key file or a chip
+card; `key-file` stands for both, `chip-card` only for DDV.
+
+The tool's tests use synthetic lists in this layout (made-up banks with
+codes starting with `0` and hosts under `.invalid`), never the real list.
+
+Reproducible: the same list and the same date give the same bytes, so a
+reviewer who has the list can verify a data update, and the `source` line
+says which list it was.
 
 ## Updating without a release
 
@@ -156,16 +217,33 @@ the application itself comes from, over the same trusted channel.
 
 ## Publication
 
-The maintainers intend to include the real data in the crate. Whether the
-content of the institute list may be redistributed, in which form and under
-which conditions, depends on the terms of the product registration with Die
-Deutsche Kreditwirtschaft and is **not yet clarified**. Until it is:
+The repository includes the data derived from the institute list,
+`data/banks.tsv`, and nothing else of it:
 
-- the repository contains only the synthetic sample;
-- the crate is not published (`publish = false`);
-- no other crate of the family depends on it by default (`kontofux-fints-banking`
-  only with its feature `directory`).
+- **The originals are not in the repository**: neither the list (as CSV or
+  spreadsheet) nor DK's history of changes. A maintainer keeps them
+  locally, outside version control.
+- **Terms.** The data is DK's. DK provides the list to registered FinTS
+  products; the project includes it in the derived form above, and holds
+  no licence grant for it. It is therefore not covered by the project's
+  licence: `REUSE.toml` marks `data/banks.tsv` with DK as the holder and
+  `LicenseRef-DK-FinTS-Institute-List`, whose text in `LICENSES/` states
+  this provenance.
+- **Not published on crates.io** (`publish = false`); the crate is
+  distributed with the repository. No other crate of the family depends on
+  it by default (`kontofux-fints-banking` only with its feature
+  `directory`).
 
-Should the terms not allow redistribution, the crate remains useful as it
-is: an application that is entitled to the list runs the import itself and
-loads the result at run time, or embeds it in its own build.
+**Updating the data** when DK sends a new list:
+
+1. Keep the new list locally, outside the repository (or in its root under
+   a name listed in `.git/info/exclude`); never commit it.
+2. Run the tool as above. If it stops, read why: a new layout needs a
+   change of the tool and its tests; conflicting addresses need a question
+   to DK or a correction that is documented, never a silent choice.
+3. Read the report and the diff of `data/banks.tsv`: banks added, removed,
+   moved to another address. Check doubtful changes against DK's history of
+   changes.
+4. Commit `data/banks.tsv` alone, with the report's numbers in the commit
+   message. The tests check that the data loads completely, is
+   `official`, has only `https` addresses and fits the limits.
