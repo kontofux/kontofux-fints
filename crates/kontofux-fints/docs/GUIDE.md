@@ -165,6 +165,24 @@ let transactions = match bank.transactions(&credentials, account, since) {
 let transactions = finish(&mut bank, &credentials, ui, transactions)?;
 ```
 
+Each transaction says more than its amount, parties and purpose where the bank does; all of it is
+absent otherwise (`statement` in `kontofux-fints-banking`):
+
+| Question | Where |
+|---|---|
+| what was paid in another currency, at which rate | `original_amount()`, `exchange_rates()`, `counter_value()` |
+| which fees and interest are in it | `charges()`, `charge_records()`, `interest()`; for a batch also on the `Entry` |
+| when and with which card | `dates()`, `card()` (the number is masked), `Entry::booked_at()` |
+| which invoices it settles | `remittance().structured()` |
+| who is behind it | `Party::ultimate_name()`, `own_party()`, `initiating_party()`, `Party::address()`, `Party::bank_name()` |
+| why it came back | `return_reason()`, `return_details()` |
+| what to quote to the bank | `references()`: `uetr()`, `transaction_id()`, `clearing_system()`, `others()` |
+| what else the bank wrote | `additional_information()`, `other_fields()`; of an entry left out `Unreadable::content()` |
+
+The counterparty is never the account itself: a booking that names only the account's own side has
+none, and names that side in `own_party()`. Everything a person wrote or is named by is personal
+data: it is not in `Debug` output and belongs in no log.
+
 What the facade has no call of its own for runs in its dialog with `execute`; a challenge of it goes
 to `resume_execute` (`kontofux-fints-banking/examples/services.rs`):
 
@@ -606,7 +624,9 @@ TAN, like payments [Messages C.4].
 
 ### In banking terms
 
-`Bank::depots` lists the depots (nothing is sent); `holdings`, `depot_transactions` and
+`Bank::depots` lists the depots (nothing is sent); `capabilities().service(Service::Securities, …)`
+and `Service::SecuritiesTransactions` say whether holdings and transactions need a TAN at the bank;
+`holdings`, `depot_transactions` and
 `securities_orders` follow the touchdown points, join the fragments of all pages and read them, so a
 challenge on any page is answered with `resume` as everywhere else; a statement with an unreadable
 item is `Error::Incomplete`. The order states come with a copy of each order where the bank allows

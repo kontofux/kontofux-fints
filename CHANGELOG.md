@@ -20,7 +20,11 @@ Nothing has been released yet. The first release will contain:
   Payee, accounts, balances, statements with pages (MT940 and camt),
   electronic statements, single, instant, scheduled and batch transfers,
   standing orders, direct debits, securities (holdings, transactions,
-  orders), PIN and TAN-medium management; async and blocking drivers;
+  orders), PIN and TAN-medium management; what the bank offers and which
+  business transactions need a TAN (`Capabilities::service`,
+  `Capabilities::segment_tan_need`); the limits the user parameter data
+  state (`Account::limit`, `Account::transaction_limit`); async and
+  blocking drivers;
   persisted state with a write-ahead record of orders; redacted wire traces
   and `Debug` output that never show PINs, TANs, personal identifiers or the
   application's registration number.
@@ -28,7 +32,15 @@ Nothing has been released yet. The first release will contain:
 - `kontofux-fints-banking`: the stable application API in banking terms.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
-  and 536; the SEPA character sets with the purpose conversion.
+  and 536; the SEPA character sets with the purpose conversion. The
+  statement model gives all the formats say about a transaction: exchange
+  rates, charges and interest one by one, dates of the payment, card and
+  terminal (the number masked), structured remittance information,
+  references of every kind, addresses and bank names, the ultimate parties
+  of both sides, the bank's words for a return; of a statement its period,
+  creation time, totals, interest conditions and credit lines; and what
+  could not be read, as the bank sent it (`Unreadable::content`,
+  `TransactionDetails::other_fields`).
 - `kontofux-fints-types`: the shared value types.
 - `kontofux-fints-http`: a blocking HTTPS transport (rustls with the
   platform's verifier and trust store).
@@ -43,6 +55,26 @@ Nothing has been released yet. The first release will contain:
 - `kontofux-fints-testkit` (unstable tier): mock bank, scripted transport,
   memory store, contracts for transports and stores.
 - Fuzz targets for every reader of bank data and of stored state.
+
+### Changed
+
+For those who built from an earlier commit; nothing of the API was removed.
+
+- camt: the side of a payment with the statement's own IBAN is no longer
+  the counterparty where the bank names no other side:
+  `TransactionDetails::counterparty` is absent, the side named is
+  `own_party`. The only side named is the counterparty if its IBAN is
+  another one than the statement's. A valid IBAN in `Othr/Id` is read as an IBAN instead of an
+  account number. A bank as a party (`Agt`) has its name. The charges of
+  version 02 (`Chrgs/Amt`) are read.
+- MT940: `IBAN+` and `BIC+` fill a missing IBAN and BIC also beside an old
+  account number and bank code. Text without a keyword behind a value that
+  does not fill its subfield, and behind an IBAN, is remittance text
+  instead of a part of the value. `OAMT+`, `COAM+`, `DEBT+` and the account
+  owner's own reference party are read.
+- Both: the text of an IBAN that is not valid is kept as
+  `Party::account_number`, that of an MT940 `?30` that is neither a BIC nor
+  a bank code as `Party::bank_code`; both are still reported.
 
 ### Known limitations
 
