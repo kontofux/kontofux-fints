@@ -48,6 +48,8 @@ both_facades!(
     a_batch_keeps_its_booking_and_its_transactions,
     the_flat_view_has_one_line_per_transaction,
     a_single_booking_has_one_set_of_details,
+    what_few_banks_say_in_camt_reaches_the_application,
+    what_few_banks_say_in_mt940_reaches_the_application,
     pending_transactions_in_mt942_are_kept_apart,
     pending_transactions_in_camt_are_kept_apart,
     pages_that_need_a_tan_are_answered_and_the_pages_go_on,
@@ -87,6 +89,42 @@ fn mt940_is_used_where_the_bank_offers_no_camt<F: Flavour>() {
 
     assert_eq!(transactions.format(), Some(Format::Mt940));
     assert_eq!(mock.ledger().submissions(Transaction::StatementCamt), 0);
+}
+
+fn what_few_banks_say_in_camt_reaches_the_application<F: Flavour>() {
+    let pages = vec![fixtures::detailed_camt_document()];
+    let statement = MockStatement::camt(fixtures::iban(fixtures::IBAN), fixtures::camt_052(), pages);
+
+    let (_mock, transactions) = fetch::<F>(Scenario::new().statement(statement));
+
+    assert!(transactions.diagnostics().is_empty(), "{:?}", transactions.diagnostics());
+    let report = &transactions.statements()[0];
+    assert!(report.period().is_some() && report.summary().is_some() && report.created_at().is_some());
+    assert_eq!((report.interest().len(), report.balances()[1].credit_lines().len()), (1, 1));
+    let [card, transfer, returned, batch] = report.entries() else { panic!("{report:?}") };
+    let details = card.details().unwrap();
+    assert_eq!((details.exchange_rates().len(), details.charge_records().len()), (1, 2));
+    assert_eq!(details.card().and_then(|card| card.masked_number()), Some("************1111"));
+    assert!(details.dates().is_some() && details.references().uetr().is_some());
+    assert_eq!(transfer.remittance().structured().len(), 2);
+    assert_eq!(returned.details().unwrap().return_details().unwrap().information().len(), 2);
+    assert_eq!(batch.charge_records().len(), 1);
+}
+
+fn what_few_banks_say_in_mt940_reaches_the_application<F: Flavour>() {
+    let pages = vec![fixtures::detailed_mt940_document()];
+    let statement = MockStatement::mt940(fixtures::iban(fixtures::IBAN), pages);
+
+    let (_mock, transactions) =
+        fetch::<F>(Scenario::new().not_offered(Transaction::StatementCamt).statement(statement));
+
+    let entries: Vec<_> = transactions.booked_entries().collect();
+    let transfer = entries[0].details().unwrap();
+    let payee = transfer.counterparty().unwrap();
+    assert!(payee.iban().is_some() && payee.account_number().is_some());
+    assert!(transfer.own_party().is_some() && !transfer.other_fields().is_empty());
+    let returned = entries[1].details().unwrap();
+    assert!(returned.original_amount().is_some() && returned.references().cheque_number().is_some());
 }
 
 fn camt_is_used_where_the_bank_offers_no_mt940<F: Flavour>() {

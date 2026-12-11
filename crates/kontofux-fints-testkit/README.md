@@ -37,7 +37,7 @@ are future work (ARCHITECTURE §17).
 | `env` | `FixedClock`, `InsecureCountingEntropy` (never outside tests), `FailingEntropy` |
 | `contract` | `store_contract(_async)`: the store contract for any store; `transport_contract(_async)` (feature `transport-contract`, a local TLS server with a fixed test PKI): the transport contract for any transport |
 | `executor` | `block_on`: the async driver without a runtime |
-| `fixtures` | synthetic bank, user, PIN, TAN, accounts and documents |
+| `fixtures` | synthetic bank, user, PIN, TAN, accounts and documents; `detailed_camt_document` and `detailed_mt940_document` hold what the formats may say and few banks fill |
 
 Every transport implements both `kontofux_fints::blocking::Transport` and
 `kontofux_fints::client::Transport`, and the store both store traits, so one

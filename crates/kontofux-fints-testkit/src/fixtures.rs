@@ -273,6 +273,28 @@ pub fn statement_document() -> Vec<u8> {
     document.into_bytes()
 }
 
+/// A complete camt.052.001.08 report of the user's first account with what
+/// the format may say and few banks fill: the period, totals, interest
+/// conditions and a credit line of the account; a card payment in another
+/// currency with its rate, charges, dates, card and references; a transfer
+/// with structured remittance information; a returned direct debit with the
+/// bank's words and interest compensation; a batch with charges of its own.
+/// For [`MockStatement::camt`](crate::bank::MockStatement::camt) with
+/// [`camt_052`]; the number in it is a well-known test card number.
+pub fn detailed_camt_document() -> Vec<u8> {
+    include_bytes!("documents/detailed_camt.xml").to_vec()
+}
+
+/// A complete MT940 statement of the user's first account with what German
+/// banks put into `:61:` and `:86:` besides the common fields: an IBAN
+/// beside an old account number, text behind a keyword's value, both
+/// reference parties, the amounts of a return and of another currency, a
+/// cheque number, an invalid IBAN and an unknown subfield. For
+/// [`MockStatement::mt940`](crate::bank::MockStatement::mt940).
+pub fn detailed_mt940_document() -> Vec<u8> {
+    include_bytes!("documents/detailed_mt940.sta").to_vec()
+}
+
 /// The PIN the test user changes to in the tests of a PIN change.
 pub const NEW_PIN: &str = "22222";
 
