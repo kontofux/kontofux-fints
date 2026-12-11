@@ -31,30 +31,43 @@ impl Side {
 #[derive(Debug, Default)]
 pub(super) struct Sides {
     pub counterparty: Option<Party>,
-    /// The account's own side, where it says more than that: an ultimate
-    /// party, or the only side there is.
+    /// The account's own side, where it says more than that (an ultimate
+    /// party, or it is the only side there is) and where it is known to be
+    /// the account's.
     pub own: Option<Party>,
 }
 
-/// The sides of the transaction `node` whose counterparty should be `side`.
+/// The sides of the transaction `node` whose counterparty should be `side`,
+/// in a statement of `account`.
 ///
-/// A side with the IBAN of the statement's account (`own`) is the account
-/// holder's, whatever a bank's coding of a return: the other side is the
-/// counterparty then, and where that is not named or the same account,
-/// there is none. Where only the other side is named, it is the
-/// counterparty if its IBAN is not the account's. Only the IBAN decides: a
-/// name does not, because the holder may have the account on the other side
-/// as well. Without an IBAN of the statement's account `side` is taken as
-/// it is.
-pub(super) fn sides(node: &Node, side: Side, own: Option<&Iban>, recorder: &mut Recorder) -> Sides {
+/// A side with the IBAN of the statement's account is the account holder's,
+/// whatever a bank's coding of a return: the other side is the counterparty
+/// then, and where that is not named or the same account, there is none.
+/// Where `side` is named, only the IBAN decides: a name does not, because
+/// the holder may have the account on the other side as well. Without an
+/// IBAN of the statement's account `side` is taken as it is.
+///
+/// Where only the other side is named, the direction and the document
+/// disagree on whose it is, so that it needs evidence of its own: it is the
+/// account's with its IBAN or the name of its holder, the counterparty with
+/// another IBAN. With neither, or with both the name and another IBAN, it
+/// is left out.
+pub(super) fn sides(node: &Node, side: Side, account: &Party, recorder: &mut Recorder) -> Sides {
     let Some(parties) = node.child("RltdPties") else { return Sides::default() };
     report_unknown(parties, PARTIES, &format!("{PATH}/RltdPties"), recorder);
+    let own = account.iban.as_ref();
     let is_own = |party: &Party| own.is_some() && party.iban.as_ref() == own;
+    let is_foreign = |party: &Party| own.is_some() && party.iban.is_some() && !is_own(party);
+    let is_holder = |party: &Party| same_name(party.name.as_deref(), account.name.as_deref());
+    let is_known_own = |party: &Party| is_own(party) || (is_holder(party) && !is_foreign(party));
     let expected = party(node, parties, side, recorder);
     let Some(expected) = expected else {
         let only = party(node, parties, side.other(), recorder);
-        let foreign = own.is_some() && only.as_ref().is_some_and(|only| only.iban.is_some() && !is_own(only));
-        return if foreign { Sides { counterparty: only, own: None } } else { Sides { counterparty: None, own: only } };
+        return match only {
+            Some(only) if is_known_own(&only) => Sides { counterparty: None, own: Some(only) },
+            Some(only) if is_foreign(&only) && !is_holder(&only) => Sides { counterparty: Some(only), own: None },
+            _ => Sides::default(),
+        };
     };
     if is_own(&expected) {
         let counterparty = party(node, parties, side.other(), recorder).filter(|party| !is_own(party));
@@ -63,7 +76,18 @@ pub(super) fn sides(node: &Node, side: Side, own: Option<&Iban>, recorder: &mut 
     }
     let has_ultimate = parties.child(side.other().ultimate).is_some();
     let own = if has_ultimate { party(node, parties, side.other(), recorder) } else { None };
-    Sides { counterparty: Some(expected), own: own.filter(|own| own.ultimate_name.is_some()) }
+    // One of the two sides is the account's: if the counterparty has another
+    // IBAN, it is this one, unless it has another one as well.
+    let own = own
+        .filter(|own| own.ultimate_name.is_some())
+        .filter(|own| is_known_own(own) || (is_foreign(&expected) && !is_foreign(own)));
+    Sides { counterparty: Some(expected), own }
+}
+
+/// Whether both names are there and the same, apart from case and blanks.
+fn same_name(name: Option<&str>, other: Option<&str>) -> bool {
+    let words = |name: &str| name.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>();
+    name.zip(other).is_some_and(|(name, other)| words(name) == words(other))
 }
 
 /// One side of the payment as a party: name, account, bank, addresses and

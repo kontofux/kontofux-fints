@@ -4,9 +4,28 @@ use crate::model::mask;
 use crate::pain::xml::escape;
 use crate::xml::Node;
 
+/// The elements written without their content, wherever they are: what
+/// authorises payments with a card (`PlainCardData`, the chip), the account
+/// of a prepaid card, and data in a form of the bank's own, which may be
+/// anything (German banks map their card data from such blocks).
+const WITHHELD: [&str; 11] = [
+    "XpryDt",
+    "FctvDt",
+    "SvcCd",
+    "TrckData",
+    "TrckVal",
+    "CardSctyCd",
+    "CSCVal",
+    "ICCRltdData",
+    "AddtlCardData",
+    "PrePdAcct",
+    "SplmtryData",
+];
+
 /// `node` as XML without white space between the elements, at least its
-/// first `max` bytes. Of the data of a card only the masked number and the
-/// sequence number are written ([`crate::Card`]).
+/// first `max` bytes. Of the elements for the data of a card only the masked
+/// number and the sequence number are written ([`crate::Card`]); texts are
+/// written as the bank sent them, whatever they hold.
 pub(super) fn xml(node: &Node, max: usize) -> String {
     let mut out = String::new();
     write(node, max, &mut out);
@@ -27,8 +46,7 @@ fn write(node: &Node, max: usize, out: &mut String) {
     out.push('>');
     match name {
         "PAN" => out.push_str(&mask(node.text.trim())),
-        // The data of the chip, and what else of a card must not be kept.
-        "ICCRltdData" => {}
+        name if WITHHELD.contains(&name) => {}
         "PlainCardData" => {
             for child in node.children.iter().filter(|child| matches!(child.name.as_str(), "PAN" | "CardSeqNb")) {
                 write(child, max, out);
@@ -75,6 +93,23 @@ mod tests {
         assert_eq!(
             xml(&card, 1_000),
             "<CardTx><PlainCardData><PAN>************1111</PAN></PlainCardData><ICCRltdData></ICCRltdData></CardTx>"
+        );
+    }
+
+    #[test]
+    fn the_data_of_a_card_is_withheld_wherever_it_is() {
+        let card = node("CardData", vec![leaf("PAN", "4111111111111111"), leaf("XpryDt", "2030-01")]);
+        let other = node("Crd", vec![card.clone(), leaf("{urn:other}SvcCd", "201"), leaf("AddtlCardData", "PIN 1")]);
+        assert_eq!(
+            xml(&other, 1_000),
+            "<Crd><CardData><PAN>************1111</PAN><XpryDt></XpryDt></CardData><SvcCd></SvcCd>\
+             <AddtlCardData></AddtlCardData></Crd>"
+        );
+        let prepaid = node("PrePdAcct", vec![node("Id", vec![node("Othr", vec![leaf("Id", "0815")])])]);
+        let supplement = node("SplmtryData", vec![node("Envlp", vec![card])]);
+        assert_eq!(
+            xml(&node("CardTx", vec![prepaid, supplement]), 1_000),
+            "<CardTx><PrePdAcct></PrePdAcct><SplmtryData></SplmtryData></CardTx>"
         );
     }
 

@@ -42,10 +42,9 @@ pub(super) fn apply(statement: &mut Statement, node: &Node, path: &str, recorder
             }
         }
         "Intrst" => {
-            let interest = amounts::interest_record(node, &format!("{path}/Intrst"), recorder);
-            statement.more.interest.push(interest);
+            statement.more.interest.extend(amounts::interest_record(node, &format!("{path}/Intrst"), recorder));
         }
-        "TxsSummry" => statement.more.summary = summary(node),
+        "TxsSummry" => statement.more.summary = summary(node, &format!("{path}/TxsSummry"), recorder),
         name if STATEMENT.contains(&name) => {}
         name => recorder.report(DiagnosticKind::UnknownField, Some(node.line), format!("{path}/{name}")),
     }
@@ -92,41 +91,47 @@ fn balance(node: &Node, recorder: &mut Recorder) -> Option<Balance> {
         amount,
         date,
         date_time: node.at(&["Dt", "DtTm"]).and_then(values::date_time),
-        credit_lines: node.children("CdtLine").map(|line| credit_line(line, recorder)).collect(),
+        credit_lines: node.children("CdtLine").filter_map(|line| credit_line(line, recorder)).collect(),
     })
 }
 
-/// `CdtLine`; version 02 has only `Incl` and `Amt`.
-fn credit_line(node: &Node, recorder: &mut Recorder) -> CreditLine {
+/// `CdtLine`; version 02 has only `Incl` and `Amt`. `None` where it says
+/// nothing.
+fn credit_line(node: &Node, recorder: &mut Recorder) -> Option<CreditLine> {
     let path = "Bal/CdtLine";
-    CreditLine {
+    let line = CreditLine {
         included: node.value_at(&["Incl"]).and_then(boolean).unwrap_or(false),
         kind: code_or_term(node, "Tp"),
         amount: read(node, "Amt", values::amount, (DiagnosticKind::InvalidAmount, path), recorder),
         date: read(node, "Dt", values::date_choice, (DiagnosticKind::InvalidDate, path), recorder),
-    }
+    };
+    let says_something = line.included || line.kind.is_some() || line.amount.is_some() || line.date.is_some();
+    says_something.then_some(line)
 }
 
 /// `TxsSummry`: the totals of the entries, of the credits and of the
 /// debits. The net sum is an element of its own in version 08, two
 /// elements in version 02. The totals per transaction code follow from the
-/// entries and are left out.
-fn summary(node: &Node) -> Option<Summary> {
-    let totals = |name: &str| {
+/// entries and are left out. `path` is that of the element.
+fn summary(node: &Node, path: &str, recorder: &mut Recorder) -> Option<Summary> {
+    let net = node.child("TtlNtries").and_then(|all| {
+        let (element, indicated, name) = match all.child("TtlNetNtry") {
+            Some(net) => (net.child("Amt")?, net, "TtlNetNtry"),
+            None => (all.child("TtlNetNtryAmt")?, all, "TtlNetNtryAmt"),
+        };
+        let amount = number(element).zip(indicated.value_at(&["CdtDbtInd"]).and_then(values::debit));
+        if amount.is_none() {
+            recorder.report(DiagnosticKind::InvalidAmount, Some(element.line), format!("{path}/TtlNtries/{name}"));
+        }
+        amount.map(|(amount, debit)| if debit { amount.negated() } else { amount })
+    });
+    let mut totals = |name: &str| {
         let totals = node.child(name)?;
         let count = totals.value_at(&["NbOfNtries"]).and_then(|count| count.parse().ok());
-        let totals = Totals { count, sum: totals.child("Sum").and_then(number) };
+        let at = (DiagnosticKind::InvalidAmount, &*format!("{path}/{name}"));
+        let totals = Totals { count, sum: read(totals, "Sum", number, at, recorder) };
         (totals != Totals::default()).then_some(totals)
     };
-    let net = node.child("TtlNtries").and_then(|all| {
-        let (amount, indicated) = match all.child("TtlNetNtry") {
-            Some(net) => (net.child("Amt")?, net),
-            None => (all.child("TtlNetNtryAmt")?, all),
-        };
-        let amount = number(amount)?;
-        let debit = values::debit(indicated.value_at(&["CdtDbtInd"])?)?;
-        Some(if debit { amount.negated() } else { amount })
-    });
     let summary =
         Summary { all: totals("TtlNtries"), credits: totals("TtlCdtNtries"), debits: totals("TtlDbtNtries"), net };
     (summary != Summary::default()).then_some(summary)

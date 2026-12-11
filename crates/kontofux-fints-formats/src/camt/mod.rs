@@ -60,12 +60,19 @@
 //! transaction it reverses, as appendix 3 has it for R-transactions (8.2.4,
 //! footnote 53). The side with the IBAN of the statement's account is never
 //! the counterparty, whatever a bank's coding of a return: the other side is
-//! then, and where that is missing or the same account, there is none. The
-//! only side a bank names is the counterparty if its IBAN is another. A
+//! then, and where that is missing or the same account, there is none. A
 //! transfer between two accounts of one holder has the other account as its
 //! counterparty, since only the IBAN decides and not the name. A statement
 //! that does not give the IBAN of its account leaves the sides as the
 //! direction says.
+//!
+//! Where a bank names only the side that should be the account's own, it is
+//! [`TransactionDetails::own_party`] if it has the IBAN of the statement's
+//! account or the name of its holder, and the counterparty if it has another
+//! IBAN (as in a return the bank does not mark). It is neither with both the
+//! holder's name and another IBAN, or with neither. A virtual IBAN that leads
+//! to the statement's account, named without the holder, cannot be told from
+//! another account: the holder is then taken for the counterparty.
 //!
 //! # Versions and other documents
 //!
@@ -138,9 +145,8 @@ pub(crate) mod values;
 use crate::diag::{DiagnosticKind, LimitKind, Limits, Read, ReadError, Recorder};
 use crate::iso20022::{Message, Schema};
 #[cfg(doc)]
-use crate::model::{BalanceKind, Entry, EntryStatus, Party, References, TransactionCode, TransactionDetails};
-use crate::model::{DateTime, Statement, check};
-use crate::types::Iban;
+use crate::model::{BalanceKind, Entry, EntryStatus, References, TransactionCode, TransactionDetails};
+use crate::model::{DateTime, Party, Statement, check};
 use crate::xml::{self, Reader, Start};
 
 /// The schemas the reader accepts: camt.052, camt.053 and camt.054 in the
@@ -211,7 +217,7 @@ pub(super) enum Kind {
 pub(super) struct Context<'a> {
     pub kind: Kind,
     /// The account of the statement: never the counterparty.
-    pub own: Option<&'a Iban>,
+    pub account: &'a Party,
 }
 
 /// The state of one read.
@@ -282,7 +288,7 @@ impl Walk<'_> {
             }
             let node = xml.node(start)?;
             self.recorder.at_entry(Some(result.entries.len()));
-            let context = Context { kind, own: result.account.iban.as_ref() };
+            let context = Context { kind, account: &result.account };
             match entry::entry(&node, &context, &mut self.recorder) {
                 Ok(entry) => result.entries.push(entry),
                 Err(unreadable) => result.unreadable.push(unreadable),

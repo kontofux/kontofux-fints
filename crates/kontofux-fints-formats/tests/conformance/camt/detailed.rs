@@ -143,6 +143,48 @@ fn a_rate_without_its_currency_or_number_is_reported() {
 }
 
 #[test]
+fn an_amount_or_a_rate_that_is_not_one_is_reported_and_absent() {
+    for (from, to, field) in [
+        ("<Amt Ccy=\"EUR\">92.17</Amt>", "<Amt Ccy=\"EUR\">viel</Amt>", "TxDtls/AmtDtls/CntrValAmt/Amt"),
+        ("<TrgtCcy>EUR</TrgtCcy>", "<TrgtCcy>?</TrgtCcy>", "AmtDtls/InstdAmt/TrgtCcy"),
+        (">1.75</TtlChrgsAndTaxAmt>", ">viel</TtlChrgsAndTaxAmt>", "TxDtls/Chrgs/TtlChrgsAndTaxAmt"),
+        ("<Rate>1.5</Rate>", "<Rate>viel</Rate>", "TxDtls/Chrgs/Rate"),
+        ("<Rate>19</Rate>", "<Rate>viel</Rate>", "TxDtls/Chrgs/Tax/Rate"),
+        (">0.24</Amt>", ">viel</Amt>", "TxDtls/Chrgs/Tax/Amt"),
+        (">0.60</TtlIntrstAndTaxAmt>", ">viel</TtlIntrstAndTaxAmt>", "TxDtls/Intrst/TtlIntrstAndTaxAmt"),
+        ("<Pctg>9.75</Pctg>", "<Pctg>viel</Pctg>", "Stmt/Intrst/Rate/Tp/Pctg"),
+        ("<BdryAmt>2000</BdryAmt>", "<BdryAmt>viel</BdryAmt>", "Stmt/Intrst/Rate/VldtyRg"),
+        ("<Sum>539.92</Sum>", "<Sum>viel</Sum>", "Stmt/TxsSummry/TtlNtries/Sum"),
+        ("<Amt>60.08</Amt>", "<Amt>viel</Amt>", "Stmt/TxsSummry/TtlNtries/TtlNetNtry"),
+    ] {
+        let read = read_bytes(&variant(DETAILED, from, to)).unwrap();
+        let reported = read.diagnostics.iter().filter(|found| found.location.field.ends_with(field)).count();
+        assert_eq!((reported, read.diagnostics.len()), (1, 1), "{field}: {:?}", read.diagnostics);
+    }
+    // A total that cannot be read is not made up from the records.
+    let document = variant(DETAILED, ">1.75</TtlChrgsAndTaxAmt>", ">viel</TtlChrgsAndTaxAmt>");
+    assert_eq!(transaction(&read_bytes(&document).unwrap().value[0], 0).charges(), None);
+}
+
+#[test]
+fn elements_that_say_nothing_are_no_records() {
+    for empty in ["<Intrst/>", "<Intrst><Rate/></Intrst>", "<Intrst><Rate><Tp/></Rate><Tax/></Intrst>"] {
+        let document = variant(super::STATEMENT, "<Bal>", &format!("{}<Bal><CdtLine/>", empty.repeat(3)));
+        let statement = read_bytes(&document).unwrap().value.remove(0);
+        assert!(statement.interest().is_empty(), "{empty}");
+        assert!(statement.balances()[0].credit_lines().is_empty());
+    }
+    let document = variant(
+        super::STATEMENT,
+        "<NtryRef>NTRY-0001</NtryRef>",
+        "<NtryRef>NTRY-0001</NtryRef><AmtDtls/><Intrst><Rcrd/><Rcrd/></Intrst>",
+    );
+    let statement = read_bytes(&document).unwrap().value.remove(0);
+    let entry = entry(&statement, 0);
+    assert!(entry.amount_details().is_none() && entry.interest().is_empty());
+}
+
+#[test]
 fn charges_are_listed_one_by_one() {
     let statement = only(DETAILED);
     let payment = transaction(&statement, 0);
@@ -238,7 +280,7 @@ fn an_address_is_structured_or_lines() {
 fn a_bank_without_a_bic_has_its_number_name_and_address() {
     let statement = only(DETAILED);
     let creditor = transaction(&statement, 0).counterparty().unwrap();
-    assert_eq!((creditor.account_number(), creditor.bank_code()), (Some("000123456789"), Some("021000021")));
+    assert_eq!((creditor.account_number(), creditor.bank_code()), (Some("000123456789"), Some("999999992")));
     assert_eq!(creditor.bank_name(), Some("Muster Bank of New York"));
     assert_eq!(creditor.bank_address().and_then(|address| address.country()), Some("US"));
 }
@@ -375,6 +417,14 @@ fn an_unreadable_entry_keeps_its_text_without_the_card() {
     assert!(content.starts_with("<Ntry><NtryRef>NTRY-0001</NtryRef><Amt>x</Amt>"), "{content}");
     assert!(content.contains("Muster Coffee Inc.") && content.contains("<PAN>************1111</PAN>"));
     assert!(!content.contains("4111111111111111") && !content.contains("2029-12"));
+    // Wherever the bank puts them, and the account of a prepaid card.
+    let more = "<CardTx><PrePdAcct><Id><Othr><Id>0815</Id></Othr></Id></PrePdAcct></CardTx><SplmtryData><Envlp>\
+                <CardData><PAN>4111111111111111</PAN><XpryDt>2030-01</XpryDt></CardData></Envlp></SplmtryData></TxDtls>";
+    let document = crate::support::replaced(&document, "</TxDtls>", more);
+    let read = read_bytes(&document).unwrap();
+    let content = read.value[0].unreadable()[0].content().unwrap();
+    assert!(content.contains("<PrePdAcct></PrePdAcct>") && content.contains("<SplmtryData></SplmtryData>"));
+    assert!(["0815</Id></Othr></Id></PrePd", "4111111111111111", "2030-01"].iter().all(|data| !content.contains(data)));
 }
 
 #[test]

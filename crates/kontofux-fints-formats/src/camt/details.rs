@@ -7,10 +7,10 @@ use super::remittance::remittance;
 use super::values::{self, REFERENCES, TRANSACTION, code_or_term, read, text, texts};
 use crate::diag::{DiagnosticKind, Recorder};
 use crate::model::{
-    Card, MoreDetails, MoreReferences, NOT_PROVIDED, OtherReference, References, ReturnDetails, TransactionDates,
-    TransactionDetails, boxed, cheque_number, mask,
+    Card, MoreDetails, MoreReferences, NOT_PROVIDED, OtherReference, Party, References, ReturnDetails,
+    TransactionDates, TransactionDetails, boxed, cheque_number, mask,
 };
-use crate::types::{Amount, Iban};
+use crate::types::Amount;
 use crate::xml::{Node, report_unknown};
 
 /// Where the diagnostics of a transaction point.
@@ -26,7 +26,7 @@ pub(super) struct Booking<'a> {
     /// Whether the entry's bank transaction code says R-transaction.
     pub returned: bool,
     /// The account of the statement.
-    pub own: Option<&'a Iban>,
+    pub account: &'a Party,
 }
 
 /// Reads one `TxDtls` of an entry booked as `booking`.
@@ -42,7 +42,7 @@ pub(super) fn details(node: &Node, booking: Booking<'_>, recorder: &mut Recorder
     let returned = node.child("RtrInf").is_some() || code.is_return() || booking.returned;
     let original_debit = debit != (booking.reversal || returned);
     let side = if original_debit { Side::CREDITOR } else { Side::DEBTOR };
-    let sides = parties::sides(node, side, booking.own, recorder);
+    let sides = parties::sides(node, side, booking.account, recorder);
     let amounts = amounts::amount_details(node, PATH, recorder);
     let (charges, charge_records) = amounts::charges(node, PATH, recorder);
     let (interest_total, interest) = amounts::interest(node, PATH, recorder);

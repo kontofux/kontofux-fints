@@ -61,6 +61,60 @@ fn the_only_side_named_is_the_counterparty_if_its_account_is_another() {
 }
 
 #[test]
+fn the_only_side_named_is_the_own_one_by_its_iban_or_name_only() {
+    let account = |element: &str, account: &str| format!("<{element}Acct><Id>{account}</Id></{element}Acct>");
+    let name = |name: &str| format!("<Cdtr><Pty><Nm>{name}</Nm></Pty></Cdtr>");
+    let number = "<Othr><Id>0532013000</Id></Othr>";
+    // The creditor of a credit should be the holder.
+    let sides = |own: &str, creditor: &str| {
+        let statement = read(&statement(own, true, creditor));
+        let details = details(&statement);
+        (details.own_party().is_some(), details.counterparty().is_some())
+    };
+    for (own, creditor, expected) in [
+        (OWN, name("max  MUSTERMANN"), (true, false)),
+        (number, name("Max Mustermann"), (true, false)),
+        (number, party("Cdtr", "Max Mustermann", OTHER), (true, false)),
+        (OWN, account("Cdtr", OWN), (true, false)),
+        // Somebody else, or nobody can tell.
+        (OWN, name("Muster Handel"), (false, false)),
+        (number, name("Muster Handel"), (false, false)),
+        (number, party("Cdtr", "Muster Handel", OTHER), (false, false)),
+        (number, account("Cdtr", OTHER), (false, false)),
+        // The holder's name with another account: the other account of the
+        // holder, or a virtual one of this.
+        (OWN, party("Cdtr", "Max Mustermann", OTHER), (false, false)),
+        (OWN, account("Cdtr", OTHER), (false, true)),
+    ] {
+        assert_eq!(sides(own, &creditor), expected, "{own}: {creditor}");
+    }
+}
+
+#[test]
+fn an_ultimate_party_is_the_own_one_only_on_a_side_known_to_be() {
+    let ultimate = "<UltmtDbtr><Pty><Nm>Erika Mustermann</Nm></Pty></UltmtDbtr>";
+    let named = |name: &str| format!("<Dbtr><Pty><Nm>{name}</Nm></Pty></Dbtr>");
+    let creditor = |account: &str| party("Cdtr", "Muster Handel", account);
+    let number = "<Othr><Id>0532013000</Id></Othr>";
+    let third = "<IBAN>DE02120300000000202051</IBAN>";
+    for (own, parties, expected) in [
+        (OWN, party("Dbtr", "Max", OWN) + &creditor(number), true),
+        (number, named("Max Mustermann") + &creditor(OTHER), true),
+        // The counterparty has another account, so this side is the own one.
+        (OWN, creditor(OTHER), true),
+        (OWN, named("Muster GbR") + &creditor(OTHER), true),
+        (OWN, party("Dbtr", "Muster GbR", third) + &creditor(OTHER), false),
+        (OWN, named("Muster GbR") + &creditor(number), false),
+        (number, named("Muster GbR") + &creditor(OTHER), false),
+    ] {
+        let statement = read(&statement(own, false, &format!("{parties}{ultimate}")));
+        let own_party = details(&statement).own_party().and_then(|party| party.ultimate_name());
+        assert_eq!(own_party, expected.then_some("Erika Mustermann"), "{own}: {parties}");
+        assert_eq!(details(&statement).counterparty().and_then(|party| party.name()), Some("Muster Handel"));
+    }
+}
+
+#[test]
 fn the_same_account_on_both_sides_has_no_counterparty() {
     let parties = party("Dbtr", "Max Mustermann", OWN) + &party("Cdtr", "Max Mustermann", OWN);
     let statement = read(&statement(OWN, false, &parties));

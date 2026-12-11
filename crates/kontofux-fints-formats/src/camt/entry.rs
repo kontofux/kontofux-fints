@@ -24,7 +24,7 @@ pub(super) fn entry(node: &Node, context: &Context<'_>, recorder: &mut Recorder)
     };
     let mut code = values::transaction_code(node.child("BkTxCd"));
     code.booking_text = node.value_at(&["AddtlNtryInf"]).map(str::to_owned);
-    let booking = Booking { debit, reversal: reversal(node), returned: code.is_return(), own: context.own };
+    let booking = Booking { debit, reversal: reversal(node), returned: code.is_return(), account: context.account };
     let entry_details: Vec<&Node> = node.children("NtryDtls").collect();
     for details in &entry_details {
         report_unknown(details, ENTRY_DETAILS, "Ntry/NtryDtls", recorder);

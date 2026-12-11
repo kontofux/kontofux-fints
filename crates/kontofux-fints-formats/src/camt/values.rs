@@ -245,13 +245,23 @@ pub(super) fn read<T>(
     node: &Node,
     name: &str,
     parse: fn(&Node) -> Option<T>,
+    at: (DiagnosticKind, &str),
+    recorder: &mut Recorder,
+) -> Option<T> {
+    read_element(node.child(name)?, parse, at, recorder)
+}
+
+/// Reads an element with `parse`; one that cannot be read is reported as
+/// `kind`, at `path` and its name.
+pub(super) fn read_element<T>(
+    node: &Node,
+    parse: fn(&Node) -> Option<T>,
     (kind, path): (DiagnosticKind, &str),
     recorder: &mut Recorder,
 ) -> Option<T> {
-    let child = node.child(name)?;
-    let value = parse(child);
+    let value = parse(node);
     if value.is_none() {
-        recorder.report(kind, Some(child.line), format!("{path}/{name}"));
+        recorder.report(kind, Some(node.line), format!("{path}/{}", node.name));
     }
     value
 }
