@@ -1,6 +1,6 @@
 //! Bounds of the formats readers' output, checked by the formats targets.
 
-use kontofux_fints_formats::{Limits, Read, ReadError, Statement};
+use kontofux_fints_formats::{Card, Limits, Read, ReadError, Statement, TransactionDetails};
 
 /// Small limits, so that a bound is reachable by a fuzz input.
 pub fn limits() -> Limits {
@@ -14,8 +14,8 @@ pub fn limits() -> Limits {
     limits
 }
 
-/// Statements and entries within their bounds; no transaction without an
-/// entry.
+/// Statements, entries and what is kept of unreadable ones within their
+/// bounds; no transaction without an entry; no card number in clear.
 pub fn check_statements(result: Result<Read<Vec<Statement>>, ReadError>, limits: &Limits) {
     let Ok(read) = result else { return };
     check_diagnostics(&read, limits);
@@ -30,10 +30,17 @@ pub fn check_statements(result: Result<Read<Vec<Statement>>, ReadError>, limits:
             if item.entry().transactions().len() <= 1 {
                 assert_eq!(item.amount(), Some(item.entry().amount()), "a single transaction shows another amount");
             }
+            let cards = [item.entry().card(), item.details().and_then(TransactionDetails::card)];
+            for number in cards.into_iter().flatten().filter_map(Card::masked_number) {
+                let digits = number.chars().filter(char::is_ascii_digit).count();
+                assert!(digits <= 10, "a card number is not masked");
+            }
         }
         for unreadable in statement.unreadable() {
             let position = unreadable.location.entry.unwrap_or(usize::MAX);
             assert!(position <= statement.entries().len(), "an unreadable entry is located beyond the entries");
+            let content = unreadable.content().map_or(0, str::len);
+            assert!(content <= limits.max_text_len, "more of an unreadable entry than the limit");
         }
         assert_eq!(statement.is_complete(), statement.unreadable().is_empty());
     }

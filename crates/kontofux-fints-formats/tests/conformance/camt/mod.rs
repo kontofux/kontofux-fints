@@ -11,10 +11,12 @@
 
 mod batch;
 mod consistency;
+mod detailed;
 mod details;
 mod notification;
 mod safety;
 mod schema;
+mod sides;
 mod statement;
 mod versions;
 

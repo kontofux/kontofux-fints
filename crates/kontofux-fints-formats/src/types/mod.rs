@@ -8,7 +8,9 @@
 //! validates; use does not fail. Types that hold personal data ([`Iban`]) do
 //! not print it in `Debug`.
 
-pub use kontofux_fints_types::{Amount, BankCode, Bic, Currency, Date, Decimal, Iban, InvalidReason, InvalidValue};
+pub use kontofux_fints_types::{
+    Amount, BankCode, Bic, Currency, Date, Decimal, Iban, InvalidReason, InvalidValue, Time, Timestamp,
+};
 
 /// Whether the check digits of an ISO 11649 creditor reference (`RF…`)
 /// hold (ISO 7064, mod 97): the first four characters move to the end,

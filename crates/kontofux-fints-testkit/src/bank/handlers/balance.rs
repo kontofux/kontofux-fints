@@ -1,15 +1,15 @@
 //! Saldenabfrage, `HKSAL` [Messages C.2.1.2].
 
-use kontofux_fints::types::{Amount, Decimal};
+use kontofux_fints::types::Amount;
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::segment::business::balance::{
     BalanceParameters, HisalV5, HisalV6, HisalV7, HisalV8, HisalsV5, HisalsV6, HisalsV7, HisalsV8, HksalV5, HksalV6,
     HksalV7, HksalV8,
 };
-use kontofux_fints::v3::segment::group::{Btg, CreditDebit, Sdo};
+use kontofux_fints::v3::segment::group::{Btg, CreditDebit, Sdo, Tsp};
 use kontofux_fints::v3::wire::RawSegment;
 
-use super::common::{Head, Named, head, text};
+use super::common::{Head, Named, btg, head, text};
 use super::{Cx, Handler};
 use crate::bank::account::MockBalance;
 use crate::bank::scenario::Scenario;
@@ -87,10 +87,10 @@ fn hisal(named: Named, version: u16, balance: &MockBalance, reference: u16) -> R
                 pending: parts.pending,
                 credit_line: parts.credit_line,
                 available: parts.available,
-                used: None,
-                booking_date: Some(balance.date),
-                booking_time: None,
-                due_date: None,
+                used: parts.used,
+                booking_date: Some(balance.booked_at.map_or(balance.date, |(date, _)| date)),
+                booking_time: balance.booked_at.and_then(|(_, time)| time),
+                due_date: balance.due_date,
             },
             at,
         ),
@@ -103,10 +103,10 @@ fn hisal(named: Named, version: u16, balance: &MockBalance, reference: u16) -> R
                 pending: parts.pending,
                 credit_line: parts.credit_line,
                 available: parts.available,
-                used: None,
-                overdraft: None,
-                booking_time: None,
-                due_date: None,
+                used: parts.used,
+                overdraft: parts.overdraft,
+                booking_time: parts.booked_at,
+                due_date: balance.due_date,
             },
             at,
         ),
@@ -119,10 +119,10 @@ fn hisal(named: Named, version: u16, balance: &MockBalance, reference: u16) -> R
                 pending: parts.pending,
                 credit_line: parts.credit_line,
                 available: parts.available,
-                used: None,
-                overdraft: None,
-                booking_time: None,
-                due_date: None,
+                used: parts.used,
+                overdraft: parts.overdraft,
+                booking_time: parts.booked_at,
+                due_date: balance.due_date,
             },
             at,
         ),
@@ -135,11 +135,11 @@ fn hisal(named: Named, version: u16, balance: &MockBalance, reference: u16) -> R
                 pending: parts.pending,
                 credit_line: parts.credit_line,
                 available: parts.available,
-                used: None,
-                overdraft: None,
-                booking_time: None,
-                due_date: None,
-                seizable: None,
+                used: parts.used,
+                overdraft: parts.overdraft,
+                booking_time: parts.booked_at,
+                due_date: balance.due_date,
+                seizable: parts.seizable,
             },
             at,
         ),
@@ -153,27 +153,29 @@ struct Parts {
     pending: Option<Sdo>,
     credit_line: Option<Btg>,
     available: Option<Btg>,
+    used: Option<Btg>,
+    overdraft: Option<Btg>,
+    booked_at: Option<Tsp>,
+    seizable: Option<Btg>,
 }
 
 impl Parts {
     fn of(balance: &MockBalance) -> Result<Self, EncodeError> {
         Ok(Self {
-            booked: sdo(&balance.booked, balance.date)?,
-            pending: balance.pending.as_ref().map(|pending| sdo(pending, balance.date)).transpose()?,
+            booked: sdo(&balance.booked, balance)?,
+            pending: balance.pending.as_ref().map(|pending| sdo(pending, balance)).transpose()?,
             credit_line: balance.credit_line.as_ref().map(btg).transpose()?,
             available: balance.available.as_ref().map(btg).transpose()?,
+            used: balance.used.as_ref().map(btg).transpose()?,
+            overdraft: balance.overdraft.as_ref().map(btg).transpose()?,
+            booked_at: balance.booked_at.map(|(date, time)| Tsp { date, time }),
+            seizable: balance.seizable.as_ref().map(btg).transpose()?,
         })
     }
 }
 
-fn sdo(amount: &Amount, date: kontofux_fints::types::Date) -> Result<Sdo, EncodeError> {
+/// `amount` as a balance of the day (and time) of `balance`.
+fn sdo(amount: &Amount, balance: &MockBalance) -> Result<Sdo, EncodeError> {
     let sign = if amount.value.is_negative() { CreditDebit::Debit } else { CreditDebit::Credit };
-    Ok(Sdo { sign, amount: btg(amount)?, date, time: None })
-}
-
-/// The amount without its sign.
-fn btg(amount: &Amount) -> Result<Btg, EncodeError> {
-    let value = Decimal::new(amount.value.mantissa().saturating_abs(), amount.value.scale())
-        .map_err(|_| EncodeError::Invalid { field: "amount" })?;
-    Ok(Btg { value, currency: amount.currency })
+    Ok(Sdo { sign, amount: btg(amount)?, date: balance.date, time: balance.time })
 }

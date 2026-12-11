@@ -22,20 +22,57 @@
 //! | Element | Goes to |
 //! |---|---|
 //! | `Id`, `ElctrncSeqNb` (or else `LglSeqNb`), `AddtlStmtInf`, `AddtlRptInf`, `AddtlNtfctnInf` | [`Statement::id`], [`Statement::sequence`], [`Statement::additional_information`] |
-//! | `Acct/Id/IBAN`, `Acct/Svcr/FinInstnId/BICFI` (or `BIC`), `Acct/Ownr/Nm`, `Acct/Ccy` | [`Statement::account`], [`Statement::currency`] |
-//! | `Bal/Tp/CdOrPrtry/Cd`, `Bal/Tp/SubTp/Cd` (`INTM`: interim), `Amt`, `CdtDbtInd`, `Dt` | [`Statement::balances`] |
+//! | `CreDtTm` (or else that of `GrpHdr`), `FrToDt`, `TxsSummry`, `Intrst` | [`Statement::created_at`], [`Statement::period`], [`Statement::summary`] (without the totals per transaction code), [`Statement::interest`] |
+//! | `Acct/Id/IBAN`, `Acct/Id/Othr/Id`, `Acct/Svcr`, `Acct/Ownr`, `Acct/Ccy` | [`Statement::account`], with the parts of an account and a bank as below; [`Statement::currency`] |
+//! | `Bal/Tp/CdOrPrtry/Cd`, `Bal/Tp/SubTp/Cd` (`INTM`: interim), `Amt`, `CdtDbtInd`, `Dt`, `CdtLine` | [`Statement::balances`] |
 //! | `Ntry/Amt`, `CdtDbtInd`, `RvslInd`, `Sts`, `BookgDt`, `ValDt` | [`Entry`]: amount with sign, reversal, status, dates |
-//! | `Ntry/NtryRef`, `Ntry/AcctSvcrRef` | [`Entry::reference`], [`Entry::bank_reference`] |
+//! | `Ntry/NtryRef`, `Ntry/AcctSvcrRef`, `Ntry/AddtlInfInd/MsgId` | [`Entry::reference`], [`Entry::bank_reference`], [`Entry::details_message_id`] |
 //! | `Ntry/BkTxCd/Domn`, `Ntry/BkTxCd/Prtry/Cd`, `AddtlNtryInf` | [`Entry::code`], with the parts of a composite proprietary code as below |
+//! | `Ntry/AmtDtls`, `Ntry/Chrgs`, `Ntry/Intrst`, `Ntry/CardTx` | [`Entry::amount_details`], [`Entry::charges`], [`Entry::interest`], [`Entry::card`] |
 //! | `NtryDtls/Btch` (`MsgId`, `PmtInfId`, `NbOfTxs`, `TtlAmt`, `CdtDbtInd`) | [`Entry::batch`] |
 //! | `TxDtls/Amt` and `TxDtls/CdtDbtInd` | [`TransactionDetails::amount`]; the flat view's amount of a single transaction is always the entry's ([`Transaction::amount`](crate::Transaction::amount)) |
 //! | `TxDtls/AmtDtls/TxAmt/Amt` | [`TransactionDetails::settlement_amount`]: the amount in the settlement currency, before the account servicer's charges, never the amount booked; of a version-02 batch also the transactions' amounts where they are in the account's currency and add up to the entry |
+//! | `TxDtls/AmtDtls/InstdAmt`, `CntrValAmt`, `AnncdPstngAmt`, `PrtryAmt`, the `CcyXchg` of each | [`TransactionDetails::original_amount`], [`counter_value`](TransactionDetails::counter_value), [`announced_amount`](TransactionDetails::announced_amount), [`proprietary_amounts`](TransactionDetails::proprietary_amounts), [`exchange_rates`](TransactionDetails::exchange_rates) |
 //! | `TxDtls/BkTxCd/Domn`, `TxDtls/BkTxCd/Prtry/Cd` (`SWIFT code+GVC+prima nota+text key extension`, 7.1.8.5.2) | [`TransactionDetails::code`], with [`TransactionCode::prima_nota`] |
-//! | `TxDtls/Refs/*` (`EndToEndId`, `MndtId`, `PmtInfId`, `InstrId`, `AcctSvcrRef`) | [`TransactionDetails::references`] |
-//! | `TxDtls/RltdPties` (`Dbtr`, `DbtrAcct`, `UltmtDbtr`, `Cdtr`, `CdtrAcct`, `UltmtCdtr`; in version 08 below `Pty`), `RltdAgts` | [`TransactionDetails::counterparty`]: the debtor side of a credit, the creditor side of a debit; of a reversal (`RvslInd`) or a return (`RtrInf`) the side of the transaction it reverses, as appendix 3 has it for R-transactions (8.2.4, footnote 53) |
-//! | `RltdPties/Cdtr/…/Id/PrvtId/Othr/Id` of scheme `SEPA` (7.1.7.4; camt has no `CdtrSchmeId`, the place of pain.008) | [`References::creditor_id`] |
-//! | `TxDtls/RmtInf/Ustrd`, `RmtInf/Strd/CdtrRefInf/Ref`, `Purp/Cd` | [`TransactionDetails::remittance`] |
-//! | `TxDtls/RtrInf/Rsn/Cd`, `AmtDtls/InstdAmt/Amt`, `Chrgs/TtlChrgsAndTaxAmt` (or the sum of `Chrgs/Rcrd/Amt`) | return reason, original amount, charges |
+//! | `TxDtls/Refs/*` | [`TransactionDetails::references`] |
+//! | `TxDtls/RltdPties` (`Dbtr`, `DbtrAcct`, `UltmtDbtr`, `Cdtr`, `CdtrAcct`, `UltmtCdtr`; in version 08 below `Pty`, or `Agt` for a bank), `RltdAgts` (`DbtrAgt`, `CdtrAgt`) | [`TransactionDetails::counterparty`] and [`TransactionDetails::own_party`], see below |
+//! | `RltdPties/InitgPty` | [`TransactionDetails::initiating_party`] |
+//! | `RltdPties/Cdtr/…/Id/PrvtId/Othr/Id` of scheme `SEPA` (7.1.7.4; camt has no `CdtrSchmeId`, the place of pain.008); `RltdPties/Dbtr/…/Othr/Id` | [`References::creditor_id`]; [`References::originator_id`] |
+//! | `TxDtls/RmtInf/Ustrd`, `RmtInf/Strd` (without the lines of a document, taxes and garnishments), `Purp` | [`TransactionDetails::remittance`] |
+//! | `TxDtls/RtrInf` | [`TransactionDetails::return_reason`], [`TransactionDetails::return_details`] |
+//! | `TxDtls/Chrgs`: `TtlChrgsAndTaxAmt` (or the sum of the records); each `Rcrd`, in version 02 each `Chrgs` | [`TransactionDetails::charges`], [`TransactionDetails::charge_records`] |
+//! | `TxDtls/Intrst`, `RltdDts`, `CardTx`, `LclInstrm`, `AddtlTxInf` | [`TransactionDetails::interest`], [`dates`](TransactionDetails::dates), [`card`](TransactionDetails::card), [`local_instrument`](TransactionDetails::local_instrument), [`additional_information`](TransactionDetails::additional_information) |
+//!
+//! The elements only securities and corporate transactions have
+//! (`RltdPric`, `RltdQties`, `FinInstrmId`, `SfkpgAcct`, `CorpActn`,
+//! `TradgPty`), `Tax`, `RltdRmtInf`, `Avlbty` and the further agents of a
+//! payment are not read.
+//!
+//! An account is an IBAN or another identification (`Id/Othr/Id`), which is
+//! taken for an IBAN where it is a valid one of a registered country and its
+//! scheme (`SchmeNm`) does not say otherwise. A bank has a BIC, a number in
+//! a clearing system ([`Party::bank_code`]), a name and an address.
+//!
+//! # The counterparty
+//!
+//! The counterparty is the debtor side of a credit, the creditor side of a
+//! debit; of a reversal (`RvslInd`) or a return (`RtrInf`) the side of the
+//! transaction it reverses, as appendix 3 has it for R-transactions (8.2.4,
+//! footnote 53). The side with the IBAN of the statement's account is never
+//! the counterparty, whatever a bank's coding of a return: the other side is
+//! then, and where that is missing or the same account, there is none. A
+//! transfer between two accounts of one holder has the other account as its
+//! counterparty, since only the IBAN decides and not the name. A statement
+//! that does not give the IBAN of its account leaves the sides as the
+//! direction says.
+//!
+//! Where a bank names only the side that should be the account's own, it is
+//! [`TransactionDetails::own_party`] if it has the IBAN of the statement's
+//! account or the name of its holder, and the counterparty if it has another
+//! IBAN (as in a return the bank does not mark). It is neither with both the
+//! holder's name and another IBAN, or with neither. A virtual IBAN that leads
+//! to the statement's account, named without the holder, cannot be told from
+//! another account: the holder is then taken for the counterparty.
 //!
 //! # Versions and other documents
 //!
@@ -67,10 +104,14 @@
 //! which has booked entries only, booked, that of a camt.052 or camt.054
 //! information. An entry without a readable
 //! amount and credit/debit indicator cannot be read: the statement records
-//! it ([`Statement::unreadable`], [`Statement::is_complete`],
-//! [`DiagnosticKind::Unreadable`]). A balance without them is left out and
-//! reported ([`DiagnosticKind::InvalidAmount`]); an invalid IBAN or BIC is
-//! absent and reported ([`DiagnosticKind::InvalidAccount`]). Amounts that
+//! it, with its text ([`Statement::unreadable`],
+//! [`Unreadable::content`](crate::Unreadable::content),
+//! [`Statement::is_complete`], [`DiagnosticKind::Unreadable`]). A balance
+//! without them is left out and reported
+//! ([`DiagnosticKind::InvalidAmount`]); an invalid IBAN or BIC is absent and
+//! reported ([`DiagnosticKind::InvalidAccount`]), the text of the IBAN kept
+//! as [`Party::account_number`]; a date, an amount or a rate of the less
+//! common elements that is not one is absent and reported. Amounts that
 //! must agree are checked and a difference reported
 //! ([`DiagnosticKind::Inconsistent`]): the transactions of an entry against
 //! the entry ([DK 7.1.7] sum rule), the number of transactions of a batch,
@@ -92,8 +133,12 @@
 //! holds one entry at a time as a tree, skips what it does not need without
 //! building it, and never holds the whole document.
 
+mod amounts;
 mod details;
 mod entry;
+mod parties;
+mod raw;
+mod remittance;
 mod statement;
 pub(crate) mod values;
 
@@ -101,8 +146,7 @@ use crate::diag::{DiagnosticKind, LimitKind, Limits, Read, ReadError, Recorder};
 use crate::iso20022::{Message, Schema};
 #[cfg(doc)]
 use crate::model::{BalanceKind, Entry, EntryStatus, References, TransactionCode, TransactionDetails};
-use crate::model::{Statement, check};
-use crate::types::Iban;
+use crate::model::{DateTime, Party, Statement, check};
 use crate::xml::{self, Reader, Start};
 
 /// The schemas the reader accepts: camt.052, camt.053 and camt.054 in the
@@ -133,7 +177,8 @@ pub fn read(document: &[u8], limits: &Limits) -> Result<Read<Vec<Statement>>, Re
     let document = xml::utf8(document)?;
     let mut xml = Reader::new(&document, limits);
     xml::check_root(&xml.root()?, &SUPPORTED)?;
-    let mut walk = Walk { recorder: Recorder::new(limits), statements: Vec::new(), entries: 0, limits };
+    let mut walk =
+        Walk { recorder: Recorder::new(limits), statements: Vec::new(), entries: 0, created_at: None, limits };
     while let Some(start) = xml.next_child()? {
         let kind = match start.name.as_str() {
             "BkToCstmrStmt" => Kind::Statement,
@@ -172,7 +217,7 @@ pub(super) enum Kind {
 pub(super) struct Context<'a> {
     pub kind: Kind,
     /// The account of the statement: never the counterparty.
-    pub own: Option<&'a Iban>,
+    pub account: &'a Party,
 }
 
 /// The state of one read.
@@ -180,6 +225,8 @@ struct Walk<'a> {
     recorder: Recorder,
     statements: Vec<Statement>,
     entries: usize,
+    /// When the message was created (`GrpHdr/CreDtTm`).
+    created_at: Option<DateTime>,
     limits: &'a Limits,
 }
 
@@ -194,10 +241,12 @@ impl Walk<'_> {
                         return Err(ReadError::TooLarge(LimitKind::Statements));
                     }
                     self.recorder.at_statement(self.statements.len());
-                    let statement = self.statement(xml, &start, kind)?;
+                    let mut statement = self.statement(xml, &start, kind)?;
+                    statement.more.created_at = statement.more.created_at.or(self.created_at);
                     self.statements.push(statement);
                 }
-                "GrpHdr" | "SplmtryData" => xml.skip(start)?,
+                "GrpHdr" => self.header(xml)?,
+                "SplmtryData" => xml.skip(start)?,
                 other => {
                     self.recorder.report(DiagnosticKind::UnknownField, Some(start.line), other.to_owned());
                     xml.skip(start)?;
@@ -207,10 +256,26 @@ impl Walk<'_> {
         Ok(())
     }
 
+    /// `GrpHdr`, of which only the time the message was created is read.
+    fn header(&mut self, xml: &mut Reader<'_>) -> Result<(), ReadError> {
+        while let Some(start) = xml.next_child()? {
+            if start.name != "CreDtTm" {
+                xml.skip(start)?;
+                continue;
+            }
+            let node = xml.node(start)?;
+            self.created_at = values::date_time(&node);
+            if self.created_at.is_none() {
+                self.recorder.report(DiagnosticKind::InvalidDate, Some(node.line), "GrpHdr/CreDtTm");
+            }
+        }
+        Ok(())
+    }
+
     /// One `Stmt`, `Rpt` or `Ntfctn`, its entries read one at a time.
     fn statement(&mut self, xml: &mut Reader<'_>, start: &Start, kind: Kind) -> Result<Statement, ReadError> {
         let (path, line) = (start.name.as_str(), Some(start.line));
-        let mut result = statement::empty();
+        let mut result = Statement::empty();
         while let Some(start) = xml.next_child()? {
             if start.name != "Ntry" {
                 let node = xml.node(start)?;
@@ -223,7 +288,7 @@ impl Walk<'_> {
             }
             let node = xml.node(start)?;
             self.recorder.at_entry(Some(result.entries.len()));
-            let context = Context { kind, own: result.account.iban.as_ref() };
+            let context = Context { kind, account: &result.account };
             match entry::entry(&node, &context, &mut self.recorder) {
                 Ok(entry) => result.entries.push(entry),
                 Err(unreadable) => result.unreadable.push(unreadable),

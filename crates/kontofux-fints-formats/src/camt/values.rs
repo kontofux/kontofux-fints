@@ -2,8 +2,9 @@
 //! indicator, dates, bank transaction codes, and the element names of the
 //! schemas.
 
-use crate::model::TransactionCode;
-use crate::types::{Amount, Currency, Date, Decimal};
+use crate::diag::{DiagnosticKind, Recorder};
+use crate::model::{DateTime, TimeRange, TransactionCode};
+use crate::types::{Amount, Currency, Date, Decimal, Time, Timestamp};
 use crate::xml::Node;
 
 /// The children of `Stmt` (camt.053), `Rpt` (camt.052) and `Ntfctn`
@@ -168,6 +169,103 @@ pub(super) fn date_choice(node: &Node) -> Option<Date> {
     iso_date(node.value_at_any(&[&["Dt"], &["DtTm"]])?)
 }
 
+/// A date and time (`ISODateTime`): `2026-11-18T22:15:00`, with or without
+/// a fraction of the second (not kept) and an offset from UTC (`Z`,
+/// `+01:00`). `24:00:00`, the end of the day in ISO 8601, is its last
+/// second.
+pub(crate) fn iso_date_time(text: &str) -> Option<DateTime> {
+    let (date, rest) = (text.get(..11)?.strip_suffix('T')?, text.get(11..)?);
+    let (time, rest) = (rest.get(..8)?, rest.get(8..)?);
+    let offset = match rest.strip_prefix('.') {
+        Some(fraction) => fraction.trim_start_matches(|digit: char| digit.is_ascii_digit()),
+        None => rest,
+    };
+    let time = if time == "24:00:00" { Time::END_OF_DAY } else { Time::parse(time).ok()? };
+    let utc_offset = match offset {
+        "" => None,
+        "Z" => Some(0),
+        offset => Some(utc_offset(offset)?),
+    };
+    Some(DateTime { local: Timestamp::new(iso_date(date)?, time), utc_offset })
+}
+
+/// An offset from UTC in minutes: `+01:00`, at most 14 hours.
+fn utc_offset(text: &str) -> Option<i16> {
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(digits) => (true, digits),
+        None => (false, text.strip_prefix('+')?),
+    };
+    // The shape of a time with minutes: two digits, a colon, two digits.
+    let time = Time::parse(&format!("{digits}:00")).ok().filter(|time| time.hour() <= 14)?;
+    let minutes = i16::from(time.hour()).checked_mul(60)?.checked_add(i16::from(time.minute()))?;
+    if negative { minutes.checked_neg() } else { Some(minutes) }
+}
+
+/// The text of an element as a date and time.
+pub(super) fn date_time(node: &Node) -> Option<DateTime> {
+    iso_date_time(node.value()?)
+}
+
+/// The text of an element as a day.
+pub(super) fn day(node: &Node) -> Option<Date> {
+    iso_date(node.value()?)
+}
+
+/// The text of an element as a number: a rate, a sum.
+pub(super) fn number(node: &Node) -> Option<Decimal> {
+    Decimal::parse(node.value()?).ok()
+}
+
+/// A range of time (`DateTimePeriod1`): `FrDtTm` and `ToDtTm`.
+pub(super) fn time_range(node: &Node) -> Option<TimeRange> {
+    let at = |name: &str| node.child(name).and_then(date_time);
+    Some(TimeRange { from: at("FrDtTm")?, to: at("ToDtTm")? })
+}
+
+/// A choice between a code (`Cd`) and the sender's own term (`Prtry`), as
+/// text.
+pub(super) fn code_or_term(node: &Node, name: &str) -> Option<String> {
+    let choice = node.child(name)?;
+    choice.value_at_any(&[&["Cd"], &["Prtry"], &["Prtry", "Id"]]).map(str::to_owned)
+}
+
+/// The text of the element at `path`.
+pub(super) fn text(node: &Node, path: &[&str]) -> Option<String> {
+    node.value_at(path).map(str::to_owned)
+}
+
+/// The text of every child called `name`.
+pub(super) fn texts(node: &Node, name: &str) -> Vec<String> {
+    node.children(name).filter_map(Node::value).map(str::to_owned).collect()
+}
+
+/// Reads the child `name` of an element with `parse`; a child that is there
+/// and cannot be read is reported as `kind`, at `path` and its name.
+pub(super) fn read<T>(
+    node: &Node,
+    name: &str,
+    parse: fn(&Node) -> Option<T>,
+    at: (DiagnosticKind, &str),
+    recorder: &mut Recorder,
+) -> Option<T> {
+    read_element(node.child(name)?, parse, at, recorder)
+}
+
+/// Reads an element with `parse`; one that cannot be read is reported as
+/// `kind`, at `path` and its name.
+pub(super) fn read_element<T>(
+    node: &Node,
+    parse: fn(&Node) -> Option<T>,
+    (kind, path): (DiagnosticKind, &str),
+    recorder: &mut Recorder,
+) -> Option<T> {
+    let value = parse(node);
+    if value.is_none() {
+        recorder.report(kind, Some(node.line), format!("{path}/{}", node.name));
+    }
+    value
+}
+
 /// A bank transaction code (`BkTxCd`): the ISO code of `Domn`, and the
 /// proprietary code with, where it has the German composite form, its
 /// parts.
@@ -230,6 +328,24 @@ mod tests {
         for invalid in ["2026-11-31", "2026-11-1", "26-11-18", "2026/11/18", "2026-11-18 ", "", "２０２６-11-18"] {
             assert_eq!(iso_date(invalid), None, "{invalid}");
         }
+    }
+
+    #[test]
+    fn a_date_and_time_keeps_its_offset_and_drops_fractions() {
+        let read = |text: &str| iso_date_time(text).map(|at| (at.local.to_string(), at.utc_offset));
+        let local = "2026-11-18T22:15:00".to_owned();
+        assert_eq!(read("2026-11-18T22:15:00"), Some((local.clone(), None)));
+        assert_eq!(read("2026-11-18T22:15:00Z"), Some((local.clone(), Some(0))));
+        assert_eq!(read("2026-11-18T22:15:00.123+01:00"), Some((local.clone(), Some(60))));
+        assert_eq!(read("2026-11-18T22:15:00-03:30"), Some((local, Some(-210))));
+        assert_eq!(read("2026-11-18T24:00:00"), Some(("2026-11-18T23:59:59".to_owned(), None)));
+        for invalid in ["2026-11-18", "2026-11-18T22:15", "2026-11-18 22:15:00", "2026-11-18T25:00:00", ""] {
+            assert_eq!(read(invalid), None, "{invalid}");
+        }
+        for invalid in ["2026-11-18T22:15:00+0100", "2026-11-18T22:15:00+15:00", "2026-11-18T22:15:00 Z"] {
+            assert_eq!(read(invalid), None, "{invalid}");
+        }
+        assert_eq!(read("2026-11-18T2２:15:00"), None, "only ASCII digits");
     }
 
     #[test]

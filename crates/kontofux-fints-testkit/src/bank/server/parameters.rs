@@ -3,12 +3,13 @@
 //! scenario. The parameters of single business transactions come from
 //! their handlers ([`super::super::handlers`]).
 
+use kontofux_fints::state::AccountLimitKind;
 use kontofux_fints::types::{BankCode, CustomerId, Language, SegmentId, TanMethodId, UserId};
 use kontofux_fints::v3::segment::element::{An, Country, Num};
 use kontofux_fints::v3::segment::group::{Kik, Ktv};
 use kontofux_fints::v3::segment::parameters::{
-    AllowedTransaction, CommunicationParameters, CommunicationService, Filter, SecurityClass, SupportedLanguages,
-    SupportedSecurityMethod, SupportedVersions, UpdUsage,
+    AccountLimit, AllowedTransaction, CommunicationParameters, CommunicationService, Filter, LimitKind, SecurityClass,
+    SupportedLanguages, SupportedSecurityMethod, SupportedVersions, UpdUsage,
 };
 use kontofux_fints::v3::segment::pintan::{
     AccountRequirement, HipinsV1, HitansV7, InitMode, MultiTanTiming, OrderHashMethod, PinTanParameters,
@@ -17,6 +18,7 @@ use kontofux_fints::v3::segment::pintan::{
 use kontofux_fints::v3::segment::security::SecurityMethodCode;
 use kontofux_fints::v3::segment::{EncodeError, HibpaV3, HikomV4, HishvV3, HiupaV4, HiupdV6};
 
+use super::super::account::MockLimit;
 use super::super::handlers::{self, common};
 use super::super::scenario::Scenario;
 use super::super::securities;
@@ -237,8 +239,11 @@ pub(crate) fn user_parameters(scenario: &Scenario, reference: u16) -> Result<Vec
             .iter()
             .filter(|transaction| !account.forbidden.contains(transaction) && transaction.is_securities() == depot);
         let transactions = allowed
-            .map(|transaction| allowed_transaction(transaction.segment()))
-            .chain([allowed_transaction(SegmentId::from_static("HKTAN"))])
+            .map(|transaction| {
+                let limit = account.transaction_limits.iter().find(|(limited, _)| limited == transaction);
+                allowed_transaction(transaction.segment(), limit.map(|(_, limit)| *limit))
+            })
+            .chain([allowed_transaction(SegmentId::from_static("HKTAN"), None)])
             .collect::<Result<_, _>>()?;
         let hiupd = HiupdV6 {
             account: Some(Ktv { number: an(number, "number")?, subaccount: None, bank: kik(&scenario.bank)? }),
@@ -249,7 +254,7 @@ pub(crate) fn user_parameters(scenario: &Scenario, reference: u16) -> Result<Vec
             holder: an(&account.holder, "holder")?,
             holder_2: None,
             product_name: account.product_name.as_deref().map(|name| an(name, "product_name")).transpose()?,
-            limit: None,
+            limit: account.limit.map(account_limit).transpose()?,
             transactions,
             extension: None,
         };
@@ -258,14 +263,34 @@ pub(crate) fn user_parameters(scenario: &Scenario, reference: u16) -> Result<Vec
     Ok(segments)
 }
 
-fn allowed_transaction(segment: SegmentId) -> Result<AllowedTransaction, EncodeError> {
+fn allowed_transaction(segment: SegmentId, limit: Option<MockLimit>) -> Result<AllowedTransaction, EncodeError> {
+    let limit = limit.map(account_limit).transpose()?;
     Ok(AllowedTransaction {
         segment,
         signatures: num(1, "signatures")?,
-        limit_kind: None,
-        limit_amount: None,
-        limit_days: None,
+        limit_kind: limit.as_ref().map(|limit| limit.kind),
+        limit_amount: limit.as_ref().and_then(|limit| limit.amount),
+        limit_days: limit.and_then(|limit| limit.days),
     })
+}
+
+/// A limit as the user parameter data write it [Formals G "Kontolimit"]:
+/// an amount, or for a limit over days their number.
+fn account_limit(limit: MockLimit) -> Result<AccountLimit, EncodeError> {
+    let (kind, amount) = match limit {
+        MockLimit::Days(days) => {
+            let days = Some(num(u64::from(days), "limit_days")?);
+            return Ok(AccountLimit { kind: LimitKind::Days, amount: None, days });
+        }
+        MockLimit::Amount(kind, amount) => (kind, amount),
+    };
+    let kind = match kind {
+        AccountLimitKind::Day => LimitKind::Day,
+        AccountLimitKind::Week => LimitKind::Week,
+        AccountLimitKind::Month => LimitKind::Month,
+        _ => LimitKind::Order,
+    };
+    Ok(AccountLimit { kind, amount: Some(common::btg(&amount)?), days: None })
 }
 
 /// The parameters of the check, the confirmation and the opt-out, and

@@ -5,6 +5,8 @@
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::op::Balance;
 use kontofux_fints::sca::Challenge;
+use kontofux_fints::state::AccountLimitKind;
+use kontofux_fints::types::Time;
 use kontofux_fints_testkit::bank::{MockAccount, MockBalance, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 
@@ -14,6 +16,8 @@ use crate::support::{Facade, Flavour};
 both_facades!(
     accounts_are_the_users_sepa_accounts,
     a_balance_has_booked_pending_and_available_amounts,
+    a_balance_has_everything_the_bank_states,
+    an_account_has_the_limits_the_bank_states,
     the_banks_warnings_stay_with_the_balance,
     a_balance_that_needs_a_tan_is_continued_with_resume,
     an_accounts_request_that_needs_a_tan_is_continued_with_resume,
@@ -55,6 +59,56 @@ fn a_balance_has_booked_pending_and_available_amounts<F: Flavour>() {
     assert_eq!(balances.pending().map(|entry| entry.amount()), Some(fixtures::euros(100_000)));
     assert_eq!(balances.credit_line(), Some(fixtures::euros(50_000)));
     assert_eq!(balances.available(), Some(fixtures::euros(150_000)));
+}
+
+fn a_balance_has_everything_the_bank_states<F: Flavour>() {
+    let at = Time::new(9, 30, 0).unwrap();
+    let detailed = balance()
+        .time(at)
+        .available(fixtures::euros(0))
+        .used(fixtures::euros(2_000))
+        .overdraft(fixtures::euros(300))
+        .booked_at(fixtures::date(1, 1), Some(at))
+        .due_date(fixtures::date(1, 31))
+        .seizable(fixtures::euros(40_000));
+    let (_mock, mut bank) = logged_in::<F>(Scenario::new().balance(detailed));
+    let account = flow::first_account(&mut bank);
+
+    let balances = done(bank.balance(&fixtures::credentials(), &account)).into_value();
+
+    assert_eq!(balances.booked().time(), Some(at));
+    assert_eq!(balances.used(), Some(fixtures::euros(2_000)));
+    assert_eq!(balances.overdraft(), Some(fixtures::euros(300)));
+    assert_eq!(balances.booked_at(), Some((fixtures::date(1, 1), Some(at))));
+    assert_eq!(balances.due_date(), Some(fixtures::date(1, 31)));
+    assert_eq!(balances.seizable(), Some(fixtures::euros(40_000)));
+}
+
+fn an_account_has_the_limits_the_bank_states<F: Flavour>() {
+    // [Formals E.3] "Kontolimit", or a limit per "Erlaubter
+    // Geschäftsvorfall".
+    let account = |iban| MockAccount::new(fixtures::iban(iban), fixtures::HOLDER);
+    let scenario = Scenario::new().accounts(vec![
+        account(fixtures::IBAN).limit(AccountLimitKind::Day, fixtures::euros(100_000)),
+        account(fixtures::SECOND_IBAN).transaction_limit(
+            Transaction::CreditTransfer,
+            AccountLimitKind::Order,
+            fixtures::euros(50_000),
+        ),
+        account(fixtures::PAYEE_IBAN).limit_days(30),
+    ]);
+    let (_mock, mut bank) = logged_in::<F>(scenario);
+
+    let accounts = done(bank.accounts(&fixtures::credentials())).into_value();
+
+    let daily = accounts[0].limit().unwrap();
+    assert_eq!((daily.kind(), daily.amount()), (AccountLimitKind::Day, Some(fixtures::euros(100_000))));
+    let transfer = Transaction::CreditTransfer.segment();
+    assert!(accounts[0].transaction_limit(transfer).is_none() && accounts[1].limit().is_none());
+    let each = accounts[1].transaction_limit(transfer).unwrap();
+    assert_eq!((each.kind(), each.amount()), (AccountLimitKind::Order, Some(fixtures::euros(50_000))));
+    let days = accounts[2].limit().unwrap();
+    assert_eq!((days.kind(), days.amount(), days.days()), (AccountLimitKind::Days, None, Some(30)));
 }
 
 fn the_banks_warnings_stay_with_the_balance<F: Flavour>() {

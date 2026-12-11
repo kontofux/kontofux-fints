@@ -67,6 +67,20 @@ impl Iban {
         self.0.get(..2).unwrap_or_default()
     }
 
+    /// How many characters the IBANs of `country` (its two upper-case
+    /// letters) have, for the countries of the IBAN registry; `None` for
+    /// others. For a reader that has to find the end of an IBAN in a text.
+    ///
+    /// ```
+    /// use kontofux_fints_types::Iban;
+    ///
+    /// assert_eq!(Iban::registered_length("DE"), Some(22));
+    /// assert_eq!(Iban::registered_length("ZZ"), None);
+    /// ```
+    pub fn registered_length(country: &str) -> Option<usize> {
+        registered_length(country)
+    }
+
     /// The IBAN in the print form, in groups of four separated by blanks:
     /// `DE89 3704 0044 0532 0130 00`.
     pub fn to_print_form(&self) -> String {

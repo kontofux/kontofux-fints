@@ -1,7 +1,9 @@
 //! One booking of a statement: the upper level of the two-level model.
 
 use super::details::NO_REMITTANCE;
-use super::{Party, Remittance, TransactionCode, TransactionDetails};
+use super::{
+    AmountDetails, Card, Charge, DateTime, Interest, MoreEntry, Party, Remittance, TransactionCode, TransactionDetails,
+};
 use crate::types::{Amount, Date};
 
 /// Whether an entry is on the account.
@@ -83,6 +85,7 @@ pub struct Entry {
     pub(crate) batch: Option<Batch>,
     pub(crate) statement_date: Option<Date>,
     pub(crate) transactions: Vec<TransactionDetails>,
+    pub(crate) more: Option<Box<MoreEntry>>,
 }
 
 impl Entry {
@@ -149,6 +152,57 @@ impl Entry {
     /// What the statement says about the batch, if the entry books one.
     pub fn batch(&self) -> Option<&Batch> {
         self.batch.as_ref()
+    }
+
+    /// The date and time the bank booked the entry, where it gives the time
+    /// (`BookgDt/DtTm`). camt only.
+    pub fn booked_at(&self) -> Option<DateTime> {
+        self.more.as_ref()?.booked_at
+    }
+
+    /// The amounts behind the amount booked, where the bank gives them for
+    /// the entry as a whole (`Ntry/AmtDtls`); German banks give them with
+    /// the transactions ([`TransactionDetails::original_amount`] and the
+    /// getters next to it). camt only.
+    pub fn amount_details(&self) -> Option<&AmountDetails> {
+        self.more.as_ref()?.amounts.as_deref()
+    }
+
+    /// The total of the charges for the entry as a whole, such as those for
+    /// a batch (`Ntry/Chrgs`, DFÜ agreement appendix 3, 7.1.6). Those of a
+    /// transaction are [`TransactionDetails::charges`]. Positive. camt only.
+    pub fn charges(&self) -> Option<Amount> {
+        self.more.as_ref()?.charges
+    }
+
+    /// The charges for the entry as a whole, one by one. camt only.
+    pub fn charge_records(&self) -> &[Charge] {
+        self.more.as_ref().map_or(&[], |more| &more.charge_records)
+    }
+
+    /// The total of the interest for the entry as a whole, with the tax on
+    /// it (`Ntry/Intrst/TtlIntrstAndTaxAmt`). Without a sign. camt version
+    /// 08 only.
+    pub fn interest_total(&self) -> Option<Amount> {
+        self.more.as_ref()?.interest_total
+    }
+
+    /// The interest within the amount, where the bank gives it for the
+    /// entry as a whole (`Ntry/Intrst`). camt only.
+    pub fn interest(&self) -> &[Interest] {
+        self.more.as_ref().map_or(&[], |more| &more.interest)
+    }
+
+    /// The card and the terminal, where the bank gives them for the entry
+    /// as a whole (`Ntry/CardTx`). camt version 08 only.
+    pub fn card(&self) -> Option<&Card> {
+        self.more.as_ref()?.card.as_deref()
+    }
+
+    /// The identification of the message that itemises the entry, a
+    /// camt.054 (`AddtlInfInd/MsgId`, DFÜ agreement appendix 3, 7.1.6).
+    pub fn details_message_id(&self) -> Option<&str> {
+        self.more.as_ref()?.details_message_id.as_deref()
     }
 
     /// The transactions of the entry, in document order.

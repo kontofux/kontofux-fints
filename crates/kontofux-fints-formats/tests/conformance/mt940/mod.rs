@@ -10,6 +10,7 @@
 //! example of [DK 8.2.5] (`dk_example.sta`) is local-only (`example`).
 
 mod charset;
+mod detailed;
 mod example;
 mod field61;
 mod field86;

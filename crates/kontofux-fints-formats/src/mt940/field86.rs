@@ -13,7 +13,7 @@
 
 use super::keywords::{self, Keyword, Segments};
 use crate::diag::{DiagnosticKind, Recorder};
-use crate::model::Party;
+use crate::model::{OtherField, Party};
 use crate::swift::lexer::Field;
 use crate::types::{Bic, Iban};
 
@@ -32,12 +32,26 @@ pub(super) struct Structured {
     pub counterparty: Party,
     /// `?20` to `?29` and `?60` to `?63`.
     pub remittance: Segments,
+    /// What has no other place: unknown subfields, values that cannot be
+    /// read or say something else than the one used.
+    pub others: Vec<OtherField>,
+}
+
+/// The most fields kept in [`Structured::others`]. The numbers of subfields
+/// have two digits, so no field with each of them once has more.
+const MAX_OTHERS: usize = 100;
+
+impl Structured {
+    /// Keeps `value` as the bank sent it, under `name`.
+    pub fn keep(&mut self, name: impl Into<String>, value: &str) {
+        self.others.extend(text(value).map(|value| OtherField { name: name.into(), value }));
+    }
 }
 
 /// A field `:86:` of an entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Field86 {
-    Structured(Structured),
+    Structured(Box<Structured>),
     /// Narrative text without the structure: its lines.
     Unstructured(Vec<String>),
 }
@@ -64,8 +78,16 @@ pub(super) fn parse(field: &Field<'_>, recorder: &mut Recorder) -> Field86 {
             31 => account(value, &mut parsed.counterparty, field.line, recorder),
             32 => name = Some(value),
             33 => name_continued = Some(value),
-            34 => parsed.text_key_extension = text_key(value, field.line, recorder),
-            _ => recorder.report(DiagnosticKind::UnknownField, Some(field.line), format!(":86:?{number:02}")),
+            34 => {
+                parsed.text_key_extension = text_key(value, field.line, recorder);
+                if parsed.text_key_extension.is_none() {
+                    parsed.keep("?34", value);
+                }
+            }
+            _ => {
+                recorder.report(DiagnosticKind::UnknownField, Some(field.line), format!(":86:?{number:02}"));
+                parsed.keep(format!("?{number:02}"), value);
+            }
         }
     }
     // [DK 8.2.4] ?32-?33: the name in two subfields of 27 characters.
@@ -78,22 +100,57 @@ pub(super) fn parse(field: &Field<'_>, recorder: &mut Recorder) -> Field86 {
         recorder.report(DiagnosticKind::UnknownField, Some(field.line), format!(":86:{identifier}"));
     });
     account_from_keywords(&mut parsed, field.line, recorder);
-    Field86::Structured(parsed)
+    if parsed.others.len() > MAX_OTHERS {
+        recorder.report(DiagnosticKind::UnknownField, Some(field.line), ":86:");
+        parsed.others.truncate(MAX_OTHERS);
+        parsed.others.shrink_to_fit();
+    }
+    Field86::Structured(Box::new(parsed))
 }
 
-/// Banks name the counterparty's account with `IBAN+` and `BIC+` as well;
-/// the subfields `?31` and `?30` take precedence.
+/// Banks name the counterparty's account with `IBAN+` and `BIC+` as well:
+/// they fill what `?31` and `?30` lack, also beside an old account number
+/// and bank code there. A value that says something else than the one used,
+/// or that is not valid, is kept as it is.
 fn account_from_keywords(parsed: &mut Structured, line: u32, recorder: &mut Recorder) {
-    let party = &mut parsed.counterparty;
-    let iban =
-        parsed.remittance.first(Keyword::Iban).filter(|_| party.iban.is_none() && party.account_number.is_none());
-    if let Some(iban) = iban {
-        account(iban, party, line, recorder);
+    if let Some(value) = parsed.remittance.first(Keyword::Iban).map(str::to_owned) {
+        let party = &mut parsed.counterparty;
+        let used = match Iban::parse(&value) {
+            Ok(iban) => *party.iban.get_or_insert_with(|| iban.clone()) == iban,
+            Err(_) if is_number(&value) => *party.account_number.get_or_insert_with(|| value.clone()) == value,
+            Err(_) => {
+                recorder.report(DiagnosticKind::InvalidAccount, Some(line), ":86:IBAN+");
+                false
+            }
+        };
+        if !used {
+            parsed.keep(Keyword::Iban.name(), &value);
+        }
     }
-    let bic = parsed.remittance.first(Keyword::Bic).filter(|_| party.bic.is_none() && party.bank_code.is_none());
-    if let Some(bic) = bic {
-        bank(bic, party, line, recorder);
+    if let Some(value) = parsed.remittance.first(Keyword::Bic).map(str::to_owned) {
+        let party = &mut parsed.counterparty;
+        let used = match Bic::parse(&value) {
+            Ok(bic) => *party.bic.get_or_insert_with(|| bic.clone()) == bic,
+            Err(_) if is_number(&value) => *party.bank_code.get_or_insert_with(|| value.clone()) == value,
+            Err(_) => {
+                recorder.report(DiagnosticKind::InvalidAccount, Some(line), ":86:BIC+");
+                false
+            }
+        };
+        if !used {
+            parsed.keep(Keyword::Bic.name(), &value);
+        }
     }
+    let repeated: Vec<(Keyword, String)> =
+        parsed.remittance.repeated().into_iter().map(|(keyword, value)| (keyword, value.to_owned())).collect();
+    for (keyword, value) in repeated {
+        parsed.keep(keyword.name(), &value);
+    }
+}
+
+/// Whether `value` is an old account number or bank code: digits only.
+fn is_number(value: &str) -> bool {
+    value.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// The subfields of the text after the business transaction code: their
@@ -123,23 +180,28 @@ fn text(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
-/// `?30`: a German bank code, or the BIC of a SEPA payment.
+/// `?30`: a German bank code, or the BIC of a SEPA payment. What is neither
+/// is reported and kept as the bank code, so that it is not lost.
 fn bank(value: &str, party: &mut Party, line: u32, recorder: &mut Recorder) {
     let value = value.trim();
     if value.is_empty() {
         return;
     }
-    if value.bytes().all(|byte| byte.is_ascii_digit()) {
+    if is_number(value) {
         party.bank_code = Some(value.to_owned());
-    } else {
-        match Bic::parse(value) {
-            Ok(bic) => party.bic = Some(bic),
-            Err(_) => recorder.report(DiagnosticKind::InvalidAccount, Some(line), ":86:?30"),
+        return;
+    }
+    match Bic::parse(value) {
+        Ok(bic) => party.bic = Some(bic),
+        Err(_) => {
+            recorder.report(DiagnosticKind::InvalidAccount, Some(line), ":86:?30");
+            party.bank_code = Some(value.to_owned());
         }
     }
 }
 
-/// `?31`: a German account number, or the IBAN of a SEPA payment.
+/// `?31`: a German account number, or the IBAN of a SEPA payment. One that
+/// is not valid is reported and kept as the account number.
 fn account(value: &str, party: &mut Party, line: u32, recorder: &mut Recorder) {
     let value = value.trim();
     if value.is_empty() {
@@ -147,12 +209,14 @@ fn account(value: &str, party: &mut Party, line: u32, recorder: &mut Recorder) {
     }
     if value.bytes().take(2).all(|byte| byte.is_ascii_alphabetic()) {
         match Iban::parse(value) {
-            Ok(iban) => party.iban = Some(iban),
+            Ok(iban) => {
+                party.iban = Some(iban);
+                return;
+            }
             Err(_) => recorder.report(DiagnosticKind::InvalidAccount, Some(line), ":86:?31"),
         }
-    } else {
-        party.account_number = Some(value.to_owned());
     }
+    party.account_number = Some(value.to_owned());
 }
 
 /// `?34`: the text key extension, three digits ([DK 8.2.4]).
@@ -182,7 +246,7 @@ mod tests {
 
     fn structured(lines: &[&str]) -> Structured {
         match parse_lines(lines).0 {
-            Field86::Structured(structured) => structured,
+            Field86::Structured(structured) => *structured,
             Field86::Unstructured(lines) => panic!("unstructured: {lines:?}"),
         }
     }
@@ -213,14 +277,20 @@ mod tests {
         let (parsed, diagnostics) = parse_lines(&["Dauerauftrag", " ", "166 Miete"]);
         assert_eq!(parsed, Field86::Unstructured(vec!["Dauerauftrag".to_owned(), "166 Miete".to_owned()]));
         assert!(diagnostics.is_empty());
-        assert!(matches!(parse_lines(&["166"]).0, Field86::Structured(Structured { gvc: Some(166), .. })));
+        assert_eq!(structured(&["166"]).gvc, Some(166));
     }
 
     #[test]
     fn unknown_subfields_and_invalid_values_are_reported() {
         let (parsed, diagnostics) = parse_lines(&["166?99x?30NOBIC?31DE00123456780000000001?34ab"]);
         let Field86::Structured(parsed) = parsed else { panic!("unstructured") };
-        assert_eq!(parsed.counterparty, Party::default());
+        // Nothing is lost: the texts stand where a number would.
+        let party = &parsed.counterparty;
+        assert_eq!((party.iban.as_ref(), party.bic.as_ref()), (None, None));
+        assert_eq!(party.account_number.as_deref(), Some("DE00123456780000000001"));
+        assert_eq!(party.bank_code.as_deref(), Some("NOBIC"));
+        let others: Vec<_> = parsed.others.iter().map(|field| (field.name(), field.value())).collect();
+        assert_eq!(others, [("?99", "x"), ("?34", "ab")]);
         assert_eq!(parsed.text_key_extension, None);
         assert_eq!(
             diagnostics,
@@ -231,5 +301,46 @@ mod tests {
                 DiagnosticKind::UnknownCode
             ]
         );
+    }
+
+    const OLD: &str = "105?3012030000?310000202051";
+
+    #[test]
+    fn the_iban_keyword_stands_beside_an_old_account_number() {
+        let parsed = structured(&[&format!("{OLD}?20IBAN+DE02120300000000202051?21BIC+BYLADEM1001")]);
+        let party = &parsed.counterparty;
+        assert_eq!(party.iban.as_ref().map(Iban::as_str), Some("DE02120300000000202051"));
+        assert_eq!(party.bic.as_ref().map(Bic::as_str), Some("BYLADEM1001"));
+        assert_eq!(
+            (party.account_number.as_deref(), party.bank_code.as_deref()),
+            (Some("0000202051"), Some("12030000"))
+        );
+        assert!(parsed.others.is_empty());
+    }
+
+    #[test]
+    fn a_keyword_that_contradicts_a_subfield_is_kept_aside() {
+        let (parsed, diagnostics) =
+            parse_lines(&["166?31DE17123456780000000001?20IBAN+DE02120300000000202051?21BIC+NOBIC"]);
+        let Field86::Structured(parsed) = parsed else { panic!("unstructured") };
+        assert_eq!(parsed.counterparty.iban.as_ref().map(Iban::as_str), Some("DE17123456780000000001"));
+        let others: Vec<_> = parsed.others.iter().map(|field| (field.name(), field.value())).collect();
+        assert_eq!(others, [("IBAN+", "DE02120300000000202051"), ("BIC+", "NOBIC")]);
+        assert_eq!(diagnostics, [DiagnosticKind::InvalidAccount]);
+    }
+
+    #[test]
+    fn an_invalid_iban_keyword_and_the_text_behind_it_are_kept() {
+        let parsed = structured(&["166?20IBAN+DE03120300000000202051?21Miete"]);
+        assert_eq!(parsed.counterparty, Party::default());
+        assert_eq!(parsed.others[0].value(), "DE03120300000000202051Miete");
+    }
+
+    #[test]
+    fn the_fields_without_a_place_are_bounded() {
+        let (parsed, diagnostics) = parse_lines(&[&format!("166{}", "?20EREF+A?21EREF+B".repeat(200))]);
+        let Field86::Structured(parsed) = parsed else { panic!("unstructured") };
+        assert_eq!(parsed.others.len(), MAX_OTHERS);
+        assert_eq!(diagnostics, [DiagnosticKind::UnknownField]);
     }
 }

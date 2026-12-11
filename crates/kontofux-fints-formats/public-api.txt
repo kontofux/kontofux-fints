@@ -8,6 +8,8 @@ pub use kontofux_fints_formats::Decimal
 pub use kontofux_fints_formats::Iban
 pub use kontofux_fints_formats::InvalidReason
 pub use kontofux_fints_formats::InvalidValue
+pub use kontofux_fints_formats::Time
+pub use kontofux_fints_formats::Timestamp
 pub mod kontofux_fints_formats::camt
 pub const kontofux_fints_formats::camt::SUPPORTED: [kontofux_fints_formats::iso20022::Schema; 6]
 pub fn kontofux_fints_formats::camt::read(&[u8], &kontofux_fints_formats::diag::Limits) -> core::result::Result<kontofux_fints_formats::diag::Read<alloc::vec::Vec<kontofux_fints_formats::model::Statement>>, kontofux_fints_formats::diag::ReadError>
@@ -291,6 +293,8 @@ pub fn kontofux_fints_formats::diag::Read<T>::fmt(&self, &mut core::fmt::Formatt
 #[non_exhaustive] pub struct kontofux_fints_formats::diag::Unreadable
 pub kontofux_fints_formats::diag::Unreadable::location: kontofux_fints_formats::diag::Location
 pub kontofux_fints_formats::diag::Unreadable::reason: kontofux_fints_formats::diag::DiagnosticKind
+impl kontofux_fints_formats::diag::Unreadable
+pub fn kontofux_fints_formats::diag::Unreadable::content(&self) -> core::option::Option<&str>
 impl core::clone::Clone for kontofux_fints_formats::diag::Unreadable
 pub fn kontofux_fints_formats::diag::Unreadable::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_formats::diag::Unreadable
@@ -343,6 +347,23 @@ impl core::marker::Copy for kontofux_fints_formats::iso20022::Schema
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::iso20022::Schema
 pub fn kontofux_fints_formats::iso20022::choose<S: core::convert::AsRef<str>>(&[kontofux_fints_formats::iso20022::Schema], &[S]) -> core::option::Option<(kontofux_fints_formats::iso20022::Schema, usize)>
 pub mod kontofux_fints_formats::model
+#[non_exhaustive] pub enum kontofux_fints_formats::model::AmountKind
+pub kontofux_fints_formats::model::AmountKind::Announced
+pub kontofux_fints_formats::model::AmountKind::CounterValue
+pub kontofux_fints_formats::model::AmountKind::Instructed
+pub kontofux_fints_formats::model::AmountKind::Proprietary
+pub kontofux_fints_formats::model::AmountKind::Settlement
+impl core::clone::Clone for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::AmountKind
+impl core::cmp::PartialEq for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::AmountKind
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::AmountKind
 #[non_exhaustive] pub enum kontofux_fints_formats::model::BalanceKind
 pub kontofux_fints_formats::model::BalanceKind::Available
 pub kontofux_fints_formats::model::BalanceKind::Closing
@@ -364,6 +385,41 @@ impl core::hash::Hash for kontofux_fints_formats::model::BalanceKind
 pub fn kontofux_fints_formats::model::BalanceKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for kontofux_fints_formats::model::BalanceKind
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::model::BalanceKind
+#[non_exhaustive] pub enum kontofux_fints_formats::model::ChargeBearer
+pub kontofux_fints_formats::model::ChargeBearer::Creditor
+pub kontofux_fints_formats::model::ChargeBearer::Debtor
+pub kontofux_fints_formats::model::ChargeBearer::Other
+pub kontofux_fints_formats::model::ChargeBearer::ServiceLevel
+pub kontofux_fints_formats::model::ChargeBearer::Shared
+impl core::clone::Clone for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ChargeBearer
+impl core::cmp::PartialEq for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::ChargeBearer
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ChargeBearer
+#[non_exhaustive] pub enum kontofux_fints_formats::model::DocumentAmountKind
+pub kontofux_fints_formats::model::DocumentAmountKind::Adjustment
+pub kontofux_fints_formats::model::DocumentAmountKind::CreditNote
+pub kontofux_fints_formats::model::DocumentAmountKind::Discount
+pub kontofux_fints_formats::model::DocumentAmountKind::Due
+pub kontofux_fints_formats::model::DocumentAmountKind::Remitted
+pub kontofux_fints_formats::model::DocumentAmountKind::Tax
+impl core::clone::Clone for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::DocumentAmountKind
+impl core::cmp::PartialEq for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::DocumentAmountKind
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::DocumentAmountKind
 #[non_exhaustive] pub enum kontofux_fints_formats::model::EntryStatus
 pub kontofux_fints_formats::model::EntryStatus::Booked
 pub kontofux_fints_formats::model::EntryStatus::Future
@@ -380,10 +436,50 @@ impl core::hash::Hash for kontofux_fints_formats::EntryStatus
 pub fn kontofux_fints_formats::EntryStatus::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for kontofux_fints_formats::EntryStatus
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::EntryStatus
+pub struct kontofux_fints_formats::model::Address
+impl kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::building_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::country(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::lines(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_formats::Address::post_box(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::post_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::street(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::subdivision(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::town(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Address
+impl core::cmp::PartialEq for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Address
+pub struct kontofux_fints_formats::model::AmountDetails
+impl kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::announced(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::AmountDetails::counter_value(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::AmountDetails::exchange_rates(&self) -> &[kontofux_fints_formats::ExchangeRate]
+pub fn kontofux_fints_formats::AmountDetails::instructed(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::AmountDetails::proprietary(&self) -> &[kontofux_fints_formats::NamedAmount]
+pub fn kontofux_fints_formats::AmountDetails::settlement(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+impl core::clone::Clone for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::AmountDetails
+impl core::cmp::PartialEq for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::AmountDetails
 pub struct kontofux_fints_formats::model::Balance
 impl kontofux_fints_formats::model::Balance
 pub fn kontofux_fints_formats::model::Balance::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::model::Balance::credit_lines(&self) -> &[kontofux_fints_formats::CreditLine]
 pub fn kontofux_fints_formats::model::Balance::date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::model::Balance::date_time(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
 pub fn kontofux_fints_formats::model::Balance::kind(&self) -> kontofux_fints_formats::model::BalanceKind
 impl core::clone::Clone for kontofux_fints_formats::model::Balance
 pub fn kontofux_fints_formats::model::Balance::clone(&self) -> Self
@@ -409,16 +505,108 @@ pub fn kontofux_fints_formats::Batch::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::Batch
 pub fn kontofux_fints_formats::Batch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::Batch
+pub struct kontofux_fints_formats::model::Card
+impl kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::brand(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::masked_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::paid_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+pub fn kontofux_fints_formats::Card::reference(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::sequence_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::terminal_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::terminal_name(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Card
+impl core::cmp::PartialEq for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Card
+pub struct kontofux_fints_formats::model::Charge
+impl kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::agent(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Charge::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::Charge::bearer(&self) -> core::option::Option<kontofux_fints_formats::ChargeBearer>
+pub fn kontofux_fints_formats::Charge::code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Charge::is_credit(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::Charge::is_included(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::Charge::name(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Charge::rate(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+pub fn kontofux_fints_formats::Charge::tax(&self) -> core::option::Option<&kontofux_fints_formats::Tax>
+impl core::clone::Clone for kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Charge
+impl core::cmp::PartialEq for kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Charge
+pub struct kontofux_fints_formats::model::CreditLine
+impl kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::CreditLine::date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::CreditLine::is_included(&self) -> bool
+pub fn kontofux_fints_formats::CreditLine::kind(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::CreditLine
+impl core::cmp::PartialEq for kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::CreditLine
+pub struct kontofux_fints_formats::model::DateTime
+impl kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::date(&self) -> kontofux_fints_types::date::Date
+pub fn kontofux_fints_formats::DateTime::local(&self) -> kontofux_fints_types::date::Timestamp
+pub fn kontofux_fints_formats::DateTime::time(&self) -> kontofux_fints_types::date::Time
+pub fn kontofux_fints_formats::DateTime::to_utc(&self) -> core::option::Option<kontofux_fints_types::date::Timestamp>
+pub fn kontofux_fints_formats::DateTime::utc_offset_minutes(&self) -> core::option::Option<i16>
+impl core::clone::Clone for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::DateTime
+impl core::cmp::PartialEq for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::DateTime
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::DateTime
+pub struct kontofux_fints_formats::model::DocumentAmount
+impl kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::DocumentAmount::is_credit(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::DocumentAmount::kind(&self) -> kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmount::reason(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::DocumentAmount
+impl core::cmp::PartialEq for kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::DocumentAmount
 pub struct kontofux_fints_formats::model::Entry
 impl kontofux_fints_formats::Entry
 pub fn kontofux_fints_formats::Entry::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::Entry::amount_details(&self) -> core::option::Option<&kontofux_fints_formats::AmountDetails>
 pub fn kontofux_fints_formats::Entry::bank_reference(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Entry::batch(&self) -> core::option::Option<&kontofux_fints_formats::Batch>
+pub fn kontofux_fints_formats::Entry::booked_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
 pub fn kontofux_fints_formats::Entry::booking_date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
 pub fn kontofux_fints_formats::Entry::booking_date_or_statement(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::Entry::card(&self) -> core::option::Option<&kontofux_fints_formats::Card>
+pub fn kontofux_fints_formats::Entry::charge_records(&self) -> &[kontofux_fints_formats::Charge]
+pub fn kontofux_fints_formats::Entry::charges(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints_formats::Entry::code(&self) -> &kontofux_fints_formats::TransactionCode
 pub fn kontofux_fints_formats::Entry::counterparty(&self) -> core::option::Option<&kontofux_fints_formats::Party>
 pub fn kontofux_fints_formats::Entry::details(&self) -> core::option::Option<&kontofux_fints_formats::TransactionDetails>
+pub fn kontofux_fints_formats::Entry::details_message_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Entry::interest(&self) -> &[kontofux_fints_formats::Interest]
+pub fn kontofux_fints_formats::Entry::interest_total(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints_formats::Entry::is_reversal(&self) -> bool
 pub fn kontofux_fints_formats::Entry::reference(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Entry::remittance(&self) -> &kontofux_fints_formats::Remittance
@@ -433,10 +621,101 @@ pub fn kontofux_fints_formats::Entry::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_formats::Entry
 pub fn kontofux_fints_formats::Entry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::Entry
+pub struct kontofux_fints_formats::model::ExchangeRate
+impl kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::amount_kind(&self) -> kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::ExchangeRate::contract_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::ExchangeRate::quoted_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+pub fn kontofux_fints_formats::ExchangeRate::rate(&self) -> kontofux_fints_types::decimal::Decimal
+pub fn kontofux_fints_formats::ExchangeRate::source_currency(&self) -> kontofux_fints_types::amount::Currency
+pub fn kontofux_fints_formats::ExchangeRate::target_currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
+pub fn kontofux_fints_formats::ExchangeRate::unit_currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
+impl core::clone::Clone for kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ExchangeRate
+impl core::cmp::PartialEq for kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ExchangeRate
+pub struct kontofux_fints_formats::model::Interest
+impl kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::Interest::kind(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Interest::period(&self) -> core::option::Option<kontofux_fints_formats::TimeRange>
+pub fn kontofux_fints_formats::Interest::rates(&self) -> &[kontofux_fints_formats::InterestRate]
+pub fn kontofux_fints_formats::Interest::reason(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Interest::tax(&self) -> core::option::Option<&kontofux_fints_formats::Tax>
+impl core::clone::Clone for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Interest
+impl core::cmp::PartialEq for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Interest
+pub struct kontofux_fints_formats::model::InterestRate
+impl kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::from(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::InterestRate::is_credit(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::InterestRate::percent(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+pub fn kontofux_fints_formats::InterestRate::text(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::InterestRate::to(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+impl core::clone::Clone for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::InterestRate
+impl core::cmp::PartialEq for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::InterestRate
+pub struct kontofux_fints_formats::model::NamedAmount
+impl kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::NamedAmount::name(&self) -> &str
+impl core::clone::Clone for kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::NamedAmount
+impl core::cmp::PartialEq for kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::NamedAmount
+pub struct kontofux_fints_formats::model::OtherField
+impl kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::name(&self) -> &str
+pub fn kontofux_fints_formats::OtherField::value(&self) -> &str
+impl core::clone::Clone for kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::OtherField
+impl core::cmp::PartialEq for kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::OtherField
+pub struct kontofux_fints_formats::model::OtherReference
+impl kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::name(&self) -> &str
+pub fn kontofux_fints_formats::OtherReference::value(&self) -> &str
+impl core::clone::Clone for kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::OtherReference
+impl core::cmp::PartialEq for kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::OtherReference
 pub struct kontofux_fints_formats::model::Party
 impl kontofux_fints_formats::Party
 pub fn kontofux_fints_formats::Party::account_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Party::address(&self) -> core::option::Option<&kontofux_fints_formats::Address>
+pub fn kontofux_fints_formats::Party::bank_address(&self) -> core::option::Option<&kontofux_fints_formats::Address>
 pub fn kontofux_fints_formats::Party::bank_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Party::bank_name(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Party::bic(&self) -> core::option::Option<&kontofux_fints_types::bank::Bic>
 pub fn kontofux_fints_formats::Party::iban(&self) -> core::option::Option<&kontofux_fints_types::iban::Iban>
 pub fn kontofux_fints_formats::Party::name(&self) -> core::option::Option<&str>
@@ -454,12 +733,19 @@ impl core::marker::StructuralPartialEq for kontofux_fints_formats::Party
 pub struct kontofux_fints_formats::model::References
 impl kontofux_fints_formats::References
 pub fn kontofux_fints_formats::References::bank(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::cheque_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::clearing_system(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::creditor_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::customer(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::end_to_end_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::instruction_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::mandate_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::message_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::originator_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::others(&self) -> &[kontofux_fints_formats::OtherReference]
 pub fn kontofux_fints_formats::References::payment_information_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::transaction_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::uetr(&self) -> core::option::Option<&str>
 impl core::clone::Clone for kontofux_fints_formats::References
 pub fn kontofux_fints_formats::References::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_formats::References
@@ -470,10 +756,27 @@ pub fn kontofux_fints_formats::References::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::References
 pub fn kontofux_fints_formats::References::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::References
+pub struct kontofux_fints_formats::model::ReferredDocument
+impl kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::ReferredDocument::kind(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::ReferredDocument::number(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ReferredDocument
+impl core::cmp::PartialEq for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ReferredDocument
 pub struct kontofux_fints_formats::model::Remittance
 impl kontofux_fints_formats::Remittance
 pub fn kontofux_fints_formats::Remittance::creditor_reference(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Remittance::purpose_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Remittance::purpose_text(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Remittance::structured(&self) -> &[kontofux_fints_formats::StructuredRemittance]
 pub fn kontofux_fints_formats::Remittance::unstructured(&self) -> &[alloc::string::String]
 impl core::clone::Clone for kontofux_fints_formats::Remittance
 pub fn kontofux_fints_formats::Remittance::clone(&self) -> Self
@@ -485,17 +788,36 @@ pub fn kontofux_fints_formats::Remittance::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::Remittance
 pub fn kontofux_fints_formats::Remittance::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::Remittance
+pub struct kontofux_fints_formats::model::ReturnDetails
+impl kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::information(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_formats::ReturnDetails::original_code(&self) -> core::option::Option<&kontofux_fints_formats::TransactionCode>
+pub fn kontofux_fints_formats::ReturnDetails::originator(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ReturnDetails
+impl core::cmp::PartialEq for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ReturnDetails
 pub struct kontofux_fints_formats::model::Statement
 impl kontofux_fints_formats::model::Statement
 pub fn kontofux_fints_formats::model::Statement::account(&self) -> &kontofux_fints_formats::Party
 pub fn kontofux_fints_formats::model::Statement::additional_information(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::model::Statement::balance(&self, kontofux_fints_formats::model::BalanceKind) -> core::option::Option<&kontofux_fints_formats::model::Balance>
 pub fn kontofux_fints_formats::model::Statement::balances(&self) -> &[kontofux_fints_formats::model::Balance]
+pub fn kontofux_fints_formats::model::Statement::created_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
 pub fn kontofux_fints_formats::model::Statement::currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
 pub fn kontofux_fints_formats::model::Statement::entries(&self) -> &[kontofux_fints_formats::Entry]
 pub fn kontofux_fints_formats::model::Statement::id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::model::Statement::interest(&self) -> &[kontofux_fints_formats::Interest]
 pub fn kontofux_fints_formats::model::Statement::is_complete(&self) -> bool
+pub fn kontofux_fints_formats::model::Statement::period(&self) -> core::option::Option<kontofux_fints_formats::TimeRange>
 pub fn kontofux_fints_formats::model::Statement::sequence(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::model::Statement::summary(&self) -> core::option::Option<&kontofux_fints_formats::Summary>
 pub fn kontofux_fints_formats::model::Statement::unreadable(&self) -> &[kontofux_fints_formats::diag::Unreadable]
 impl kontofux_fints_formats::model::Statement
 pub fn kontofux_fints_formats::model::Statement::transactions(&self) -> impl core::iter::traits::iterator::Iterator<Item = kontofux_fints_formats::Transaction<'_>>
@@ -507,6 +829,87 @@ pub fn kontofux_fints_formats::model::Statement::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_formats::model::Statement
 pub fn kontofux_fints_formats::model::Statement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::model::Statement
+pub struct kontofux_fints_formats::model::StructuredRemittance
+impl kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::additional_information(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_formats::StructuredRemittance::amounts(&self) -> &[kontofux_fints_formats::DocumentAmount]
+pub fn kontofux_fints_formats::StructuredRemittance::documents(&self) -> &[kontofux_fints_formats::ReferredDocument]
+pub fn kontofux_fints_formats::StructuredRemittance::invoicee(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::StructuredRemittance::invoicer(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::StructuredRemittance::reference(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::StructuredRemittance::reference_type(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::StructuredRemittance
+impl core::cmp::PartialEq for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::StructuredRemittance
+pub struct kontofux_fints_formats::model::Summary
+impl kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::all(&self) -> core::option::Option<kontofux_fints_formats::Totals>
+pub fn kontofux_fints_formats::Summary::credits(&self) -> core::option::Option<kontofux_fints_formats::Totals>
+pub fn kontofux_fints_formats::Summary::debits(&self) -> core::option::Option<kontofux_fints_formats::Totals>
+pub fn kontofux_fints_formats::Summary::net(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+impl core::clone::Clone for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Summary
+impl core::cmp::PartialEq for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_formats::Summary
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Summary
+pub struct kontofux_fints_formats::model::Tax
+impl kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::Tax::kind(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Tax::rate(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+impl core::clone::Clone for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Tax
+impl core::cmp::PartialEq for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Tax
+pub struct kontofux_fints_formats::model::TimeRange
+impl kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::from(&self) -> kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::TimeRange::to(&self) -> kontofux_fints_formats::DateTime
+impl core::clone::Clone for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::TimeRange
+impl core::cmp::PartialEq for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::TimeRange
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::TimeRange
+pub struct kontofux_fints_formats::model::Totals
+impl kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::count(&self) -> core::option::Option<u64>
+pub fn kontofux_fints_formats::Totals::sum(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+impl core::clone::Clone for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Totals
+impl core::cmp::PartialEq for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_formats::Totals
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Totals
 pub struct kontofux_fints_formats::model::Transaction<'a>
 impl<'a> kontofux_fints_formats::Transaction<'a>
 pub fn kontofux_fints_formats::Transaction<'a>::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
@@ -531,11 +934,14 @@ impl<'a> core::marker::StructuralPartialEq for kontofux_fints_formats::Transacti
 pub struct kontofux_fints_formats::model::TransactionCode
 impl kontofux_fints_formats::TransactionCode
 pub fn kontofux_fints_formats::TransactionCode::booking_text(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionCode::domain(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionCode::family(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::gvc(&self) -> core::option::Option<u16>
 pub fn kontofux_fints_formats::TransactionCode::is_return(&self) -> bool
 pub fn kontofux_fints_formats::TransactionCode::iso(&self) -> core::option::Option<(&str, &str, &str)>
 pub fn kontofux_fints_formats::TransactionCode::prima_nota(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::proprietary(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionCode::sub_family(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::swift(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::text_key_extension(&self) -> core::option::Option<u16>
 impl core::clone::Clone for kontofux_fints_formats::TransactionCode
@@ -548,7 +954,43 @@ pub fn kontofux_fints_formats::TransactionCode::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::TransactionCode
 pub fn kontofux_fints_formats::TransactionCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::TransactionCode
+pub struct kontofux_fints_formats::model::TransactionDates
+impl kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::accepted(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+pub fn kontofux_fints_formats::TransactionDates::contractual_settlement(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::end(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::interbank_settlement(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::start(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::trade(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::transaction(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+impl core::clone::Clone for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::TransactionDates
+impl core::cmp::PartialEq for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_formats::TransactionDates
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::TransactionDates
 pub struct kontofux_fints_formats::model::TransactionDetails
+impl kontofux_fints_formats::TransactionDetails
+pub fn kontofux_fints_formats::TransactionDetails::additional_information(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionDetails::announced_amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::TransactionDetails::card(&self) -> core::option::Option<&kontofux_fints_formats::Card>
+pub fn kontofux_fints_formats::TransactionDetails::charge_records(&self) -> &[kontofux_fints_formats::Charge]
+pub fn kontofux_fints_formats::TransactionDetails::counter_value(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::TransactionDetails::dates(&self) -> core::option::Option<&kontofux_fints_formats::TransactionDates>
+pub fn kontofux_fints_formats::TransactionDetails::exchange_rates(&self) -> &[kontofux_fints_formats::ExchangeRate]
+pub fn kontofux_fints_formats::TransactionDetails::initiating_party(&self) -> core::option::Option<&kontofux_fints_formats::Party>
+pub fn kontofux_fints_formats::TransactionDetails::interest(&self) -> &[kontofux_fints_formats::Interest]
+pub fn kontofux_fints_formats::TransactionDetails::interest_total(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::TransactionDetails::local_instrument(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionDetails::other_fields(&self) -> &[kontofux_fints_formats::OtherField]
+pub fn kontofux_fints_formats::TransactionDetails::own_party(&self) -> core::option::Option<&kontofux_fints_formats::Party>
+pub fn kontofux_fints_formats::TransactionDetails::proprietary_amounts(&self) -> &[kontofux_fints_formats::NamedAmount]
+pub fn kontofux_fints_formats::TransactionDetails::return_details(&self) -> core::option::Option<&kontofux_fints_formats::ReturnDetails>
 impl kontofux_fints_formats::TransactionDetails
 pub fn kontofux_fints_formats::TransactionDetails::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints_formats::TransactionDetails::charges(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
@@ -2190,6 +2632,25 @@ pub use kontofux_fints_formats::types::Decimal
 pub use kontofux_fints_formats::types::Iban
 pub use kontofux_fints_formats::types::InvalidReason
 pub use kontofux_fints_formats::types::InvalidValue
+pub use kontofux_fints_formats::types::Time
+pub use kontofux_fints_formats::types::Timestamp
+#[non_exhaustive] pub enum kontofux_fints_formats::AmountKind
+pub kontofux_fints_formats::AmountKind::Announced
+pub kontofux_fints_formats::AmountKind::CounterValue
+pub kontofux_fints_formats::AmountKind::Instructed
+pub kontofux_fints_formats::AmountKind::Proprietary
+pub kontofux_fints_formats::AmountKind::Settlement
+impl core::clone::Clone for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::AmountKind
+impl core::cmp::PartialEq for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::AmountKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::AmountKind
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::AmountKind
 #[non_exhaustive] pub enum kontofux_fints_formats::BalanceKind
 pub kontofux_fints_formats::BalanceKind::Available
 pub kontofux_fints_formats::BalanceKind::Closing
@@ -2211,6 +2672,23 @@ impl core::hash::Hash for kontofux_fints_formats::model::BalanceKind
 pub fn kontofux_fints_formats::model::BalanceKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for kontofux_fints_formats::model::BalanceKind
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::model::BalanceKind
+#[non_exhaustive] pub enum kontofux_fints_formats::ChargeBearer
+pub kontofux_fints_formats::ChargeBearer::Creditor
+pub kontofux_fints_formats::ChargeBearer::Debtor
+pub kontofux_fints_formats::ChargeBearer::Other
+pub kontofux_fints_formats::ChargeBearer::ServiceLevel
+pub kontofux_fints_formats::ChargeBearer::Shared
+impl core::clone::Clone for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ChargeBearer
+impl core::cmp::PartialEq for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::ChargeBearer
+pub fn kontofux_fints_formats::ChargeBearer::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::ChargeBearer
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ChargeBearer
 #[non_exhaustive] pub enum kontofux_fints_formats::DiagnosticKind
 pub kontofux_fints_formats::DiagnosticKind::Charset
 pub kontofux_fints_formats::DiagnosticKind::Inconsistent
@@ -2236,6 +2714,24 @@ impl core::hash::Hash for kontofux_fints_formats::diag::DiagnosticKind
 pub fn kontofux_fints_formats::diag::DiagnosticKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for kontofux_fints_formats::diag::DiagnosticKind
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::diag::DiagnosticKind
+#[non_exhaustive] pub enum kontofux_fints_formats::DocumentAmountKind
+pub kontofux_fints_formats::DocumentAmountKind::Adjustment
+pub kontofux_fints_formats::DocumentAmountKind::CreditNote
+pub kontofux_fints_formats::DocumentAmountKind::Discount
+pub kontofux_fints_formats::DocumentAmountKind::Due
+pub kontofux_fints_formats::DocumentAmountKind::Remitted
+pub kontofux_fints_formats::DocumentAmountKind::Tax
+impl core::clone::Clone for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::DocumentAmountKind
+impl core::cmp::PartialEq for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmountKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::DocumentAmountKind
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::DocumentAmountKind
 #[non_exhaustive] pub enum kontofux_fints_formats::EntryStatus
 pub kontofux_fints_formats::EntryStatus::Booked
 pub kontofux_fints_formats::EntryStatus::Future
@@ -2336,10 +2832,50 @@ pub fn kontofux_fints_formats::WriteError::fmt(&self, &mut core::fmt::Formatter<
 impl core::fmt::Display for kontofux_fints_formats::WriteError
 pub fn kontofux_fints_formats::WriteError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::WriteError
+pub struct kontofux_fints_formats::Address
+impl kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::building_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::country(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::lines(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_formats::Address::post_box(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::post_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::street(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::subdivision(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Address::town(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Address
+impl core::cmp::PartialEq for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Address
+pub fn kontofux_fints_formats::Address::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Address
+pub struct kontofux_fints_formats::AmountDetails
+impl kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::announced(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::AmountDetails::counter_value(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::AmountDetails::exchange_rates(&self) -> &[kontofux_fints_formats::ExchangeRate]
+pub fn kontofux_fints_formats::AmountDetails::instructed(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::AmountDetails::proprietary(&self) -> &[kontofux_fints_formats::NamedAmount]
+pub fn kontofux_fints_formats::AmountDetails::settlement(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+impl core::clone::Clone for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::AmountDetails
+impl core::cmp::PartialEq for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::AmountDetails
+pub fn kontofux_fints_formats::AmountDetails::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::AmountDetails
 pub struct kontofux_fints_formats::Balance
 impl kontofux_fints_formats::model::Balance
 pub fn kontofux_fints_formats::model::Balance::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::model::Balance::credit_lines(&self) -> &[kontofux_fints_formats::CreditLine]
 pub fn kontofux_fints_formats::model::Balance::date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::model::Balance::date_time(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
 pub fn kontofux_fints_formats::model::Balance::kind(&self) -> kontofux_fints_formats::model::BalanceKind
 impl core::clone::Clone for kontofux_fints_formats::model::Balance
 pub fn kontofux_fints_formats::model::Balance::clone(&self) -> Self
@@ -2365,6 +2901,76 @@ pub fn kontofux_fints_formats::Batch::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::Batch
 pub fn kontofux_fints_formats::Batch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::Batch
+pub struct kontofux_fints_formats::Card
+impl kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::brand(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::masked_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::paid_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+pub fn kontofux_fints_formats::Card::reference(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::sequence_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::terminal_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Card::terminal_name(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Card
+impl core::cmp::PartialEq for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Card
+pub fn kontofux_fints_formats::Card::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Card
+pub struct kontofux_fints_formats::Charge
+impl kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::agent(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Charge::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::Charge::bearer(&self) -> core::option::Option<kontofux_fints_formats::ChargeBearer>
+pub fn kontofux_fints_formats::Charge::code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Charge::is_credit(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::Charge::is_included(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::Charge::name(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Charge::rate(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+pub fn kontofux_fints_formats::Charge::tax(&self) -> core::option::Option<&kontofux_fints_formats::Tax>
+impl core::clone::Clone for kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Charge
+impl core::cmp::PartialEq for kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::Charge
+pub fn kontofux_fints_formats::Charge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Charge
+pub struct kontofux_fints_formats::CreditLine
+impl kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::CreditLine::date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::CreditLine::is_included(&self) -> bool
+pub fn kontofux_fints_formats::CreditLine::kind(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::CreditLine
+impl core::cmp::PartialEq for kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::CreditLine
+pub fn kontofux_fints_formats::CreditLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::CreditLine
+pub struct kontofux_fints_formats::DateTime
+impl kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::date(&self) -> kontofux_fints_types::date::Date
+pub fn kontofux_fints_formats::DateTime::local(&self) -> kontofux_fints_types::date::Timestamp
+pub fn kontofux_fints_formats::DateTime::time(&self) -> kontofux_fints_types::date::Time
+pub fn kontofux_fints_formats::DateTime::to_utc(&self) -> core::option::Option<kontofux_fints_types::date::Timestamp>
+pub fn kontofux_fints_formats::DateTime::utc_offset_minutes(&self) -> core::option::Option<i16>
+impl core::clone::Clone for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::DateTime
+impl core::cmp::PartialEq for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::DateTime::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::DateTime
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::DateTime
 #[non_exhaustive] pub struct kontofux_fints_formats::Diagnostic
 pub kontofux_fints_formats::Diagnostic::kind: kontofux_fints_formats::diag::DiagnosticKind
 pub kontofux_fints_formats::Diagnostic::location: kontofux_fints_formats::diag::Location
@@ -2376,16 +2982,38 @@ pub fn kontofux_fints_formats::diag::Diagnostic::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_formats::diag::Diagnostic
 pub fn kontofux_fints_formats::diag::Diagnostic::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::diag::Diagnostic
+pub struct kontofux_fints_formats::DocumentAmount
+impl kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::DocumentAmount::is_credit(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::DocumentAmount::kind(&self) -> kontofux_fints_formats::DocumentAmountKind
+pub fn kontofux_fints_formats::DocumentAmount::reason(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::DocumentAmount
+impl core::cmp::PartialEq for kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::DocumentAmount
+pub fn kontofux_fints_formats::DocumentAmount::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::DocumentAmount
 pub struct kontofux_fints_formats::Entry
 impl kontofux_fints_formats::Entry
 pub fn kontofux_fints_formats::Entry::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::Entry::amount_details(&self) -> core::option::Option<&kontofux_fints_formats::AmountDetails>
 pub fn kontofux_fints_formats::Entry::bank_reference(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Entry::batch(&self) -> core::option::Option<&kontofux_fints_formats::Batch>
+pub fn kontofux_fints_formats::Entry::booked_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
 pub fn kontofux_fints_formats::Entry::booking_date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
 pub fn kontofux_fints_formats::Entry::booking_date_or_statement(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::Entry::card(&self) -> core::option::Option<&kontofux_fints_formats::Card>
+pub fn kontofux_fints_formats::Entry::charge_records(&self) -> &[kontofux_fints_formats::Charge]
+pub fn kontofux_fints_formats::Entry::charges(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints_formats::Entry::code(&self) -> &kontofux_fints_formats::TransactionCode
 pub fn kontofux_fints_formats::Entry::counterparty(&self) -> core::option::Option<&kontofux_fints_formats::Party>
 pub fn kontofux_fints_formats::Entry::details(&self) -> core::option::Option<&kontofux_fints_formats::TransactionDetails>
+pub fn kontofux_fints_formats::Entry::details_message_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Entry::interest(&self) -> &[kontofux_fints_formats::Interest]
+pub fn kontofux_fints_formats::Entry::interest_total(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints_formats::Entry::is_reversal(&self) -> bool
 pub fn kontofux_fints_formats::Entry::reference(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Entry::remittance(&self) -> &kontofux_fints_formats::Remittance
@@ -2400,6 +3028,58 @@ pub fn kontofux_fints_formats::Entry::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_formats::Entry
 pub fn kontofux_fints_formats::Entry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::Entry
+pub struct kontofux_fints_formats::ExchangeRate
+impl kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::amount_kind(&self) -> kontofux_fints_formats::AmountKind
+pub fn kontofux_fints_formats::ExchangeRate::contract_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::ExchangeRate::quoted_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+pub fn kontofux_fints_formats::ExchangeRate::rate(&self) -> kontofux_fints_types::decimal::Decimal
+pub fn kontofux_fints_formats::ExchangeRate::source_currency(&self) -> kontofux_fints_types::amount::Currency
+pub fn kontofux_fints_formats::ExchangeRate::target_currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
+pub fn kontofux_fints_formats::ExchangeRate::unit_currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
+impl core::clone::Clone for kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ExchangeRate
+impl core::cmp::PartialEq for kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::ExchangeRate
+pub fn kontofux_fints_formats::ExchangeRate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ExchangeRate
+pub struct kontofux_fints_formats::Interest
+impl kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::Interest::kind(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Interest::period(&self) -> core::option::Option<kontofux_fints_formats::TimeRange>
+pub fn kontofux_fints_formats::Interest::rates(&self) -> &[kontofux_fints_formats::InterestRate]
+pub fn kontofux_fints_formats::Interest::reason(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Interest::tax(&self) -> core::option::Option<&kontofux_fints_formats::Tax>
+impl core::clone::Clone for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Interest
+impl core::cmp::PartialEq for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Interest
+pub fn kontofux_fints_formats::Interest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Interest
+pub struct kontofux_fints_formats::InterestRate
+impl kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::from(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::InterestRate::is_credit(&self) -> core::option::Option<bool>
+pub fn kontofux_fints_formats::InterestRate::percent(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+pub fn kontofux_fints_formats::InterestRate::text(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::InterestRate::to(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+impl core::clone::Clone for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::InterestRate
+impl core::cmp::PartialEq for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::InterestRate
+pub fn kontofux_fints_formats::InterestRate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::InterestRate
 #[non_exhaustive] pub struct kontofux_fints_formats::Limits
 pub kontofux_fints_formats::Limits::max_depth: usize
 pub kontofux_fints_formats::Limits::max_diagnostics: usize
@@ -2435,10 +3115,49 @@ pub fn kontofux_fints_formats::diag::Location::fmt(&self, &mut core::fmt::Format
 impl core::fmt::Display for kontofux_fints_formats::diag::Location
 pub fn kontofux_fints_formats::diag::Location::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::diag::Location
+pub struct kontofux_fints_formats::NamedAmount
+impl kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints_formats::NamedAmount::name(&self) -> &str
+impl core::clone::Clone for kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::NamedAmount
+impl core::cmp::PartialEq for kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::NamedAmount
+pub fn kontofux_fints_formats::NamedAmount::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::NamedAmount
+pub struct kontofux_fints_formats::OtherField
+impl kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::name(&self) -> &str
+pub fn kontofux_fints_formats::OtherField::value(&self) -> &str
+impl core::clone::Clone for kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::OtherField
+impl core::cmp::PartialEq for kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::OtherField
+pub fn kontofux_fints_formats::OtherField::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::OtherField
+pub struct kontofux_fints_formats::OtherReference
+impl kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::name(&self) -> &str
+pub fn kontofux_fints_formats::OtherReference::value(&self) -> &str
+impl core::clone::Clone for kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::OtherReference
+impl core::cmp::PartialEq for kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::OtherReference
+pub fn kontofux_fints_formats::OtherReference::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::OtherReference
 pub struct kontofux_fints_formats::Party
 impl kontofux_fints_formats::Party
 pub fn kontofux_fints_formats::Party::account_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Party::address(&self) -> core::option::Option<&kontofux_fints_formats::Address>
+pub fn kontofux_fints_formats::Party::bank_address(&self) -> core::option::Option<&kontofux_fints_formats::Address>
 pub fn kontofux_fints_formats::Party::bank_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Party::bank_name(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Party::bic(&self) -> core::option::Option<&kontofux_fints_types::bank::Bic>
 pub fn kontofux_fints_formats::Party::iban(&self) -> core::option::Option<&kontofux_fints_types::iban::Iban>
 pub fn kontofux_fints_formats::Party::name(&self) -> core::option::Option<&str>
@@ -2473,12 +3192,19 @@ pub fn kontofux_fints_formats::diag::Read<T>::fmt(&self, &mut core::fmt::Formatt
 pub struct kontofux_fints_formats::References
 impl kontofux_fints_formats::References
 pub fn kontofux_fints_formats::References::bank(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::cheque_number(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::clearing_system(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::creditor_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::customer(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::end_to_end_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::instruction_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::References::mandate_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::message_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::originator_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::others(&self) -> &[kontofux_fints_formats::OtherReference]
 pub fn kontofux_fints_formats::References::payment_information_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::transaction_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::References::uetr(&self) -> core::option::Option<&str>
 impl core::clone::Clone for kontofux_fints_formats::References
 pub fn kontofux_fints_formats::References::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_formats::References
@@ -2489,10 +3215,27 @@ pub fn kontofux_fints_formats::References::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::References
 pub fn kontofux_fints_formats::References::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::References
+pub struct kontofux_fints_formats::ReferredDocument
+impl kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::ReferredDocument::kind(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::ReferredDocument::number(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ReferredDocument
+impl core::cmp::PartialEq for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::ReferredDocument
+pub fn kontofux_fints_formats::ReferredDocument::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ReferredDocument
 pub struct kontofux_fints_formats::Remittance
 impl kontofux_fints_formats::Remittance
 pub fn kontofux_fints_formats::Remittance::creditor_reference(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::Remittance::purpose_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Remittance::purpose_text(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Remittance::structured(&self) -> &[kontofux_fints_formats::StructuredRemittance]
 pub fn kontofux_fints_formats::Remittance::unstructured(&self) -> &[alloc::string::String]
 impl core::clone::Clone for kontofux_fints_formats::Remittance
 pub fn kontofux_fints_formats::Remittance::clone(&self) -> Self
@@ -2504,17 +3247,36 @@ pub fn kontofux_fints_formats::Remittance::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::Remittance
 pub fn kontofux_fints_formats::Remittance::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::Remittance
+pub struct kontofux_fints_formats::ReturnDetails
+impl kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::information(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_formats::ReturnDetails::original_code(&self) -> core::option::Option<&kontofux_fints_formats::TransactionCode>
+pub fn kontofux_fints_formats::ReturnDetails::originator(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::ReturnDetails
+impl core::cmp::PartialEq for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::ReturnDetails
+pub fn kontofux_fints_formats::ReturnDetails::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::ReturnDetails
 pub struct kontofux_fints_formats::Statement
 impl kontofux_fints_formats::model::Statement
 pub fn kontofux_fints_formats::model::Statement::account(&self) -> &kontofux_fints_formats::Party
 pub fn kontofux_fints_formats::model::Statement::additional_information(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::model::Statement::balance(&self, kontofux_fints_formats::model::BalanceKind) -> core::option::Option<&kontofux_fints_formats::model::Balance>
 pub fn kontofux_fints_formats::model::Statement::balances(&self) -> &[kontofux_fints_formats::model::Balance]
+pub fn kontofux_fints_formats::model::Statement::created_at(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
 pub fn kontofux_fints_formats::model::Statement::currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
 pub fn kontofux_fints_formats::model::Statement::entries(&self) -> &[kontofux_fints_formats::Entry]
 pub fn kontofux_fints_formats::model::Statement::id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::model::Statement::interest(&self) -> &[kontofux_fints_formats::Interest]
 pub fn kontofux_fints_formats::model::Statement::is_complete(&self) -> bool
+pub fn kontofux_fints_formats::model::Statement::period(&self) -> core::option::Option<kontofux_fints_formats::TimeRange>
 pub fn kontofux_fints_formats::model::Statement::sequence(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::model::Statement::summary(&self) -> core::option::Option<&kontofux_fints_formats::Summary>
 pub fn kontofux_fints_formats::model::Statement::unreadable(&self) -> &[kontofux_fints_formats::diag::Unreadable]
 impl kontofux_fints_formats::model::Statement
 pub fn kontofux_fints_formats::model::Statement::transactions(&self) -> impl core::iter::traits::iterator::Iterator<Item = kontofux_fints_formats::Transaction<'_>>
@@ -2526,6 +3288,87 @@ pub fn kontofux_fints_formats::model::Statement::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_formats::model::Statement
 pub fn kontofux_fints_formats::model::Statement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::model::Statement
+pub struct kontofux_fints_formats::StructuredRemittance
+impl kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::additional_information(&self) -> &[alloc::string::String]
+pub fn kontofux_fints_formats::StructuredRemittance::amounts(&self) -> &[kontofux_fints_formats::DocumentAmount]
+pub fn kontofux_fints_formats::StructuredRemittance::documents(&self) -> &[kontofux_fints_formats::ReferredDocument]
+pub fn kontofux_fints_formats::StructuredRemittance::invoicee(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::StructuredRemittance::invoicer(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::StructuredRemittance::reference(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::StructuredRemittance::reference_type(&self) -> core::option::Option<&str>
+impl core::clone::Clone for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::StructuredRemittance
+impl core::cmp::PartialEq for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::StructuredRemittance
+pub fn kontofux_fints_formats::StructuredRemittance::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::StructuredRemittance
+pub struct kontofux_fints_formats::Summary
+impl kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::all(&self) -> core::option::Option<kontofux_fints_formats::Totals>
+pub fn kontofux_fints_formats::Summary::credits(&self) -> core::option::Option<kontofux_fints_formats::Totals>
+pub fn kontofux_fints_formats::Summary::debits(&self) -> core::option::Option<kontofux_fints_formats::Totals>
+pub fn kontofux_fints_formats::Summary::net(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+impl core::clone::Clone for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Summary
+impl core::cmp::PartialEq for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Summary
+pub fn kontofux_fints_formats::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_formats::Summary
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Summary
+pub struct kontofux_fints_formats::Tax
+impl kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::Tax::kind(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::Tax::rate(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+impl core::clone::Clone for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Tax
+impl core::cmp::PartialEq for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Tax
+pub fn kontofux_fints_formats::Tax::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Tax
+pub struct kontofux_fints_formats::TimeRange
+impl kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::from(&self) -> kontofux_fints_formats::DateTime
+pub fn kontofux_fints_formats::TimeRange::to(&self) -> kontofux_fints_formats::DateTime
+impl core::clone::Clone for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::TimeRange
+impl core::cmp::PartialEq for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints_formats::TimeRange
+pub fn kontofux_fints_formats::TimeRange::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints_formats::TimeRange
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::TimeRange
+pub struct kontofux_fints_formats::Totals
+impl kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::count(&self) -> core::option::Option<u64>
+pub fn kontofux_fints_formats::Totals::sum(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+impl core::clone::Clone for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::Totals
+impl core::cmp::PartialEq for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::Totals
+pub fn kontofux_fints_formats::Totals::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_formats::Totals
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::Totals
 pub struct kontofux_fints_formats::Transaction<'a>
 impl<'a> kontofux_fints_formats::Transaction<'a>
 pub fn kontofux_fints_formats::Transaction<'a>::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
@@ -2550,11 +3393,14 @@ impl<'a> core::marker::StructuralPartialEq for kontofux_fints_formats::Transacti
 pub struct kontofux_fints_formats::TransactionCode
 impl kontofux_fints_formats::TransactionCode
 pub fn kontofux_fints_formats::TransactionCode::booking_text(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionCode::domain(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionCode::family(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::gvc(&self) -> core::option::Option<u16>
 pub fn kontofux_fints_formats::TransactionCode::is_return(&self) -> bool
 pub fn kontofux_fints_formats::TransactionCode::iso(&self) -> core::option::Option<(&str, &str, &str)>
 pub fn kontofux_fints_formats::TransactionCode::prima_nota(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::proprietary(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionCode::sub_family(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::swift(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::TransactionCode::text_key_extension(&self) -> core::option::Option<u16>
 impl core::clone::Clone for kontofux_fints_formats::TransactionCode
@@ -2567,7 +3413,43 @@ pub fn kontofux_fints_formats::TransactionCode::default() -> Self
 impl core::fmt::Debug for kontofux_fints_formats::TransactionCode
 pub fn kontofux_fints_formats::TransactionCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::TransactionCode
+pub struct kontofux_fints_formats::TransactionDates
+impl kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::accepted(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+pub fn kontofux_fints_formats::TransactionDates::contractual_settlement(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::end(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::interbank_settlement(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::start(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::trade(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints_formats::TransactionDates::transaction(&self) -> core::option::Option<kontofux_fints_formats::DateTime>
+impl core::clone::Clone for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_formats::TransactionDates
+impl core::cmp::PartialEq for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::default() -> Self
+impl core::fmt::Debug for kontofux_fints_formats::TransactionDates
+pub fn kontofux_fints_formats::TransactionDates::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints_formats::TransactionDates
+impl core::marker::StructuralPartialEq for kontofux_fints_formats::TransactionDates
 pub struct kontofux_fints_formats::TransactionDetails
+impl kontofux_fints_formats::TransactionDetails
+pub fn kontofux_fints_formats::TransactionDetails::additional_information(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionDetails::announced_amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::TransactionDetails::card(&self) -> core::option::Option<&kontofux_fints_formats::Card>
+pub fn kontofux_fints_formats::TransactionDetails::charge_records(&self) -> &[kontofux_fints_formats::Charge]
+pub fn kontofux_fints_formats::TransactionDetails::counter_value(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::TransactionDetails::dates(&self) -> core::option::Option<&kontofux_fints_formats::TransactionDates>
+pub fn kontofux_fints_formats::TransactionDetails::exchange_rates(&self) -> &[kontofux_fints_formats::ExchangeRate]
+pub fn kontofux_fints_formats::TransactionDetails::initiating_party(&self) -> core::option::Option<&kontofux_fints_formats::Party>
+pub fn kontofux_fints_formats::TransactionDetails::interest(&self) -> &[kontofux_fints_formats::Interest]
+pub fn kontofux_fints_formats::TransactionDetails::interest_total(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_formats::TransactionDetails::local_instrument(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::TransactionDetails::other_fields(&self) -> &[kontofux_fints_formats::OtherField]
+pub fn kontofux_fints_formats::TransactionDetails::own_party(&self) -> core::option::Option<&kontofux_fints_formats::Party>
+pub fn kontofux_fints_formats::TransactionDetails::proprietary_amounts(&self) -> &[kontofux_fints_formats::NamedAmount]
+pub fn kontofux_fints_formats::TransactionDetails::return_details(&self) -> core::option::Option<&kontofux_fints_formats::ReturnDetails>
 impl kontofux_fints_formats::TransactionDetails
 pub fn kontofux_fints_formats::TransactionDetails::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints_formats::TransactionDetails::charges(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
@@ -2591,6 +3473,8 @@ impl core::marker::StructuralPartialEq for kontofux_fints_formats::TransactionDe
 #[non_exhaustive] pub struct kontofux_fints_formats::Unreadable
 pub kontofux_fints_formats::Unreadable::location: kontofux_fints_formats::diag::Location
 pub kontofux_fints_formats::Unreadable::reason: kontofux_fints_formats::diag::DiagnosticKind
+impl kontofux_fints_formats::diag::Unreadable
+pub fn kontofux_fints_formats::diag::Unreadable::content(&self) -> core::option::Option<&str>
 impl core::clone::Clone for kontofux_fints_formats::diag::Unreadable
 pub fn kontofux_fints_formats::diag::Unreadable::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_formats::diag::Unreadable

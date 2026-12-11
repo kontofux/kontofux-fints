@@ -807,7 +807,11 @@ directory, and does not encrypt.
 **The formats crate** has one model for statements of both families with the two levels of camt
 (§21 item 21): a `Statement` of `Entry`s (what the bank booked as one line), each made of
 `TransactionDetails` (one per transaction of an itemised batch, always one for MT940), with the
-flat view `Statement::transactions`. Readers tolerate and report (`Read { value, diagnostics }`,
+flat view `Statement::transactions`. What few banks fill (charges one by one, exchange rates,
+structured remittance, card data, addresses) is boxed, so that it costs nothing where it is absent.
+The elements for card data are masked (the number) or not read (what authorises a card payment, the
+account of a prepaid card), also in the text of an unreadable entry (`Unreadable::content`); what a
+bank writes into a free text stays in it. Readers tolerate and report (`Read { value, diagnostics }`,
 bounded; a statement says whether it is complete); writers are strict and canonical and never
 replace a character on their own (`charset::convert` is an explicit call returning every
 replacement).

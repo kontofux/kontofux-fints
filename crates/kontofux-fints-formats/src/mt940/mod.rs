@@ -25,7 +25,9 @@
 //! | `:62F:`, `:62M:` | closing balance; its date is the booking day of an entry without entry date ([`Entry::booking_date_or_statement`]) | [`BalanceKind::Closing`], `InterimClosing` |
 //! | `:64:`, `:65:` | available and forward available balance | [`BalanceKind::Available`], `ForwardAvailable` |
 //! | `:86:` after `:62a:` | information on the statement as a whole | [`Statement::additional_information`] |
-//! | `:34F:`, `:13D:`, `:90D:`, `:90C:` | MT942: floor limits, time, count and sum of debits and credits | checked against the entries, otherwise not kept |
+//! | `:13D:` | MT942: creation date and time, offset from UTC | [`Statement::created_at`] |
+//! | `:90D:`, `:90C:` | MT942: count and sum of debits and credits | [`Statement::summary`], checked against the entries |
+//! | `:34F:` | MT942: floor limit | the currency, otherwise not kept |
 //!
 //! Within `:61:` the entry gets the dates, the signed amount, the reversal
 //! indicator and the bank reference ([`Entry::bank_reference`]); its
@@ -34,7 +36,8 @@
 //! and for `KREF+`, which says that the reference is the `KREF+` of
 //! `:86:`),
 //! `/OCMT/` and `/CHGS/` ([`TransactionDetails::original_amount`],
-//! [`TransactionDetails::charges`]). Six-digit dates `YYMMDD` lie between
+//! [`TransactionDetails::charges`]), and what else subfield 9 says
+//! ([`TransactionDetails::additional_information`]). Six-digit dates `YYMMDD` lie between
 //! 1980 and 2079 (8.1 rule 10).
 //!
 //! Field `:86:` is unstructured in the SWIFT standard. German banks
@@ -51,24 +54,45 @@
 //! | `?31` | account number or IBAN of the counterparty | [`Party::account_number`], [`Party::iban`] |
 //! | `?32`, `?33` | name of the counterparty, joined | [`Party::name`] |
 //! | `?34` | text key extension, the SEPA return reason as a number | [`TransactionCode::text_key_extension`] |
+//! | any other | | [`TransactionDetails::other_fields`] |
 //!
-//! Within the remittance subfields a keyword starts a subfield and its
-//! value continues in the following subfields until the next keyword,
-//! joined as they are, without anything in between: `EREF+`
-//! ([`References::end_to_end_id`], absent for `NOTPROVIDED`), `KREF+`
-//! ([`References::payment_information_id`]), `MREF+`
-//! ([`References::mandate_id`]), `CRED+` ([`References::creditor_id`]),
-//! `SVWZ+` (one piece of [`Remittance::unstructured`]), `PURP+`
-//! ([`Remittance::purpose_code`]), `IBAN+` and `BIC+` (the counterparty's
-//! [`Party::iban`] and [`Party::bic`] where `?31` and `?30` give none);
-//! `DEBT+`, `COAM+` and `OAMT+` are recognised and not kept. Another
-//! identifier of that shape (three or four capital letters and `+`, such as
-//! `BREF+`) ends the value before it and is kept as a piece of the
+//! Within the remittance subfields a keyword starts a subfield:
+//!
+//! | Keyword | Goes to |
+//! |---|---|
+//! | `EREF+` | [`References::end_to_end_id`], absent for `NOTPROVIDED`; of a cheque also [`References::cheque_number`] |
+//! | `KREF+`, `MREF+`, `CRED+`, `DEBT+` | [`References::payment_information_id`], [`References::mandate_id`], [`References::creditor_id`], [`References::originator_id`] |
+//! | `SVWZ+` | one piece of [`Remittance::unstructured`] |
+//! | `PURP+` | [`Remittance::purpose_code`] |
+//! | `IBAN+`, `BIC+` | the counterparty's [`Party::iban`] and [`Party::bic`] where `?31` and `?30` give none, also beside an old account number or bank code there |
+//! | `OAMT+`, `COAM+` | of a return, before its `SVWZ+`: [`TransactionDetails::original_amount`] and [`TransactionDetails::charges`] where `:61:` gives none, the amount of the returned direct debit, and the charges with the interest compensation |
+//! | `ABWA+`, `ABWE+` | the ultimate parties, below |
+//!
+//! Its value continues in the following subfields until the next keyword,
+//! joined as they are, without anything in between: "if the length is
+//! exceeded, the information is continued in the following subfield"
+//! (8.2.4). Text a bank puts behind a value without a keyword is therefore
+//! read as a part of it, since nothing in the field tells the two apart.
+//! Only three values end by themselves, and what follows them is a piece of
+//! the remittance of its own: a valid IBAN (by the length its country gives
+//! it and its check digits), and a BIC of 8 or 11 characters and a purpose
+//! code of four capital letters at a blank or the end of a subfield.
+//!
+//! Another identifier of that shape (three or four capital letters and `+`,
+//! such as `BREF+`) ends the value before it and is kept as a piece of the
 //! remittance of its own, reported as [`DiagnosticKind::UnknownField`].
 //! Text before the first keyword is one piece of the remittance.
 //! Remittance subfields without any keyword are one piece each. A `:86:`
 //! without that structure is kept as unstructured remittance, one piece per
-//! line.
+//! line. `/OCMT/` and `/CHGS/` in the remittance information, where banks may
+//! put them too (8.2.4, footnote 51), are text only and no amounts: nothing
+//! tells them from a purpose the payer wrote like that.
+//!
+//! A value that cannot be read or that contradicts the one used (an
+//! `IBAN+` beside another IBAN in `?31`, an `OAMT+` beside another
+//! `/OCMT/` or in what is no return, a keyword a second time) is kept as the
+//! bank sent it ([`TransactionDetails::other_fields`]). Beyond a hundred in
+//! one entry the rest is left out and reported.
 //!
 //! # Ultimate parties: `ABWA+` and `ABWE+`
 //!
@@ -78,9 +102,9 @@
 //! credit transfer and the ultimate creditor of a direct debit, that is the
 //! ultimate party of whoever *initiated* the payment; `ABWE+` is the
 //! ultimate creditor of a credit transfer and the ultimate debtor of a
-//! direct debit, the ultimate party of whoever *received* the order. Only
-//! the counterparty's one is kept, as its [`Party::ultimate_name`]; the
-//! account owner's own reference party has no place in the model.
+//! direct debit, the ultimate party of whoever *received* the order. The
+//! counterparty's one is its [`Party::ultimate_name`]; the account owner's
+//! own is that of [`TransactionDetails::own_party`].
 //!
 //! The counterparty initiated the payment if it is a credit transfer the
 //! account owner received or a direct debit drawn from the account owner;
@@ -96,11 +120,12 @@
 //!   case of R-transactions, these statements always refer to the original
 //!   transaction" (8.2.4, footnote 53).
 //!
-//! So an outgoing transfer keeps `ABWE+` (the payee's ultimate creditor), an
-//! incoming one `ABWA+` (the payer's ultimate debtor), a direct debit
-//! charged to the account `ABWA+` (the creditor's reference party), and the
-//! return of a direct debit the account owner collected `ABWE+` (the
-//! debtor's reference party).
+//! So the counterparty of an outgoing transfer has `ABWE+` (the payee's
+//! ultimate creditor), that of an incoming one `ABWA+` (the payer's
+//! ultimate debtor), that of a direct debit charged to the account `ABWA+`
+//! (the creditor's reference party), and that of the return of a direct
+//! debit the account owner collected `ABWE+` (the debtor's reference
+//! party).
 //!
 //! # Tolerance
 //!
@@ -119,7 +144,8 @@
 //! beyond the end of its month (30 February: German banks count interest
 //! in months of 30 days), the last day of the month; an IBAN in `?31` with
 //! wrong check digits, as [`DiagnosticKind::InvalidAccount`] (the IBAN is
-//! absent); text outside the character set of the format (8.1: the SWIFT
+//! absent, its text is the [`Party::account_number`]), and likewise a `?30`
+//! that is neither a BIC nor a bank code ([`Party::bank_code`]); text outside the character set of the format (8.1: the SWIFT
 //! set and the upper half of ISO 8859-1, without braces), as
 //! [`DiagnosticKind::Charset`]. Values that must agree and do not are
 //! reported as [`DiagnosticKind::Inconsistent`] and kept as sent: MT942
@@ -130,7 +156,8 @@
 //! parts not where the field has them) is not guessed: it is missing from
 //! [`Statement::entries`], and the statement records it
 //! ([`Statement::unreadable`], [`Statement::is_complete`]), reported as
-//! [`DiagnosticKind::Unreadable`]. Its `:86:` goes with it.
+//! [`DiagnosticKind::Unreadable`]. Its `:86:` goes with it; the text of both
+//! is [`Unreadable::content`](crate::Unreadable::content).
 //!
 //! Not tolerated ([`ReadError::Malformed`], naming the field): a message
 //! without `:20:` or `:25:`, a balance that cannot be read (mark, currency

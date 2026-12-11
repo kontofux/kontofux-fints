@@ -10,6 +10,8 @@ fn the_camt_vectors_are_valid_against_their_schemas() {
     for (schema, path) in [
         ("camt.053.001.08", "camt/camt053_v08.xml"),
         ("camt.053.001.08", "camt/camt053_v08_pages.xml"),
+        ("camt.053.001.08", "camt/camt053_v08_detailed.xml"),
+        ("camt.052.001.02", "camt/camt052_v02_detailed.xml"),
         ("camt.052.001.08", "camt/camt052_v08.xml"),
         ("camt.052.001.08", "camt/camt052_v08_pending.xml"),
         ("camt.052.001.02", "camt/camt052_v02.xml"),

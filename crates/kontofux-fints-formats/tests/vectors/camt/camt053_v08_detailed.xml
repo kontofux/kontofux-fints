@@ -1,0 +1,537 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic statement in camt.053.001.08 with what few banks fill: the period, the totals, the interest conditions and a credit line; a card payment in another currency, a transfer with structured remittance information, a returned direct debit with interest compensation, and a batch with charges of its own. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>CAMT053-2026-11-19</MsgId>
+      <CreDtTm>2026-11-19T21:15:00Z</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>STMT-2026-11-19</Id>
+      <ElctrncSeqNb>43</ElctrncSeqNb>
+      <CreDtTm>2026-11-19T22:15:00.250+01:00</CreDtTm>
+      <FrToDt>
+        <FrDtTm>2026-11-19T00:00:00+01:00</FrDtTm>
+        <ToDtTm>2026-11-19T23:59:59+01:00</ToDtTm>
+      </FrToDt>
+      <Acct>
+        <Id>
+          <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+        <Ownr>
+          <Nm>Max Mustermann</Nm>
+          <PstlAdr>
+            <StrtNm>Musterweg</StrtNm>
+            <BldgNb>1</BldgNb>
+            <PstCd>12345</PstCd>
+            <TwnNm>Musterstadt</TwnNm>
+            <Ctry>DE</Ctry>
+          </PstlAdr>
+        </Ownr>
+        <Svcr>
+          <FinInstnId>
+            <BICFI>COBADEFFXXX</BICFI>
+            <ClrSysMmbId>
+              <ClrSysId>
+                <Cd>DEBLZ</Cd>
+              </ClrSysId>
+              <MmbId>37040044</MmbId>
+            </ClrSysMmbId>
+            <Nm>Musterbank</Nm>
+          </FinInstnId>
+        </Svcr>
+      </Acct>
+      <Intrst>
+        <Tp>
+          <Prtry>Dispositionskredit</Prtry>
+        </Tp>
+        <Rate>
+          <Tp>
+            <Pctg>9.75</Pctg>
+          </Tp>
+          <VldtyRg>
+            <Amt>
+              <FrToAmt>
+                <FrAmt>
+                  <BdryAmt>0</BdryAmt>
+                  <Incl>true</Incl>
+                </FrAmt>
+                <ToAmt>
+                  <BdryAmt>2000</BdryAmt>
+                  <Incl>true</Incl>
+                </ToAmt>
+              </FrToAmt>
+            </Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <Ccy>EUR</Ccy>
+          </VldtyRg>
+        </Rate>
+        <Rate>
+          <Tp>
+            <Othr>auf Anfrage</Othr>
+          </Tp>
+        </Rate>
+      </Intrst>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>OPBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy="EUR">1000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-11-18</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>CLBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <CdtLine>
+          <Incl>false</Incl>
+          <Tp>
+            <Prtry>Dispositionskredit</Prtry>
+          </Tp>
+          <Amt Ccy="EUR">2000.00</Amt>
+          <Dt>
+            <Dt>2026-11-19</Dt>
+          </Dt>
+        </CdtLine>
+        <Amt Ccy="EUR">1060.08</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <DtTm>2026-11-19T22:00:00+01:00</DtTm>
+        </Dt>
+      </Bal>
+      <TxsSummry>
+        <TtlNtries>
+          <NbOfNtries>4</NbOfNtries>
+          <Sum>539.92</Sum>
+          <TtlNetNtry>
+            <Amt>60.08</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+          </TtlNetNtry>
+        </TtlNtries>
+        <TtlCdtNtries>
+          <NbOfNtries>1</NbOfNtries>
+          <Sum>300.00</Sum>
+        </TtlCdtNtries>
+        <TtlDbtNtries>
+          <NbOfNtries>3</NbOfNtries>
+          <Sum>239.92</Sum>
+        </TtlDbtNtries>
+      </TxsSummry>
+      <!-- 1: a card payment of 100.00 US dollars -->
+      <Ntry>
+        <NtryRef>NTRY-0001</NtryRef>
+        <Amt Ccy="EUR">93.92</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BookgDt>
+          <DtTm>2026-11-19T06:30:00+01:00</DtTm>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-11-19</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Prtry>
+            <Cd>NDDT+106</Cd>
+            <Issr>DK</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <MsgId>MSG-CARD-1</MsgId>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+              <UETR>eb6305c9-1f7f-49de-aed0-16487c27b42d</UETR>
+              <TxId>TXID-0001</TxId>
+              <ClrSysRef>CLEARING-0001</ClrSysRef>
+              <AcctSvcrTxId>SVCR-0001</AcctSvcrTxId>
+              <Prtry>
+                <Tp>Belegnummer</Tp>
+                <Ref>4711</Ref>
+              </Prtry>
+              <Prtry>
+                <Tp>Trace</Tp>
+                <Ref>0815</Ref>
+              </Prtry>
+            </Refs>
+            <Amt Ccy="EUR">93.92</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <AmtDtls>
+              <InstdAmt>
+                <Amt Ccy="USD">100.00</Amt>
+                <CcyXchg>
+                  <SrcCcy>USD</SrcCcy>
+                  <TrgtCcy>EUR</TrgtCcy>
+                  <UnitCcy>EUR</UnitCcy>
+                  <XchgRate>1.0850</XchgRate>
+                  <CtrctId>FX-0001</CtrctId>
+                  <QtnDt>2026-11-18T14:00:00Z</QtnDt>
+                </CcyXchg>
+              </InstdAmt>
+              <TxAmt>
+                <Amt Ccy="USD">100.00</Amt>
+              </TxAmt>
+              <CntrValAmt>
+                <Amt Ccy="EUR">92.17</Amt>
+              </CntrValAmt>
+              <AnncdPstngAmt>
+                <Amt Ccy="EUR">92.50</Amt>
+              </AnncdPstngAmt>
+              <PrtryAmt>
+                <Tp>Trinkgeld</Tp>
+                <Amt Ccy="USD">10.00</Amt>
+              </PrtryAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>CCRD</Cd>
+                  <SubFmlyCd>POSD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+            </BkTxCd>
+            <Chrgs>
+              <TtlChrgsAndTaxAmt Ccy="EUR">1.75</TtlChrgsAndTaxAmt>
+              <Rcrd>
+                <Amt Ccy="EUR">1.50</Amt>
+                <CdtDbtInd>DBIT</CdtDbtInd>
+                <ChrgInclInd>true</ChrgInclInd>
+                <Tp>
+                  <Cd>COMM</Cd>
+                </Tp>
+                <Rate>1.5</Rate>
+                <Br>DEBT</Br>
+                <Agt>
+                  <FinInstnId>
+                    <Nm>Musterbank</Nm>
+                  </FinInstnId>
+                </Agt>
+                <Tax>
+                  <Id>VAT</Id>
+                  <Rate>19</Rate>
+                  <Amt Ccy="EUR">0.24</Amt>
+                </Tax>
+              </Rcrd>
+              <Rcrd>
+                <Amt Ccy="EUR">0.25</Amt>
+                <ChrgInclInd>false</ChrgInclInd>
+                <Tp>
+                  <Prtry>
+                    <Id>Auslandsentgelt</Id>
+                  </Prtry>
+                </Tp>
+                <Br>SHAR</Br>
+              </Rcrd>
+            </Chrgs>
+            <RltdPties>
+              <Cdtr>
+                <Pty>
+                  <Nm>Muster Coffee Inc.</Nm>
+                  <PstlAdr>
+                    <Dept>Accounting</Dept>
+                    <StrtNm>Main Street</StrtNm>
+                    <BldgNb>12</BldgNb>
+                    <PstBx>99</PstBx>
+                    <PstCd>10001</PstCd>
+                    <TwnNm>New York</TwnNm>
+                    <CtrySubDvsn>NY</CtrySubDvsn>
+                    <Ctry>US</Ctry>
+                    <AdrLine>Corner 5th Avenue</AdrLine>
+                  </PstlAdr>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>000123456789</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <ClrSysMmbId>
+                    <MmbId>999999992</MmbId>
+                  </ClrSysMmbId>
+                  <Nm>Muster Bank of New York</Nm>
+                  <PstlAdr>
+                    <TwnNm>New York</TwnNm>
+                    <Ctry>US</Ctry>
+                  </PstlAdr>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RltdDts>
+              <AccptncDtTm>2026-11-18T14:03:08Z</AccptncDtTm>
+              <IntrBkSttlmDt>2026-11-19</IntrBkSttlmDt>
+              <TxDtTm>2026-11-18T09:03:07-05:00</TxDtTm>
+            </RltdDts>
+            <CardTx>
+              <Card>
+                <PlainCardData>
+                  <PAN>4111111111111111</PAN>
+                  <CardSeqNb>01</CardSeqNb>
+                  <XpryDt>2029-12</XpryDt>
+                </PlainCardData>
+                <CardBrnd>
+                  <Id>MUSTERCARD</Id>
+                </CardBrnd>
+              </Card>
+              <POI>
+                <Id>
+                  <Id>TERM-0001</Id>
+                </Id>
+                <SysNm>Muster Coffee 5th Ave</SysNm>
+              </POI>
+              <Tx>
+                <Indv>
+                  <TxId>
+                    <TxDtTm>2026-11-18T09:03:07-05:00</TxDtTm>
+                    <TxRef>POS-0001</TxRef>
+                  </TxId>
+                </Indv>
+              </Tx>
+            </CardTx>
+            <AddtlTxInf>Kartenzahlung Ausland</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>KARTENZAHLUNG</AddtlNtryInf>
+      </Ntry>
+      <!-- 2: a transfer received, with invoices -->
+      <Ntry>
+        <NtryRef>NTRY-0002</NtryRef>
+        <Amt Ccy="EUR">300.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BookgDt>
+          <Dt>2026-11-19</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-11-19</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Prtry>
+            <Cd>NTRF+168</Cd>
+            <Issr>DK</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>SCHECK NR. 0000123456</EndToEndId>
+            </Refs>
+            <Amt Ccy="EUR">300.00</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <InitgPty>
+                <Pty>
+                  <Nm>Muster Zahlungsdienst</Nm>
+                </Pty>
+              </InitgPty>
+              <Dbtr>
+                <Agt>
+                  <FinInstnId>
+                    <Nm>Musterbank Nord</Nm>
+                  </FinInstnId>
+                </Agt>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>DE17123456780000000001</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Max Mustermann</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>DE89370400440532013000</IBAN>
+                </Id>
+              </CdtrAcct>
+              <UltmtCdtr>
+                <Pty>
+                  <Nm>Erika Mustermann</Nm>
+                </Pty>
+              </UltmtCdtr>
+            </RltdPties>
+            <LclInstrm>
+              <Cd>INST</Cd>
+            </LclInstrm>
+            <Purp>
+              <Prtry>Rechnungen</Prtry>
+            </Purp>
+            <RmtInf>
+              <Strd>
+                <RfrdDocInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>CINV</Cd>
+                    </CdOrPrtry>
+                  </Tp>
+                  <Nb>RE-2026-0042</Nb>
+                  <RltdDt>2026-11-10</RltdDt>
+                </RfrdDocInf>
+                <RfrdDocInf>
+                  <Nb>RE-2026-0043</Nb>
+                </RfrdDocInf>
+                <RfrdDocAmt>
+                  <DuePyblAmt Ccy="EUR">320.00</DuePyblAmt>
+                  <DscntApldAmt>
+                    <Tp>
+                      <Prtry>Skonto</Prtry>
+                    </Tp>
+                    <Amt Ccy="EUR">6.40</Amt>
+                  </DscntApldAmt>
+                  <AdjstmntAmtAndRsn>
+                    <Amt Ccy="EUR">13.60</Amt>
+                    <CdtDbtInd>CRDT</CdtDbtInd>
+                    <AddtlInf>Ware beschaedigt</AddtlInf>
+                  </AdjstmntAmtAndRsn>
+                  <RmtdAmt Ccy="EUR">300.00</RmtdAmt>
+                </RfrdDocAmt>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                  </Tp>
+                  <Ref>RF18539007547034</Ref>
+                </CdtrRefInf>
+                <Invcr>
+                  <Nm>Muster Handel</Nm>
+                </Invcr>
+                <Invcee>
+                  <Nm>Muster Einkauf</Nm>
+                </Invcee>
+                <AddtlRmtInf>Danke</AddtlRmtInf>
+              </Strd>
+              <Strd>
+                <CdtrRefInf>
+                  <Ref>ZWEITE-REFERENZ</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 3: a collected direct debit returned, with charges and interest compensation -->
+      <Ntry>
+        <NtryRef>NTRY-0003</NtryRef>
+        <Amt Ccy="EUR">24.10</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BookgDt>
+          <Dt>2026-11-19</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-11-19</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Prtry>
+            <Cd>NRTI+109</Cd>
+            <Issr>DK</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Amt Ccy="EUR">24.10</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <Intrst>
+              <TtlIntrstAndTaxAmt Ccy="EUR">0.60</TtlIntrstAndTaxAmt>
+              <Rcrd>
+                <Amt Ccy="EUR">0.60</Amt>
+                <CdtDbtInd>DBIT</CdtDbtInd>
+                <FrToDt>
+                  <FrDtTm>2026-11-01T00:00:00</FrDtTm>
+                  <ToDtTm>2026-11-19T00:00:00</ToDtTm>
+                </FrToDt>
+                <Rsn>CompstnAmt</Rsn>
+              </Rcrd>
+            </Intrst>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Erika Mustermann</Nm>
+                </Pty>
+              </Dbtr>
+            </RltdPties>
+            <RtrInf>
+              <OrgnlBkTxCd>
+                <Prtry>
+                  <Cd>NDDT+171</Cd>
+                </Prtry>
+              </OrgnlBkTxCd>
+              <Orgtr>
+                <Nm>Musterbank Nord</Nm>
+              </Orgtr>
+              <Rsn>
+                <Cd>AC04</Cd>
+              </Rsn>
+              <AddtlInf>REJECT Account closed</AddtlInf>
+              <AddtlInf>Konto aufgeloest</AddtlInf>
+            </RtrInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 4: a batch with charges of its own, itemised in a camt.054 -->
+      <Ntry>
+        <NtryRef>NTRY-0004</NtryRef>
+        <Amt Ccy="EUR">121.90</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BookgDt>
+          <Dt>2026-11-19</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-11-19</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Prtry>
+            <Cd>NMSC+191</Cd>
+            <Issr>DK</Issr>
+          </Prtry>
+        </BkTxCd>
+        <AddtlInfInd>
+          <MsgNmId>camt.054.001.08</MsgNmId>
+          <MsgId>CAMT054-0001</MsgId>
+        </AddtlInfInd>
+        <AmtDtls>
+          <InstdAmt>
+            <Amt Ccy="EUR">120.00</Amt>
+          </InstdAmt>
+        </AmtDtls>
+        <Chrgs>
+          <Rcrd>
+            <Amt Ccy="EUR">1.90</Amt>
+          </Rcrd>
+        </Chrgs>
+        <NtryDtls>
+          <Btch>
+            <NbOfTxs>12</NbOfTxs>
+          </Btch>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

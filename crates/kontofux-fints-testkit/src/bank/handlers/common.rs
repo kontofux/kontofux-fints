@@ -1,9 +1,9 @@
 //! Values every handler writes the same way.
 
-use kontofux_fints::types::{Bic, Iban};
+use kontofux_fints::types::{Amount, Bic, Decimal, Iban};
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::segment::element::{An, Bytes, Num};
-use kontofux_fints::v3::segment::group::{Kti, Ktv};
+use kontofux_fints::v3::segment::group::{Btg, Kti, Ktv};
 use kontofux_fints::v3::segment::parameters::SecurityClass;
 
 use super::Cx;
@@ -121,6 +121,13 @@ pub(crate) fn kti(scenario: &Scenario, iban: &Iban) -> Result<Kti, EncodeError> 
 /// Bytes as a binary element.
 pub(crate) fn binary(bytes: &[u8]) -> Result<Bytes, EncodeError> {
     Bytes::new(bytes.to_vec()).map_err(|_| EncodeError::Invalid { field: "binary" })
+}
+
+/// The amount without its sign.
+pub(crate) fn btg(amount: &Amount) -> Result<Btg, EncodeError> {
+    let value = Decimal::new(amount.value.mantissa().saturating_abs(), amount.value.scale())
+        .map_err(|_| EncodeError::Invalid { field: "amount" })?;
+    Ok(Btg { value, currency: amount.currency })
 }
 
 /// A number as an element.

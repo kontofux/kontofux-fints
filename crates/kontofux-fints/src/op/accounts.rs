@@ -108,6 +108,8 @@ fn account(ktz: &Ktz, answer: &AnswerCx<'_, '_>) -> Option<Account> {
         permitted: known.map(|account| account.permitted.clone()).unwrap_or_default(),
         // An account the UPD do not list: the bank decides.
         complete_list: known.is_some_and(|account| account.complete_list),
+        limit: known.and_then(|account| account.limit),
+        transaction_limits: known.map(|account| account.transaction_limits.clone()).unwrap_or_default(),
         reference,
     })
 }

@@ -62,8 +62,9 @@ pub use kontofux_fints::sca::{
 pub use kontofux_fints::sca::{Credentials, SecurityMethod};
 pub use kontofux_fints::setup::{AccessId, Product, Setup, SetupBuilder, SetupIncomplete};
 pub use kontofux_fints::state::{
-    Account, Availability, Capabilities, ParametersAge, Permission, SepaOrder, Service, SetupError,
-    StandingOrderChanges, StandingOrderDeletion, StateError, StatementFormat, TanMethod, TanNeed, TanPresentation,
+    Account, AccountLimit, AccountLimitKind, Availability, Capabilities, ParametersAge, Permission, SepaOrder, Service,
+    SetupError, StandingOrderChanges, StandingOrderDeletion, StateError, StatementFormat, TanMethod, TanNeed,
+    TanPresentation,
 };
 pub use kontofux_fints::types::{
     AccountRef, Amount, BankCode, Bic, Currency, CustomerId, Date, Decimal, DialogId, DocumentId, ElementRef, Iban,
@@ -146,9 +147,12 @@ pub mod statement {
     pub use kontofux_fints_formats::diag::LimitKind;
     pub use kontofux_fints_formats::iso20022::{Message, Schema};
     pub use kontofux_fints_formats::{
-        Balance, BalanceKind, Batch, Diagnostic, DiagnosticKind, Entry, EntryStatus, Format, Limits, Location, Party,
-        ReadError, References, Remittance, Severity, Statement, Transaction, TransactionCode, TransactionDetails,
-        Unreadable, WriteError,
+        Address, AmountDetails, AmountKind, Balance, BalanceKind, Batch, Card, Charge, ChargeBearer, CreditLine,
+        DateTime, Diagnostic, DiagnosticKind, DocumentAmount, DocumentAmountKind, Entry, EntryStatus, ExchangeRate,
+        Format, Interest, InterestRate, Limits, Location, NamedAmount, OtherField, OtherReference, Party, ReadError,
+        References, ReferredDocument, Remittance, ReturnDetails, Severity, Statement, StructuredRemittance, Summary,
+        Tax, TimeRange, Totals, Transaction, TransactionCode, TransactionDates, TransactionDetails, Unreadable,
+        WriteError,
     };
 }
 

@@ -1,10 +1,10 @@
 //! The value formats of MT fields: dates, amounts, debit/credit marks and
 //! balances ([DK 8.1] "Formats", [DK 8.2.2]).
 
-use crate::model::BalanceKind;
+use crate::model::{BalanceKind, DateTime};
 use crate::swift::values::digits;
 pub(super) use crate::swift::values::{amount_or_integer, money};
-use crate::types::{Amount, Date};
+use crate::types::{Amount, Date, Time, Timestamp};
 
 /// The calendar year of a two-digit year: "If YY > 79 then YYMMDD =
 /// 19YYMMDD else YYMMDD = 20YYMMDD" ([DK 8.1] rule 10).
@@ -40,6 +40,28 @@ fn day(year: u16, month: u8, day: u8) -> Option<Day> {
 pub(super) fn date(digits: &str) -> Option<Day> {
     let year = century(u16::from(two(digits.get(..2)?)?));
     day(year, two(digits.get(2..4)?)?, two(digits.get(4..)?)?)
+}
+
+/// A date and time `YYMMDDhhmm` with the offset from UTC `+hhmm` or
+/// `-hhmm`, which older reports lack (`:13D:`, [DK 8.3.2]). A letter before
+/// it, as in the example of [DK 8.3.3], is skipped.
+pub(super) fn date_time(text: &str) -> Option<DateTime> {
+    let text = text.strip_prefix(|character: char| character.is_ascii_alphabetic()).unwrap_or(text);
+    let (date, _) = date(text.get(..6)?).filter(|(_, clamped)| !clamped)?;
+    let time = Time::new(two(text.get(6..8)?)?, two(text.get(8..10)?)?, 0).ok()?;
+    let offset = text.get(10..)?;
+    let utc_offset = if offset.is_empty() {
+        None
+    } else {
+        let digits = offset.strip_prefix(['+', '-'])?;
+        let (hours, minutes) = (two(digits.get(..2)?)?, two(digits.get(2..)?)?);
+        if hours > 14 || minutes > 59 {
+            return None;
+        }
+        let minutes = i16::from(hours).checked_mul(60)?.checked_add(i16::from(minutes))?;
+        Some(if offset.starts_with('-') { minutes.checked_neg()? } else { minutes })
+    };
+    Some(DateTime { local: Timestamp::new(date, time), utc_offset })
 }
 
 /// The entry date `MMDD` of field `:61:`, which has no year, completed
@@ -125,6 +147,18 @@ mod tests {
         assert_eq!(date("800101"), Some((day(1980, 1, 1), false)));
         for invalid in ["261132", "261301", "261100", "26111", "2611180", "26-118", "", "２６１１"] {
             assert_eq!(date(invalid), None, "{invalid}");
+        }
+    }
+
+    #[test]
+    fn a_creation_time_has_an_offset_from_utc() {
+        let read = |text: &str| date_time(text).map(|at| (at.local().to_string(), at.utc_offset_minutes()));
+        let local = "2026-11-18T11:45:00".to_owned();
+        assert_eq!(read("2611181145+0100"), Some((local.clone(), Some(60))));
+        assert_eq!(read("C2611181145-0330"), Some((local.clone(), Some(-210))));
+        assert_eq!(read("2611181145"), Some((local, None)));
+        for invalid in ["2611181145+01", "2611181145+010", "2611182545+0100", "2611321145+0100", "261118", "X", ""] {
+            assert_eq!(read(invalid), None, "{invalid}");
         }
     }
 

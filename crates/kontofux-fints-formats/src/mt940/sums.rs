@@ -3,9 +3,9 @@
 
 use super::values;
 use crate::diag::{DiagnosticKind, Recorder};
-use crate::model::Statement;
+use crate::model::{Statement, Summary, Totals as StatedTotals};
 use crate::swift::lexer::Field;
-use crate::types::{Amount, Decimal};
+use crate::types::{Amount, Currency, Decimal};
 
 /// What `:90D:` or `:90C:` states.
 #[derive(Debug)]
@@ -22,6 +22,19 @@ pub(super) fn sum<'a>(field: &'a Field<'a>) -> Sum<'a> {
     let digits = text.find(|character: char| !character.is_ascii_digit()).unwrap_or(text.len());
     let (count, total) = text.split_at(digits);
     Sum { field, debit: field.tag == ":90D:", count: count.parse().ok(), total: values::money(total) }
+}
+
+/// The stated sums as the statement gives them; a sum in another currency
+/// than `currency`, the statement's, is left out of them.
+pub(super) fn summary(sums: &[Sum<'_>], currency: Option<Currency>) -> Option<Summary> {
+    let totals = |debit: bool| {
+        let sum = sums.iter().find(|sum| sum.debit == debit)?;
+        let total = sum.total.filter(|total| Some(total.currency) == currency);
+        let count = sum.count.and_then(|count| u64::try_from(count).ok());
+        Some(StatedTotals { count, sum: total.map(|total| total.value) })
+    };
+    let summary = Summary { credits: totals(false), debits: totals(true), ..Summary::default() };
+    (summary != Summary::default()).then_some(summary)
 }
 
 /// Reports every stated sum that does not match the entries of

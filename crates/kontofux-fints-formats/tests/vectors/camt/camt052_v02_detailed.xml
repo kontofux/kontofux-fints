@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic report in camt.052.001.02 with what few banks fill and version 02 writes in its own way: charges and interest without records, a net sum in two elements, a credit line without a kind, discounts and taxes as plain amounts. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.02">
+  <BkToCstmrAcctRpt>
+    <GrpHdr>
+      <MsgId>CAMT052-2026-11-19</MsgId>
+      <CreDtTm>2026-11-19T10:15:00+01:00</CreDtTm>
+    </GrpHdr>
+    <Rpt>
+      <Id>RPT-2026-11-19</Id>
+      <CreDtTm>2026-11-19T10:15:30+01:00</CreDtTm>
+      <Acct>
+        <Id>
+          <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+      </Acct>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>ITBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <CdtLine>
+          <Incl>true</Incl>
+          <Amt Ccy="EUR">500.00</Amt>
+        </CdtLine>
+        <Amt Ccy="EUR">120.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-11-19</Dt>
+        </Dt>
+      </Bal>
+      <TxsSummry>
+        <TtlNtries>
+          <NbOfNtries>1</NbOfNtries>
+          <Sum>52.40</Sum>
+          <TtlNetNtryAmt>52.40</TtlNetNtryAmt>
+          <CdtDbtInd>DBIT</CdtDbtInd>
+        </TtlNtries>
+      </TxsSummry>
+      <Ntry>
+        <Amt Ccy="EUR">52.40</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2026-11-19</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-11-19</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Prtry>
+            <Cd>NTRF+116</Cd>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <MsgId>NOTPROVIDED</MsgId>
+              <TxId>TXID-0002</TxId>
+              <ChqNb>0000654321</ChqNb>
+              <Prtry>
+                <Tp>Belegnummer</Tp>
+                <Ref>4712</Ref>
+              </Prtry>
+            </Refs>
+            <Chrgs>
+              <Amt Ccy="EUR">1.50</Amt>
+              <Tp>
+                <Cd>COMM</Cd>
+              </Tp>
+              <Br>SLEV</Br>
+              <Pty>
+                <FinInstnId>
+                  <BIC>COBADEFFXXX</BIC>
+                </FinInstnId>
+              </Pty>
+            </Chrgs>
+            <Chrgs>
+              <Amt Ccy="EUR">0.50</Amt>
+              <Tp>
+                <Prtry>
+                  <Id>Eilzuschlag</Id>
+                </Prtry>
+              </Tp>
+            </Chrgs>
+            <Intrst>
+              <Amt Ccy="EUR">0.40</Amt>
+              <CdtDbtInd>DBIT</CdtDbtInd>
+              <Tp>
+                <Cd>OVRN</Cd>
+              </Tp>
+            </Intrst>
+            <RltdPties>
+              <InitgPty>
+                <Nm>Muster Zahlungsdienst</Nm>
+              </InitgPty>
+              <Dbtr>
+                <Nm>Max Mustermann</Nm>
+                <Id>
+                  <PrvtId>
+                    <Othr>
+                      <Id>ORIGINATOR-1</Id>
+                    </Othr>
+                  </PrvtId>
+                </Id>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>DE89370400440532013000</IBAN>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Nm>Muster Handel</Nm>
+                <PstlAdr>
+                  <AdrLine>Musterweg 1</AdrLine>
+                  <AdrLine>12345 Musterstadt</AdrLine>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>DE17123456780000000001</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Strd>
+                <RfrdDocInf>
+                  <Nb>RE-2026-0044</Nb>
+                </RfrdDocInf>
+                <RfrdDocAmt>
+                  <DscntApldAmt Ccy="EUR">1.00</DscntApldAmt>
+                  <TaxAmt Ccy="EUR">7.98</TaxAmt>
+                </RfrdDocAmt>
+              </Strd>
+            </RmtInf>
+            <RltdDts>
+              <TxDtTm>2026-11-19T09:59:00</TxDtTm>
+            </RltdDts>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Rpt>
+  </BkToCstmrAcctRpt>
+</Document>

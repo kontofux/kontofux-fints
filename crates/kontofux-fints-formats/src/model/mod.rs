@@ -29,19 +29,48 @@
 //! Statement data is personal data: `Debug` of the types in this module
 //! prints structure and sizes, not names, purposes or account numbers.
 
+mod amounts;
+mod card;
 pub(crate) mod check;
 mod details;
 mod entry;
 mod flat;
+mod interest;
+mod moment;
+mod more;
 mod party;
+mod structured;
+mod summary;
 
-pub use self::details::{References, Remittance, TransactionCode, TransactionDetails};
+pub use self::amounts::{AmountDetails, AmountKind, Charge, ChargeBearer, ExchangeRate, NamedAmount, Tax};
+pub use self::card::Card;
+#[cfg(feature = "xml")]
+pub(crate) use self::card::mask;
+#[cfg(feature = "xml")]
+pub(crate) use self::details::MoreRemittance;
+pub(crate) use self::details::{MoreReferences, cheque_number};
+pub use self::details::{OtherReference, References, Remittance, TransactionCode, TransactionDetails};
 pub use self::entry::{Batch, Entry, EntryStatus};
 pub use self::flat::Transaction;
-pub use self::party::Party;
+pub use self::interest::{Interest, InterestRate};
+pub use self::moment::{DateTime, TimeRange};
+pub(crate) use self::more::{MoreDetails, MoreEntry};
+pub use self::more::{OtherField, ReturnDetails, TransactionDates};
+#[cfg(feature = "xml")]
+pub(crate) use self::party::MoreParty;
+pub use self::party::{Address, Party};
+pub use self::structured::{DocumentAmount, DocumentAmountKind, ReferredDocument, StructuredRemittance};
+pub(crate) use self::summary::MoreStatement;
+pub use self::summary::{CreditLine, Summary, Totals};
 
 use crate::diag::Unreadable;
 use crate::types::{Amount, Currency, Date};
+
+/// `value` in a box of its own, or nothing where it is empty: how a value
+/// keeps what few of its kind have.
+pub(crate) fn boxed<T: Default + PartialEq>(value: T) -> Option<Box<T>> {
+    (value != T::default()).then(|| Box::new(value))
+}
 
 /// The value of an identification that says there is none (`EndToEndId`
 /// `NOTPROVIDED`; MT `EREF+NOTPROVIDED`, which [DK 8.2.4] says "will not
@@ -85,6 +114,8 @@ pub struct Balance {
     pub(crate) kind: BalanceKind,
     pub(crate) amount: Amount,
     pub(crate) date: Option<Date>,
+    pub(crate) date_time: Option<DateTime>,
+    pub(crate) credit_lines: Vec<CreditLine>,
 }
 
 impl Balance {
@@ -104,6 +135,18 @@ impl Balance {
     pub fn date(&self) -> Option<Date> {
         self.date
     }
+
+    /// The date and time the balance refers to, where the bank gives the
+    /// time (`Dt/DtTm`). camt only.
+    pub fn date_time(&self) -> Option<DateTime> {
+        self.date_time
+    }
+
+    /// The credit lines the bank states with the balance (`CdtLine`). camt
+    /// only.
+    pub fn credit_lines(&self) -> &[CreditLine] {
+        &self.credit_lines
+    }
 }
 
 /// One statement, report or notification: an account, its balances and its
@@ -118,9 +161,26 @@ pub struct Statement {
     pub(crate) entries: Vec<Entry>,
     pub(crate) unreadable: Vec<Unreadable>,
     pub(crate) additional_information: Option<String>,
+    pub(crate) more: MoreStatement,
 }
 
 impl Statement {
+    /// A statement without content, for a reader to fill.
+    #[cfg(any(feature = "xml", test))]
+    pub(crate) fn empty() -> Self {
+        Self {
+            id: None,
+            sequence: None,
+            account: Party::default(),
+            currency: None,
+            balances: Vec::new(),
+            entries: Vec::new(),
+            unreadable: Vec::new(),
+            additional_information: None,
+            more: MoreStatement::default(),
+        }
+    }
+
     /// The identification of the message (`Stmt/Id`, `Rpt/Id`; MT940
     /// `:20:`).
     pub fn id(&self) -> Option<&str> {
@@ -183,6 +243,28 @@ impl Statement {
     pub fn additional_information(&self) -> Option<&str> {
         self.additional_information.as_deref()
     }
+
+    /// When the bank created the statement (camt `CreDtTm` of the statement,
+    /// or else of the message; MT942 `:13D:`).
+    pub fn created_at(&self) -> Option<DateTime> {
+        self.more.created_at
+    }
+
+    /// The time the statement covers (`FrToDt`). camt only.
+    pub fn period(&self) -> Option<TimeRange> {
+        self.more.period
+    }
+
+    /// The totals the bank states for the entries (camt `TxsSummry`; MT942
+    /// `:90D:` and `:90C:`).
+    pub fn summary(&self) -> Option<&Summary> {
+        self.more.summary.as_ref()
+    }
+
+    /// The interest conditions of the account (`Intrst`). camt only.
+    pub fn interest(&self) -> &[Interest] {
+        &self.more.interest
+    }
 }
 
 #[cfg(test)]
@@ -212,19 +294,17 @@ mod tests {
 
     #[test]
     fn a_statement_finds_its_balances_by_kind() {
-        let date = Date::new(2026, 11, 18).unwrap();
+        let balance = |kind, cents| Balance {
+            kind,
+            amount: money(cents),
+            date: Date::new(2026, 11, 18).ok(),
+            date_time: None,
+            credit_lines: Vec::new(),
+        };
         let statement = Statement {
-            id: Some("STMT-1".to_owned()),
-            sequence: None,
-            account: Party::default(),
             currency: Some(Currency::EUR),
-            balances: vec![
-                Balance { kind: BalanceKind::Opening, amount: money(10_000), date: Some(date) },
-                Balance { kind: BalanceKind::Closing, amount: money(8_750), date: Some(date) },
-            ],
-            entries: Vec::new(),
-            unreadable: Vec::new(),
-            additional_information: None,
+            balances: vec![balance(BalanceKind::Opening, 10_000), balance(BalanceKind::Closing, 8_750)],
+            ..Statement::empty()
         };
         assert_eq!(statement.balance(BalanceKind::Closing).unwrap().amount(), money(8_750));
         assert!(statement.balance(BalanceKind::Available).is_none());
@@ -268,20 +348,12 @@ mod tests {
             batch: None,
             statement_date: None,
             transactions,
+            more: None,
         }
     }
 
     fn statement(entries: Vec<Entry>) -> Statement {
-        Statement {
-            id: None,
-            sequence: None,
-            account: Party::default(),
-            currency: Some(Currency::EUR),
-            balances: Vec::new(),
-            entries,
-            unreadable: Vec::new(),
-            additional_information: None,
-        }
+        Statement { currency: Some(Currency::EUR), entries, ..Statement::empty() }
     }
 
     #[test]
@@ -316,7 +388,7 @@ mod tests {
         let mut statement = statement(Vec::new());
         assert!(statement.is_complete());
         let location = crate::diag::Location::new(Some(7), ":61:");
-        statement.unreadable.push(Unreadable { reason: crate::DiagnosticKind::InvalidAmount, location });
+        statement.unreadable.push(Unreadable::new(crate::DiagnosticKind::InvalidAmount, location));
         assert!(!statement.is_complete());
         assert_eq!(statement.unreadable()[0].location.line, Some(7));
     }

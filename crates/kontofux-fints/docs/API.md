@@ -433,7 +433,10 @@ The facade follows §3.1–§3.6 with these decisions:
 - `Incomplete` carries what was read as the call's value type (`partial::<V>()`). `Read::suppressed`
   is counted (`Transactions::suppressed_diagnostics`), not an error: entries that could not be read
   are recorded in the statement itself (`Statement::unreadable`), independent of the cap on
-  diagnostics, and they are what makes a result incomplete.
+  diagnostics, and they are what makes a result incomplete. The record keeps the bank's text of
+  the entry (`Unreadable::content`, bounded by `Limits::max_text_len`, not in `Debug`).
+- The less common fields of the statement model are getters that return `Option` or an empty
+  slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
   synchronised (whose first synchronisation is followed by the user's choice of a TAN method).
 - After a restart, `resume` continues a challenge of an order, a login, a PIN change or lock; a
@@ -587,11 +590,13 @@ impl Capabilities<'_> {
     pub fn sepa_schemas(&self, o: SepaOrder) -> Vec<SepaDescriptor>;    // own list of the transaction, else HISPAS
     pub fn standing_order_changes(&self) -> Option<StandingOrderChanges>;
     pub fn payee_verification(&self) -> Availability;
+    pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, Transfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, Transfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
+   `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).
    `BankDecides` covers "UPD-Verwendung" = 1: the library sends and lets the bank
    answer instead of refusing locally.
 4. **Unknown values preserved.** `ReturnCode` holds any `u16`; `Known` is

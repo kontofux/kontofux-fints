@@ -1,7 +1,8 @@
 //! The user's accounts at the mock bank and what the bank knows about them:
 //! balances, transactions and standing orders.
 
-use kontofux_fints::types::{Amount, Bic, Currency, Date, Iban, SepaDescriptor};
+use kontofux_fints::state::AccountLimitKind;
+use kontofux_fints::types::{Amount, Bic, Currency, Date, Iban, SepaDescriptor, Time};
 
 use super::transaction::Transaction;
 
@@ -21,6 +22,16 @@ pub struct MockAccount {
     pub(crate) currency: Currency,
     pub(crate) forbidden: Vec<Transaction>,
     pub(crate) sepa: bool,
+    pub(crate) limit: Option<MockLimit>,
+    pub(crate) transaction_limits: Vec<(Transaction, MockLimit)>,
+}
+
+/// A limit in the user parameter data: its kind with an amount, or a number
+/// of days [Formals G "Kontolimit"].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MockLimit {
+    Amount(AccountLimitKind, Amount),
+    Days(u16),
 }
 
 impl MockAccount {
@@ -34,6 +45,8 @@ impl MockAccount {
             currency: Currency::EUR,
             forbidden: Vec::new(),
             sepa: true,
+            limit: None,
+            transaction_limits: Vec::new(),
         }
     }
 
@@ -75,6 +88,32 @@ impl MockAccount {
         self
     }
 
+    /// The bank states a limit of `amount` per `kind` for the account
+    /// ("Kontolimit") [Formals E.3]. [`AccountLimitKind::Other`] has no code
+    /// and is written as a limit per order; for days use
+    /// [`Self::limit_days`].
+    #[must_use]
+    pub fn limit(mut self, kind: AccountLimitKind, amount: Amount) -> Self {
+        self.limit = Some(MockLimit::Amount(kind, amount));
+        self
+    }
+
+    /// The bank states a limit over a rolling number of days ("Zeitlimit"),
+    /// which has no amount [Formals G].
+    #[must_use]
+    pub fn limit_days(mut self, days: u16) -> Self {
+        self.limit = Some(MockLimit::Days(days));
+        self
+    }
+
+    /// The bank states a limit of `amount` per `kind` for `transaction` on
+    /// this account ("Erlaubte Geschäftsvorfälle") [Formals E.3].
+    #[must_use]
+    pub fn transaction_limit(mut self, transaction: Transaction, kind: AccountLimitKind, amount: Amount) -> Self {
+        self.transaction_limits.push((transaction, MockLimit::Amount(kind, amount)));
+        self
+    }
+
     /// The account's IBAN.
     pub fn iban(&self) -> &Iban {
         &self.iban
@@ -90,12 +129,31 @@ pub struct MockBalance {
     pub(crate) pending: Option<Amount>,
     pub(crate) credit_line: Option<Amount>,
     pub(crate) available: Option<Amount>,
+    pub(crate) time: Option<Time>,
+    pub(crate) used: Option<Amount>,
+    pub(crate) overdraft: Option<Amount>,
+    pub(crate) booked_at: Option<(Date, Option<Time>)>,
+    pub(crate) due_date: Option<Date>,
+    pub(crate) seizable: Option<Amount>,
 }
 
 impl MockBalance {
     /// The booked balance of `account` on `date`.
     pub fn new(account: Iban, booked: Amount, date: Date) -> Self {
-        Self { account, booked, date, pending: None, credit_line: None, available: None }
+        Self {
+            account,
+            booked,
+            date,
+            pending: None,
+            credit_line: None,
+            available: None,
+            time: None,
+            used: None,
+            overdraft: None,
+            booked_at: None,
+            due_date: None,
+            seizable: None,
+        }
     }
 
     /// The balance including transactions not booked yet.
@@ -116,6 +174,52 @@ impl MockBalance {
     #[must_use]
     pub fn available(mut self, available: Amount) -> Self {
         self.available = Some(available);
+        self
+    }
+
+    /// The time of the balances, beside their date.
+    #[must_use]
+    pub fn time(mut self, time: Time) -> Self {
+        self.time = Some(time);
+        self
+    }
+
+    /// The amount already used ("Bereits verfügter Betrag").
+    #[must_use]
+    pub fn used(mut self, used: Amount) -> Self {
+        self.used = Some(used);
+        self
+    }
+
+    /// The overdraft beyond what is available ("Überziehung"): only with
+    /// [`Self::available`] zero, or the answer cannot be written [Messages
+    /// C.2.1.2]. Version 5 of `HISAL` has no such element.
+    #[must_use]
+    pub fn overdraft(mut self, overdraft: Amount) -> Self {
+        self.overdraft = Some(overdraft);
+        self
+    }
+
+    /// When the balance was booked ("Buchungszeitpunkt"). Without it version
+    /// 5 of `HISAL` gives the day of the balance, the others nothing.
+    #[must_use]
+    pub fn booked_at(mut self, date: Date, time: Option<Time>) -> Self {
+        self.booked_at = Some((date, time));
+        self
+    }
+
+    /// The due date of a credit card account ("Fälligkeit").
+    #[must_use]
+    pub fn due_date(mut self, date: Date) -> Self {
+        self.due_date = Some(date);
+        self
+    }
+
+    /// The amount that can be seized from the turn of the month ("Ab
+    /// Monatswechsel pfändbar"). Only version 8 of `HISAL` has it.
+    #[must_use]
+    pub fn seizable(mut self, seizable: Amount) -> Self {
+        self.seizable = Some(seizable);
         self
     }
 }

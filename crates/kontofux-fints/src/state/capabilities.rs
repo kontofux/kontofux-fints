@@ -40,6 +40,8 @@ pub enum Service {
     ElectronicStatements,
     /// The securities of a depot (`HKWPD`).
     Securities,
+    /// The transactions of a depot (`HKWDU`).
+    SecuritiesTransactions,
     /// The list of the user's TAN media (`HKTAB`).
     TanMedia,
     /// Changing the PIN (`HKPAE`).
@@ -64,6 +66,7 @@ impl Service {
             Self::DirectDebitB2b => &["HKBSE", "HKBME"],
             Self::ElectronicStatements => &["HKEKA", "HKEKP"],
             Self::Securities => &["HKWPD"],
+            Self::SecuritiesTransactions => &["HKWDU"],
             Self::TanMedia => &["HKTAB"],
             Self::PinChange => &["HKPAE"],
         };
@@ -167,6 +170,16 @@ impl Capabilities<'_> {
             true => Availability::Offered { tan: self.tan_need(&[segment]) },
             false => Availability::NotOffered,
         }
+    }
+
+    /// Whether the business transaction `segment` (the id of its request
+    /// segment, such as `HKWDU`) needs a TAN at this bank, whatever the
+    /// user parameter data say about an account: for a transaction no
+    /// [`Service`] stands for alone, or one whose
+    /// [`Availability::BankDecides`]. [`TanNeed::Unknown`] for a segment the
+    /// bank does not list.
+    pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed {
+        self.tan_need(&[segment])
     }
 
     /// When the parameter data were received: what decides whether fresh

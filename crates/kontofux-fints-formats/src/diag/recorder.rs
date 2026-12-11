@@ -8,6 +8,7 @@ use super::{Diagnostic, DiagnosticKind, Limits, Location, Read, Severity, Unread
 /// ([`Recorder::at_statement`], [`Recorder::at_entry`]).
 #[derive(Debug)]
 pub(crate) struct Recorder {
+    max_text_len: usize,
     kept: Vec<Diagnostic>,
     max: usize,
     suppressed: usize,
@@ -20,6 +21,7 @@ impl Recorder {
     /// A recorder for a read bounded by `limits`.
     pub(crate) fn new(limits: &Limits) -> Self {
         Self {
+            max_text_len: limits.max_text_len,
             kept: Vec::new(),
             max: limits.max_diagnostics,
             suppressed: 0,
@@ -27,6 +29,13 @@ impl Recorder {
             statement: None,
             entry: None,
         }
+    }
+
+    /// The longest single text value ([`Limits::max_text_len`]), which also
+    /// bounds what is kept of an item that cannot be read
+    /// ([`Unreadable::content`]).
+    pub(crate) fn max_text_len(&self) -> usize {
+        self.max_text_len
     }
 
     /// From now on, findings belong to the statement `index` (counted from
@@ -64,7 +73,7 @@ impl Recorder {
     ) -> Unreadable {
         let location = self.location(line, field);
         self.push(Diagnostic { kind: DiagnosticKind::Unreadable, location: location.clone() });
-        Unreadable { reason, location }
+        Unreadable::new(reason, location)
     }
 
     /// Keeps `diagnostic` within the bound; beyond it, one about a value or

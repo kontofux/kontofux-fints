@@ -19,6 +19,8 @@ fn account(iban: Option<&str>, number: &str, subaccount: Option<&str>) -> Accoun
         currency: None,
         permitted: Vec::new(),
         complete_list: false,
+        limit: None,
+        transaction_limits: Vec::new(),
     }
 }
 

@@ -211,6 +211,7 @@ impl kontofux_fints_types::Iban
 pub fn kontofux_fints_types::Iban::as_str(&self) -> &str
 pub fn kontofux_fints_types::Iban::country(&self) -> &str
 pub fn kontofux_fints_types::Iban::parse(&str) -> core::result::Result<Self, kontofux_fints_types::InvalidValue>
+pub fn kontofux_fints_types::Iban::registered_length(&str) -> core::option::Option<usize>
 pub fn kontofux_fints_types::Iban::to_print_form(&self) -> alloc::string::String
 impl core::clone::Clone for kontofux_fints_types::Iban
 pub fn kontofux_fints_types::Iban::clone(&self) -> Self

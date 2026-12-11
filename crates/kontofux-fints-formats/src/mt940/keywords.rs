@@ -4,6 +4,14 @@
 //! `IBAN+` and `BIC+`, which banks add. Any other identifier of that shape
 //! (three or four capital letters and `+`, such as `BREF+` or `ANAM+` of
 //! bank dialects) at the start of a subfield ends the value before it.
+//!
+//! A value goes on over the following subfields until the next keyword: the
+//! field does not say where it ends, and banks break it where they like.
+//! Only a value whose form says so ends by itself, and text may follow it:
+//! an IBAN (the length its country gives it, and its check digits), a BIC
+//! and a purpose code.
+
+use crate::types::{Bic, Iban};
 
 /// A keyword the reader knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +61,48 @@ impl Keyword {
         (Self::Bic, "BIC+"),
     ];
 
+    /// The keyword as it is written, with its `+`.
+    pub fn name(self) -> &'static str {
+        Self::ALL.iter().find(|(keyword, _)| *keyword == self).map_or("", |(_, name)| *name)
+    }
+
+    /// Whether the form of the keyword's values says where they end.
+    fn has_fixed_form(self) -> bool {
+        matches!(self, Self::Iban | Self::Bic | Self::Purp)
+    }
+
+    /// The length of the value at the start of `text`, where the form of the
+    /// keyword's values says where it ends and text may follow. A BIC and a
+    /// purpose code end as a word: at a blank, at the end of their subfield
+    /// (`ends_subfield`) or before another keyword of this kind. The check
+    /// digits of an IBAN leave no doubt without that.
+    fn length_of_value(self, text: &str, ends_subfield: impl Fn(usize) -> bool) -> Option<usize> {
+        let word = |length: usize| {
+            let (word, rest) = text.split_at_checked(length)?;
+            let ends = rest.is_empty()
+                || rest.starts_with(' ')
+                || ends_subfield(length)
+                || Self::split(rest).is_some_and(|(next, _)| next.has_fixed_form());
+            ends.then_some(word)
+        };
+        match self {
+            Self::Iban => {
+                let length = Iban::registered_length(&text.get(..2)?.to_ascii_uppercase())?;
+                // The electronic form, and the print form with a blank after
+                // every four characters.
+                let print_form = length.saturating_add(length.saturating_sub(1) / 4);
+                [length, print_form]
+                    .into_iter()
+                    .find(|&end| text.get(..end).is_some_and(|iban| Iban::parse(iban).is_ok()))
+            }
+            // A BIC that goes on in the next subfield is the whole text.
+            Self::Bic if Bic::parse(text).is_ok() => Some(text.len()),
+            Self::Bic => [8, 11].into_iter().find(|&length| word(length).is_some_and(|bic| Bic::parse(bic).is_ok())),
+            Self::Purp => word(4).filter(|code| code.bytes().all(|byte| byte.is_ascii_uppercase())).map(str::len),
+            _ => None,
+        }
+    }
+
     /// The keyword `text` starts with, and the rest.
     fn split(text: &str) -> Option<(Self, &str)> {
         Self::ALL.iter().find_map(|(keyword, prefix)| Some((*keyword, text.strip_prefix(prefix)?)))
@@ -69,6 +119,30 @@ pub(super) struct Segments {
 }
 
 impl Segments {
+    /// The further values of keywords that were there before: of each
+    /// keyword but `SVWZ+` the first value is the one that counts. The same
+    /// value again says nothing new.
+    pub fn repeated(&self) -> Vec<(Keyword, &str)> {
+        let mut first: Vec<(Keyword, &str)> = Vec::with_capacity(Keyword::ALL.len());
+        let mut repeated = Vec::new();
+        for (keyword, value) in &self.items {
+            let Some(keyword) = keyword.filter(|keyword| *keyword != Keyword::Svwz) else { continue };
+            match first.iter().find(|(seen, _)| *seen == keyword) {
+                Some((_, used)) if used == value => {}
+                Some(_) => repeated.push((keyword, value.as_str())),
+                None => first.push((keyword, value)),
+            }
+        }
+        repeated
+    }
+
+    /// Whether the first value of `keyword` stands before every remittance
+    /// information (`SVWZ+`).
+    pub fn is_before_text(&self, keyword: Keyword) -> bool {
+        let mut keywords = self.items.iter().filter_map(|(keyword, _)| *keyword);
+        keywords.find(|found| matches!(found, Keyword::Svwz) || *found == keyword) == Some(keyword)
+    }
+
     /// The first value of `keyword`.
     pub fn first(&self, keyword: Keyword) -> Option<&str> {
         self.items.iter().find(|(found, _)| *found == Some(keyword)).map(|(_, value)| value.as_str())
@@ -91,16 +165,19 @@ fn identifier(text: &str) -> Option<&str> {
 /// length is exceeded, the information is continued in the following
 /// subfield without repeating the identifier" ([DK 8.2.4]): a keyword
 /// starts a segment, and the following subfields without a keyword continue
-/// it, joined as they are. An unknown identifier starts a segment of its
-/// own, kept as text with the identifier, so that it is not glued onto the
-/// value before it. Without any known keyword, each subfield is a segment
-/// of its own.
+/// it, joined as they are. Whether the length was exceeded cannot be told:
+/// banks fill their subfields to different widths and break at words, and a
+/// reference cut short is worse than text glued to it. An unknown
+/// identifier starts a segment of its own, kept as text with the
+/// identifier, so that it is not glued onto the value before it. Without
+/// any known keyword, each subfield is a segment of its own.
 pub(super) fn segments(subfields: &[&str], mut unknown: impl FnMut(&str)) -> Segments {
     let keyed = subfields.iter().any(|value| Keyword::split(value).is_some());
-    let mut raw: Vec<(Option<Keyword>, String)> = Vec::new();
+    // Each segment with its text, one part a subfield.
+    let mut raw: Vec<(Option<Keyword>, Vec<&str>)> = Vec::new();
     for value in subfields {
         if let Some((keyword, rest)) = Keyword::split(value) {
-            raw.push((Some(keyword), rest.to_owned()));
+            raw.push((Some(keyword), vec![rest]));
             continue;
         }
         let other = keyed.then(|| identifier(value)).flatten();
@@ -108,18 +185,58 @@ pub(super) fn segments(subfields: &[&str], mut unknown: impl FnMut(&str)) -> Seg
             unknown(other);
         }
         match raw.last_mut() {
-            Some((_, text)) if keyed && other.is_none() => text.push_str(value),
-            _ => raw.push((None, (*value).to_owned())),
+            Some((_, parts)) if keyed && other.is_none() => parts.push(value),
+            _ => raw.push((None, vec![value])),
         }
     }
-    let items = raw
-        .into_iter()
-        .filter_map(|(keyword, text)| {
-            let text = text.trim();
-            (!text.is_empty()).then(|| (keyword, text.to_owned()))
-        })
-        .collect();
-    Segments { items }
+    let mut segments = Segments::default();
+    for (keyword, parts) in raw {
+        match keyword.filter(|keyword| keyword.has_fixed_form()) {
+            Some(keyword) => segments.add_fixed(keyword, &parts),
+            None => segments.add(keyword, &parts.concat()),
+        }
+    }
+    segments
+}
+
+impl Segments {
+    /// Adds the value of `keyword`, or text without one, unless it is empty.
+    fn add(&mut self, keyword: Option<Keyword>, text: &str) {
+        let text = text.trim();
+        if !text.is_empty() {
+            self.items.push((keyword, text.to_owned()));
+        }
+    }
+
+    /// Adds the value of `keyword`, whose form says where it ends, and what
+    /// follows it in `parts` (one a subfield): the value of another such
+    /// keyword, or text. A value of another form stays whole.
+    ///
+    /// Every turn looks at a bounded part of the text only, so that a field
+    /// of many values is read in time linear in its length.
+    fn add_fixed(&mut self, keyword: Keyword, parts: &[&str]) {
+        let text = parts.concat();
+        let subfield_ends: Vec<usize> = parts
+            .iter()
+            .scan(0_usize, |end, part| {
+                *end = end.saturating_add(part.len());
+                Some(*end)
+            })
+            .collect();
+        let (mut keyword, mut rest) = (keyword, text.trim());
+        loop {
+            let start = text.trim_end().len().saturating_sub(rest.len());
+            let ends_subfield = |length| subfield_ends.binary_search(&start.saturating_add(length)).is_ok();
+            let value = keyword.length_of_value(rest, ends_subfield).and_then(|length| rest.split_at_checked(length));
+            let Some((value, behind)) = value else { return self.add(Some(keyword), rest) };
+            self.add(Some(keyword), value);
+            let behind = behind.trim_start();
+            match Keyword::split(behind).filter(|(next, _)| next.has_fixed_form()) {
+                Some((next, value)) => (keyword, rest) = (next, value.trim_start()),
+                None => return self.add(None, behind),
+            }
+        }
+    }
 }
 
 /// Whether the counterparty initiated the payment an entry books, so that
@@ -179,6 +296,132 @@ mod tests {
                 (Some(Keyword::Abwa), "Muster Holding".to_owned()),
             ]
         );
+    }
+
+    /// What the reader made of the fields in `keyword_values.txt` before it
+    /// knew where an IBAN, a BIC and a purpose code end.
+    #[test]
+    fn every_value_without_a_fixed_form_reads_as_it_always_did() {
+        let recorded = include_str!("../../tests/vectors/mt940/keyword_values.txt");
+        let mut cases = 0;
+        for line in recorded.lines().filter(|line| !line.starts_with('#')) {
+            let mut parts = line.split('\t');
+            let subfields: Vec<&str> = parts.next().unwrap().split('|').collect();
+            let fixed = |item: &(Option<Keyword>, String)| item.0.is_some_and(Keyword::has_fixed_form);
+            let before: Vec<(Option<Keyword>, String)> = parts
+                .map(|part| match part.strip_prefix('=') {
+                    Some(text) => (None, text.to_owned()),
+                    None => Keyword::split(part).map(|(keyword, value)| (Some(keyword), value.to_owned())).unwrap(),
+                })
+                .filter(|item| !fixed(item))
+                .collect();
+            let mut now = items(&subfields);
+            now.retain(|item| !fixed(item));
+            // What is new in between is text that was part of an IBAN, a BIC
+            // or a purpose code.
+            let mut remaining = now.iter();
+            for item in &before {
+                let found = remaining.find(|now| *now == item || now.0.is_some());
+                assert_eq!(found, Some(item), "{line}\nnow {now:?}");
+            }
+            assert!(remaining.all(|(keyword, _)| keyword.is_none()), "{line}\nnow {now:?}");
+            let has_fixed =
+                subfields.iter().any(|value| Keyword::split(value).is_some_and(|(k, _)| k.has_fixed_form()));
+            assert!(has_fixed || now == before, "{line}\nnow {now:?}");
+            cases += 1;
+        }
+        assert_eq!(cases, 432);
+    }
+
+    #[test]
+    fn a_value_goes_on_whatever_the_width_of_its_subfields() {
+        // 24 characters, a wrap at a word, and a full subfield.
+        for (subfields, value) in [
+            (["EREF+2026110412345678901", "2345678901234"], "20261104123456789012345678901234"),
+            (["ABWA+Muster Verwaltungs", "gesellschaft mbH"], "Muster Verwaltungsgesellschaft mbH"),
+            (["ABWA+Gemeinnuetzige Stiftun", "g Musterstadt"], "Gemeinnuetzige Stiftung Musterstadt"),
+            (["MREF+", "M-1"], "M-1"),
+        ] {
+            assert_eq!(
+                items(&subfields),
+                [(Keyword::split(subfields[0]).map(|(keyword, _)| keyword), value.to_owned())]
+            );
+        }
+    }
+
+    #[test]
+    fn text_behind_a_value_of_fixed_form_is_no_part_of_it() {
+        for (keyword, value) in [
+            (Keyword::Iban, "DE02120300000000202051"),
+            (Keyword::Iban, "DE02 1203 0000 0000 2020 51"),
+            (Keyword::Iban, "de02120300000000202051"),
+            (Keyword::Iban, "NL91ABNA0417164300"),
+            (Keyword::Iban, "FR1420041010050500013M02606"),
+            (Keyword::Bic, "BYLADEM1001"),
+            (Keyword::Bic, "COBADEFF"),
+            (Keyword::Purp, "SALA"),
+        ] {
+            let expected = [(Some(keyword), value.to_owned()), (None, "Miete Dezember".to_owned())];
+            let keyed = format!("{}{value}", keyword.name());
+            assert_eq!(items(&[&keyed, "Miete ", "Dezember"]), expected, "{keyed}");
+            assert_eq!(items(&[&format!("{keyed} Miete Dezember")]), expected, "{keyed}");
+            // The value in two subfields.
+            let (first, second) = keyed.split_at(keyed.len() - 2);
+            assert_eq!(items(&[first, second, "Miete Dezember"]), expected, "{keyed}");
+        }
+        let iban = items(&["IBAN+DE02120300000000202051Miete"]);
+        assert_eq!(iban[1], (None, "Miete".to_owned()));
+    }
+
+    #[test]
+    fn what_is_not_of_the_fixed_form_stays_whole() {
+        for (keyed, rest) in [
+            ("IBAN+DE03120300000000202051", "Miete"),
+            ("IBAN+ZZ02120300000000202051", "Miete"),
+            ("IBAN+0000202051", "Miete"),
+            ("IBAN+D\u{c4}02", "Miete"),
+            ("BIC+BYLADEM10", "Lohn"),
+            ("BIC+12030000", "Lohn"),
+            ("PURP+Sala", "Lohn"),
+            ("PURP+SALARY", "Lohn"),
+        ] {
+            let (keyword, value) = Keyword::split(keyed).unwrap();
+            assert_eq!(items(&[keyed, rest]), [(Some(keyword), format!("{value}{rest}"))], "{keyed}");
+        }
+        // Nothing says where these end.
+        assert_eq!(items(&["PURP+SALALohn"]), [(Some(Keyword::Purp), "SALALohn".to_owned())]);
+        assert_eq!(items(&["BIC+BYLADEM1001Lohn"]), [(Some(Keyword::Bic), "BYLADEM1001Lohn".to_owned())]);
+        // A BIC that goes on in the next subfield.
+        assert_eq!(items(&["BIC+BYLADEM1", "001"]), [(Some(Keyword::Bic), "BYLADEM1001".to_owned())]);
+    }
+
+    #[test]
+    fn only_keywords_of_fixed_form_count_behind_such_a_value() {
+        assert_eq!(
+            items(&["IBAN+DE02120300000000202051BIC+BYLADEM1001PURP+SALA Lohn"]),
+            [
+                (Some(Keyword::Iban), "DE02120300000000202051".to_owned()),
+                (Some(Keyword::Bic), "BYLADEM1001".to_owned()),
+                (Some(Keyword::Purp), "SALA".to_owned()),
+                (None, "Lohn".to_owned()),
+            ]
+        );
+        let reference = items(&["IBAN+DE02120300000000202051 EREF+RE-42"]);
+        assert_eq!(reference[1], (None, "EREF+RE-42".to_owned()));
+    }
+
+    #[test]
+    fn a_second_value_of_a_keyword_is_told_apart() {
+        let segments = segments(&["EREF+A", "EREF+B", "EREF+A", "SVWZ+x", "SVWZ+y"], |_| {});
+        assert_eq!(segments.repeated(), [(Keyword::Eref, "B")]);
+    }
+
+    #[test]
+    fn a_keyword_behind_the_remittance_information_is_told_apart() {
+        let before = |subfields: &[&str]| segments(subfields, |_| {}).is_before_text(Keyword::Oamt);
+        assert!(before(&["EREF+A", "OAMT+20,50", "SVWZ+x", "OAMT+9,"]));
+        assert!(!before(&["SVWZ+x", "OAMT+20,50"]));
+        assert!(!before(&["EREF+A"]));
     }
 
     #[test]

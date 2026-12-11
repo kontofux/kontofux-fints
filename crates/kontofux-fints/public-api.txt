@@ -3793,6 +3793,24 @@ impl core::fmt::Debug for kontofux_fints::setup::SetupBuilder
 pub fn kontofux_fints::setup::SetupBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const kontofux_fints::setup::DEFAULT_MAX_PARAMETER_AGE_DAYS: u16
 pub mod kontofux_fints::state
+#[non_exhaustive] pub enum kontofux_fints::state::AccountLimitKind
+pub kontofux_fints::state::AccountLimitKind::Day
+pub kontofux_fints::state::AccountLimitKind::Days
+pub kontofux_fints::state::AccountLimitKind::Month
+pub kontofux_fints::state::AccountLimitKind::Order
+pub kontofux_fints::state::AccountLimitKind::Other
+pub kontofux_fints::state::AccountLimitKind::Week
+impl core::clone::Clone for kontofux_fints::state::AccountLimitKind
+pub fn kontofux_fints::state::AccountLimitKind::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::state::AccountLimitKind
+impl core::cmp::PartialEq for kontofux_fints::state::AccountLimitKind
+pub fn kontofux_fints::state::AccountLimitKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::state::AccountLimitKind
+pub fn kontofux_fints::state::AccountLimitKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints::state::AccountLimitKind
+pub fn kontofux_fints::state::AccountLimitKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints::state::AccountLimitKind
+impl core::marker::StructuralPartialEq for kontofux_fints::state::AccountLimitKind
 #[non_exhaustive] pub enum kontofux_fints::state::Availability
 pub kontofux_fints::state::Availability::BankDecides
 pub kontofux_fints::state::Availability::NotOffered
@@ -3849,6 +3867,7 @@ pub kontofux_fints::state::Service::InstantTransfer
 pub kontofux_fints::state::Service::PinChange
 pub kontofux_fints::state::Service::ScheduledTransfer
 pub kontofux_fints::state::Service::Securities
+pub kontofux_fints::state::Service::SecuritiesTransactions
 pub kontofux_fints::state::Service::StandingOrders
 pub kontofux_fints::state::Service::Statement
 pub kontofux_fints::state::Service::TanMedia
@@ -3993,10 +4012,12 @@ pub struct kontofux_fints::state::Account
 impl kontofux_fints::state::Account
 pub fn kontofux_fints::state::Account::currency(&self) -> core::option::Option<kontofux_fints_types::amount::Currency>
 pub fn kontofux_fints::state::Account::holder(&self) -> &str
+pub fn kontofux_fints::state::Account::limit(&self) -> core::option::Option<kontofux_fints::state::AccountLimit>
 pub fn kontofux_fints::state::Account::permission(&self, kontofux_fints::types::SegmentId) -> kontofux_fints::state::Permission
 pub fn kontofux_fints::state::Account::permits(&self, kontofux_fints::types::SegmentId) -> bool
 pub fn kontofux_fints::state::Account::product_name(&self) -> core::option::Option<&str>
 pub fn kontofux_fints::state::Account::reference(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::state::Account::transaction_limit(&self, kontofux_fints::types::SegmentId) -> core::option::Option<kontofux_fints::state::AccountLimit>
 impl core::clone::Clone for kontofux_fints::state::Account
 pub fn kontofux_fints::state::Account::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints::state::Account
@@ -4007,6 +4028,20 @@ pub fn kontofux_fints::types::AccountRef::from(&kontofux_fints::state::Account) 
 impl core::fmt::Debug for kontofux_fints::state::Account
 pub fn kontofux_fints::state::Account::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints::state::Account
+pub struct kontofux_fints::state::AccountLimit
+impl kontofux_fints::state::AccountLimit
+pub fn kontofux_fints::state::AccountLimit::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints::state::AccountLimit::days(&self) -> core::option::Option<u16>
+pub fn kontofux_fints::state::AccountLimit::kind(&self) -> kontofux_fints::state::AccountLimitKind
+impl core::clone::Clone for kontofux_fints::state::AccountLimit
+pub fn kontofux_fints::state::AccountLimit::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::state::AccountLimit
+impl core::cmp::PartialEq for kontofux_fints::state::AccountLimit
+pub fn kontofux_fints::state::AccountLimit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::state::AccountLimit
+pub fn kontofux_fints::state::AccountLimit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints::state::AccountLimit
+impl core::marker::StructuralPartialEq for kontofux_fints::state::AccountLimit
 pub struct kontofux_fints::state::BankParameters
 impl kontofux_fints::state::BankParameters
 pub fn kontofux_fints::state::BankParameters::bank(&self) -> &kontofux_fints_types::bank::BankCode
@@ -4038,6 +4073,7 @@ pub fn kontofux_fints::state::Capabilities<'_>::statement_retention_days(&self, 
 impl kontofux_fints::state::Capabilities<'_>
 pub fn kontofux_fints::state::Capabilities<'_>::parameters_age(&self) -> kontofux_fints::state::ParametersAge
 pub fn kontofux_fints::state::Capabilities<'_>::payee_verification(&self) -> kontofux_fints::state::Availability
+pub fn kontofux_fints::state::Capabilities<'_>::segment_tan_need(&self, kontofux_fints::types::SegmentId) -> kontofux_fints::state::TanNeed
 pub fn kontofux_fints::state::Capabilities<'_>::service(&self, kontofux_fints::state::Service, core::option::Option<&kontofux_fints::state::Account>) -> kontofux_fints::state::Availability
 impl<'a> core::clone::Clone for kontofux_fints::state::Capabilities<'a>
 pub fn kontofux_fints::state::Capabilities<'a>::clone(&self) -> Self

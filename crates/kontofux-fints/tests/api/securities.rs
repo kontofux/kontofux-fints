@@ -11,9 +11,10 @@ use kontofux_fints::op::{
     PayloadFormat, PriceQuality, SecuritiesOrder, SecuritiesOrderStatus, SecuritiesOrders,
 };
 use kontofux_fints::sca::Step;
+use kontofux_fints::state::{Availability, Service, TanNeed};
 use kontofux_fints::types::{AccountRef, Amount, Currency, Decimal, OrderId, OrderNumber, SegmentId};
 use kontofux_fints_testkit::bank::{
-    MockAccount, MockBank, MockDepot, MockImportantInformation, MockSecuritiesOrder, Scenario, Transaction,
+    MockAccount, MockBank, MockDepot, MockImportantInformation, MockSecuritiesOrder, Sca, Scenario, Transaction,
 };
 use kontofux_fints_testkit::fixtures;
 
@@ -75,6 +76,7 @@ both_drivers!(
     the_holdings_of_a_depot_are_read_through_pages,
     a_depot_without_holdings_is_an_empty_page,
     the_transactions_of_a_period_are_read,
+    the_bank_says_whether_holdings_and_transactions_need_a_tan,
     a_currency_the_bank_does_not_offer_is_refused_before_sending,
     a_currency_and_price_quality_the_bank_offers_are_asked_for,
     a_depot_the_user_parameters_do_not_permit_is_refused_before_sending,
@@ -129,6 +131,20 @@ fn the_transactions_of_a_period_are_read<F: Flavour>() {
     assert_eq!(reply.touchdown(), None);
     let document = reply.into_value().transactions.expect("an MT 536");
     assert_eq!((document.format(), document.bytes()), (&PayloadFormat::Mt536, TRANSACTIONS));
+}
+
+fn the_bank_says_whether_holdings_and_transactions_need_a_tan<F: Flavour>() {
+    // [PINTAN B.8.1] HIPINS "TAN erforderlich", per request segment.
+    let scenario = with_depot().sca(Transaction::DepotTransactions, Sca::Required);
+    let (_bank, access) = session::<F>(scenario);
+    let capabilities = access.state().capabilities();
+    assert_eq!(capabilities.service(Service::Securities, None), Availability::Offered { tan: TanNeed::NotRequired });
+    let transactions = capabilities.service(Service::SecuritiesTransactions, None);
+    assert_eq!(transactions, Availability::Offered { tan: TanNeed::Required });
+    let need = |segment| capabilities.segment_tan_need(SegmentId::from_static(segment));
+    assert_eq!((need("HKWPD"), need("HKWDU")), (TanNeed::NotRequired, TanNeed::Required));
+    // Not in the bank's list.
+    assert_eq!(need("HKXXX"), TanNeed::Unknown);
 }
 
 fn a_currency_the_bank_does_not_offer_is_refused_before_sending<F: Flavour>() {

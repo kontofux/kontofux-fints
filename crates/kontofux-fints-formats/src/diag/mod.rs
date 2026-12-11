@@ -206,7 +206,7 @@ pub struct Diagnostic {
 /// a statement, a position of a holdings statement or a transaction of a
 /// securities statement. The value the item belongs to keeps the record,
 /// so that its incompleteness cannot go unnoticed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Unreadable {
     /// Why it could not be read: [`DiagnosticKind::InvalidAmount`] for an
@@ -216,6 +216,49 @@ pub struct Unreadable {
     pub reason: DiagnosticKind,
     /// Where it is.
     pub location: Location,
+    content: Option<String>,
+}
+
+impl Unreadable {
+    pub(crate) fn new(reason: DiagnosticKind, location: Location) -> Self {
+        Self { reason, location, content: None }
+    }
+
+    /// What the bank sent for the item, so that a person can look at it: of
+    /// an MT940 entry the content of its `:61:` and `:86:`, one line each; of
+    /// a camt entry its `Ntry` as XML, without the content of the elements
+    /// for card data (the number is masked), of `PrePdAcct` and of
+    /// `SplmtryData`; free texts are as the bank sent them. At most
+    /// [`Limits::max_text_len`] bytes, cut off beyond. `None` for the items
+    /// of securities statements.
+    ///
+    /// Personal data: it names people, accounts and purposes. `Debug` does
+    /// not show it, and it belongs in no log.
+    pub fn content(&self) -> Option<&str> {
+        self.content.as_deref()
+    }
+
+    /// Adds `text` to the content on a line of its own, up to `max` bytes
+    /// in all.
+    pub(crate) fn add_content(&mut self, text: &str, max: usize) {
+        let content = self.content.get_or_insert_with(String::new);
+        if !content.is_empty() && content.len() < max {
+            content.push('\n');
+        }
+        let room = max.saturating_sub(content.len());
+        let end = (0..=room.min(text.len())).rev().find(|&end| text.is_char_boundary(end)).unwrap_or(0);
+        content.push_str(text.get(..end).unwrap_or_default());
+    }
+}
+
+impl fmt::Debug for Unreadable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Unreadable")
+            .field("reason", &self.reason)
+            .field("location", &self.location)
+            .field("has_content", &self.content.is_some())
+            .finish()
+    }
 }
 
 /// The result of reading a document: the value and what the reader noticed
@@ -328,6 +371,19 @@ mod tests {
         assert_eq!(DiagnosticKind::Unreadable.severity(), Severity::Item);
         assert_eq!(DiagnosticKind::Charset.severity(), Severity::Notice);
         assert_eq!(DiagnosticKind::Inconsistent.severity(), Severity::Value);
+    }
+
+    #[test]
+    fn the_content_of_an_unreadable_item_is_bounded_and_not_printed() {
+        let mut item = Unreadable::new(DiagnosticKind::InvalidAmount, Location::new(Some(7), ":61:"));
+        assert_eq!(item.content(), None);
+        item.add_content("Erika", 9);
+        item.add_content("Mü\u{20ac}", 9);
+        // The euro sign has three bytes and no room left.
+        assert_eq!(item.content(), Some("Erika\nMü"));
+        item.add_content("more", 9);
+        assert_eq!(item.content(), Some("Erika\nMü"));
+        assert!(!format!("{item:?}").contains("Erika"));
     }
 
     #[test]
