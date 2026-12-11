@@ -105,8 +105,10 @@ impl TransactionDetails {
     /// The account's own side of the payment, where the bank says more
     /// about it than that: it names an ultimate party on it
     /// ([`Party::ultimate_name`]; camt `UltmtDbtr` or `UltmtCdtr`, MT940
-    /// `ABWA+` or `ABWE+`), or the transaction names this side only. Never
-    /// the [`TransactionDetails::counterparty`].
+    /// `ABWA+` or `ABWE+`), or the transaction names this side only. In
+    /// camt it is given only where its IBAN, the holder's name or another
+    /// IBAN on the counterparty's side shows that it is the account's own.
+    /// Never the [`TransactionDetails::counterparty`].
     pub fn own_party(&self) -> Option<&Party> {
         self.more.as_ref()?.own_party.as_deref()
     }
@@ -133,7 +135,8 @@ impl TransactionDetails {
 
     /// The parts of an MT940 field `:86:` that have no other place in the
     /// model, as the bank sent them: unknown subfields, and values that
-    /// cannot be read or contradict one that was used. Empty for camt.
+    /// cannot be read or contradict one that was used. Beyond a hundred in
+    /// one entry the rest is left out and reported. Empty for camt.
     pub fn other_fields(&self) -> &[OtherField] {
         self.more.as_ref().map_or(&[], |more| &more.other_fields)
     }

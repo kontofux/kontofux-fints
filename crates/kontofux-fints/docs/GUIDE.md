@@ -179,8 +179,11 @@ absent otherwise (`statement` in `kontofux-fints-banking`):
 | what to quote to the bank | `references()`: `uetr()`, `transaction_id()`, `clearing_system()`, `others()` |
 | what else the bank wrote | `additional_information()`, `other_fields()`; of an entry left out `Unreadable::content()` |
 
-The counterparty is never the account itself: a booking that names only the account's own side has
-none, and names that side in `own_party()`. Everything a person wrote or is named by is personal
+In camt, where the statement names its account by IBAN, the counterparty is never that account: a
+booking that names only the account's own side has none, and names that side in `own_party()` if its
+IBAN or the holder's name shows whose it is. In MT940 the counterparty is what the bank writes into
+the fields for it, also where that is the account itself. MT940 does not say where a reference or a
+name ends either: text a bank puts behind one without a keyword is read as a part of it. Everything a person wrote or is named by is personal
 data: it is not in `Debug` output and belongs in no log.
 
 What the facade has no call of its own for runs in its dialog with `execute`; a challenge of it goes

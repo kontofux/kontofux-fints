@@ -63,15 +63,26 @@ For those who built from an earlier commit; nothing of the API was removed.
 - camt: the side of a payment with the statement's own IBAN is no longer
   the counterparty where the bank names no other side:
   `TransactionDetails::counterparty` is absent, the side named is
-  `own_party`. The only side named is the counterparty if its IBAN is
-  another one than the statement's. A valid IBAN in `Othr/Id` is read as an IBAN instead of an
-  account number. A bank as a party (`Agt`) has its name. The charges of
-  version 02 (`Chrgs/Amt`) are read.
+  `own_party`. Where the bank names only the side that should be the
+  account's own, and with another IBAN, it is the counterparty (unless it
+  has the holder's name).
+- camt: a valid IBAN in `Othr/Id` is read as an IBAN instead of an account
+  number, also that of the statement's account, whose side of a payment is
+  then known. A bank as a party (`Agt`) has its name. A party may consist
+  of a bank code, a bank's name or an address only, where it was absent.
+- camt: the charges of version 02 (`Chrgs/Amt`) are read.
+  `TransactionDetails::charges` is absent where some records are charged
+  and others paid back and the bank gives no total; they were added up.
+- camt: an amount or a rate that cannot be read is reported also in
+  `AmtDtls` and `Chrgs`.
 - MT940: `IBAN+` and `BIC+` fill a missing IBAN and BIC also beside an old
-  account number and bank code. Text without a keyword behind a value that
-  does not fill its subfield, and behind an IBAN, is remittance text
-  instead of a part of the value. `OAMT+`, `COAM+`, `DEBT+` and the account
-  owner's own reference party are read.
+  account number and bank code. Text without a keyword behind a valid IBAN,
+  BIC or purpose code (`PURP+`) is remittance text instead of a part of the
+  value, which it made invalid; every other value reads as before. `OAMT+`
+  and `COAM+` of a return, `DEBT+` and the account owner's own reference
+  party are read, and the lines of `:61:` after the second.
+- MT940: several `:86:` of one entry count as one text for
+  `Limits::max_text_len`.
 - Both: the text of an IBAN that is not valid is kept as
   `Party::account_number`, that of an MT940 `?30` that is neither a BIC nor
   a bank code as `Party::bank_code`; both are still reported.

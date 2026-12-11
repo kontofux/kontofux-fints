@@ -50,8 +50,9 @@ charges and interest one by one, the dates of a payment, references of every
 kind, structured remittance information, addresses and bank names, the card
 and terminal of a card payment, the bank's words for a return, the
 account's own ultimate party, the period, totals, interest conditions and
-credit lines of a statement. A card number is masked when it is read, and
-what authorises a card payment is not read at all. What has no place in the
+credit lines of a statement. The element for a card number is masked when
+it is read, and those for what authorises a card payment are not read at
+all; a bank may still write either into a free text. What has no place in the
 model is not lost without a trace: unknown or contradicting parts of `:86:`
 are `TransactionDetails::other_fields`, the text of an entry that cannot be
 read is `Unreadable::content`. Both are personal data like the rest.

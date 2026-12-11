@@ -399,7 +399,9 @@ impl TransactionDetails {
 
     /// The other side of the transaction: the debtor of a credit, the
     /// creditor of a debit. `None` where the bank names only the account's
-    /// own side ([`TransactionDetails::own_party`]).
+    /// own side ([`TransactionDetails::own_party`]), or one whose it is
+    /// cannot be told. MT940 names it in fields of its own, taken as they
+    /// are.
     pub fn counterparty(&self) -> Option<&Party> {
         self.counterparty.as_ref()
     }
@@ -417,8 +419,8 @@ impl TransactionDetails {
     }
 
     /// The amount in the currency of the order, where it differs from the
-    /// booked amount (`AmtDtls/InstdAmt`; MT `/OCMT/` in `:61:` or
-    /// `:86:`, or `OAMT+`, the amount of a returned direct debit). Positive.
+    /// booked amount (`AmtDtls/InstdAmt`; MT `/OCMT/` in `:61:`,
+    /// or `OAMT+`, the amount of a returned direct debit). Positive.
     pub fn original_amount(&self) -> Option<Amount> {
         self.original_amount
     }
@@ -432,8 +434,8 @@ impl TransactionDetails {
         self.settlement_amount
     }
 
-    /// Charges that were deducted (`Chrgs`; MT `/CHGS/` in `:61:` or
-    /// `:86:`, or `COAM+`, the charges of a returned direct debit with the
+    /// Charges that were deducted (`Chrgs`; MT `/CHGS/` in `:61:`, or
+    /// `COAM+`, the charges of a returned direct debit with the
     /// interest compensation). Positive. `None` where the bank lists them
     /// without a total and they cannot be added up: in different
     /// currencies, or some charged and some paid back

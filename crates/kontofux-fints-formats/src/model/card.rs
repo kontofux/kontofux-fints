@@ -7,10 +7,13 @@ use super::DateTime;
 
 /// The card and the terminal of a card payment.
 ///
-/// The card number is masked when it is read: no value of this crate holds
-/// a complete one. What authorises payments or nobody needs to read a
-/// statement (expiry date, service code, track data, security code, chip
-/// data) is never read.
+/// The card number is masked when it is read. What authorises payments or
+/// nobody needs to read a statement (expiry date, service code, track data,
+/// security code, chip data, the account of a prepaid card) is never read.
+/// This holds for the elements made for them, also in the text of an entry
+/// that cannot be read ([`Unreadable::content`](crate::Unreadable::content));
+/// a free text, such as the remittance information, stays as the bank sent
+/// it, also if there is a card number in it.
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct Card {
     pub(crate) number: Option<String>,

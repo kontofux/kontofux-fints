@@ -226,7 +226,9 @@ impl Unreadable {
 
     /// What the bank sent for the item, so that a person can look at it: of
     /// an MT940 entry the content of its `:61:` and `:86:`, one line each; of
-    /// a camt entry its `Ntry` as XML, without the data of a card. At most
+    /// a camt entry its `Ntry` as XML, without the content of the elements
+    /// for card data (the number is masked), of `PrePdAcct` and of
+    /// `SplmtryData`; free texts are as the bank sent them. At most
     /// [`Limits::max_text_len`] bytes, cut off beyond. `None` for the items
     /// of securities statements.
     ///
