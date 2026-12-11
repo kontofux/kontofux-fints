@@ -18,7 +18,7 @@ pub(super) fn entry(node: &Node, context: &Context<'_>, recorder: &mut Recorder)
     let amount = node.child("Amt").and_then(values::amount).zip(debit);
     let Some((amount, debit)) = amount.and_then(|(amount, debit)| Some((values::signed(amount, debit)?, debit))) else {
         let mut unreadable = recorder.unreadable(DiagnosticKind::InvalidAmount, Some(node.line), "Ntry/Amt");
-        let max = recorder.max_content();
+        let max = recorder.max_text_len();
         unreadable.add_content(&raw::xml(node, max), max);
         return Err(unreadable);
     };

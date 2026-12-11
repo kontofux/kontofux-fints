@@ -10,12 +10,13 @@ use crate::support::{eur, has_at, iban, variant};
 const DETAILED: &str = "mt940/detailed.sta";
 
 #[test]
-fn text_behind_a_value_is_remittance_text_of_its_own() {
-    // [DK 8.2.4]: a value continues "in the following subfield" only "if
-    // the length is exceeded"; EREF+ and IBAN+ are followed by text here.
+fn text_behind_an_iban_and_a_purpose_code_is_remittance_text_of_its_own() {
+    // An IBAN has the length of its country and check digits, a purpose
+    // code four letters: PURP+ and IBAN+ are followed by text here.
     let statement = only(DETAILED);
     let transfer = details(entry(&statement, 0));
     assert_eq!(transfer.references().end_to_end_id(), Some("RE-42"));
+    assert_eq!(transfer.remittance().purpose_code(), Some("RENT"));
     assert_eq!(transfer.remittance().unstructured(), ["Miete Dezember", "Wohnung 7"]);
 }
 
@@ -79,15 +80,45 @@ fn an_amount_that_differs_from_field_61_is_kept_aside() {
 }
 
 #[test]
-fn amounts_in_the_description_fields_are_read() {
-    // [DK 8.2.4] footnote 51: "?20/OCMT/FRF1000,/?21/CHGS/EUR2,1/" where
-    // field 61 has none. The text stays.
+fn a_value_goes_on_whatever_the_width_of_its_subfields() {
+    // [DK 8.2.4] "..27" is the most a subfield has, not the least a value
+    // has to fill to go on: 24 characters, and a wrap at a word.
+    let document = variant(
+        DETAILED,
+        "?20EREF+RE-42?21DEBT+ORIG-0001\r\n?22ABWA+Max Holding?23ABWE+Muster Tochter?24PURP+RENT",
+        "?20EREF+2026110412345678901?212345678901234\r\n?22ABWE+Muster Verwaltungs?23gesellschaft mbH?24PURP+RENT",
+    );
+    let statement = read_bytes(&document).unwrap().value.remove(0);
+    let transfer = details(entry(&statement, 0));
+    assert_eq!(transfer.references().end_to_end_id(), Some("20261104123456789012345678901234"));
+    assert_eq!(transfer.counterparty().unwrap().ultimate_name(), Some("Muster Verwaltungsgesellschaft mbH"));
+}
+
+#[test]
+fn the_payer_s_words_state_no_amounts() {
+    // [DK 8.2.4] footnote 51 has /OCMT/ and /CHGS/ in the remittance
+    // information as well, where a payer can write the same.
     let statement = only(DETAILED);
     let payment = details(entry(&statement, 2));
-    let francs = payment.original_amount().unwrap();
-    assert_eq!((francs.currency.as_str(), francs.value.to_minor_units(2)), ("CHF", Some(480)));
-    assert_eq!(payment.charges(), Some(eur(30)));
-    assert_eq!(payment.remittance().unstructured().len(), 3);
+    assert_eq!((payment.original_amount(), payment.charges()), (None, None));
+    assert_eq!(payment.remittance().unstructured()[0], "/OCMT/CHF4,80/");
+    for purpose in [
+        "?20SVWZ+/OCMT/USD999,/?21/CHGS/USD9,/",
+        "?20EREF+X?21SVWZ+Miete?22/OCMT/USD999,/",
+        "?20PURP+SALA?21/OCMT/USD999,/",
+        // Keywords, in a payment that is no return, and behind the text.
+        "?20OAMT+999,?21COAM+9,",
+        "?20SVWZ+Miete?21OAMT+999,?22COAM+9,",
+    ] {
+        let document = variant(DETAILED, "?20/OCMT/CHF4,80/?21/CHGS/EUR0,30/?22Auslandszahlung", purpose);
+        let statement = read_bytes(&document).unwrap().value.remove(0);
+        let payment = details(entry(&statement, 2));
+        assert_eq!((payment.original_amount(), payment.charges()), (None, None), "{purpose}");
+    }
+    // In a return the amounts stand before the text.
+    let document = variant(DETAILED, "?21COAM+3,00?22OAMT+EUR 20,50\r\n?23SVWZ+RETURN", "?21SVWZ+RETURN?22OAMT+999,");
+    let statement = read_bytes(&document).unwrap().value.remove(0);
+    assert_eq!(details(entry(&statement, 1)).original_amount(), None);
 }
 
 #[test]

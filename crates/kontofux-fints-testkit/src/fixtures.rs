@@ -287,7 +287,7 @@ pub fn detailed_camt_document() -> Vec<u8> {
 
 /// A complete MT940 statement of the user's first account with what German
 /// banks put into `:61:` and `:86:` besides the common fields: an IBAN
-/// beside an old account number, text behind a keyword's value, both
+/// beside an old account number, text behind a purpose code and an IBAN, both
 /// reference parties, the amounts of a return and of another currency, a
 /// cheque number, an invalid IBAN and an unknown subfield. For
 /// [`MockStatement::mt940`](crate::bank::MockStatement::mt940).

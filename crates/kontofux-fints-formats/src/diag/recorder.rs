@@ -31,9 +31,10 @@ impl Recorder {
         }
     }
 
-    /// How much of an item that cannot be read is kept
-    /// ([`Unreadable::content`]): [`Limits::max_text_len`].
-    pub(crate) fn max_content(&self) -> usize {
+    /// The longest single text value ([`Limits::max_text_len`]), which also
+    /// bounds what is kept of an item that cannot be read
+    /// ([`Unreadable::content`]).
+    pub(crate) fn max_text_len(&self) -> usize {
         self.max_text_len
     }
 

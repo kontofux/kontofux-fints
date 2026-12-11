@@ -37,6 +37,10 @@ pub(super) struct Structured {
     pub others: Vec<OtherField>,
 }
 
+/// The most fields kept in [`Structured::others`]. The numbers of subfields
+/// have two digits, so no field with each of them once has more.
+const MAX_OTHERS: usize = 100;
+
 impl Structured {
     /// Keeps `value` as the bank sent it, under `name`.
     pub fn keep(&mut self, name: impl Into<String>, value: &str) {
@@ -96,6 +100,11 @@ pub(super) fn parse(field: &Field<'_>, recorder: &mut Recorder) -> Field86 {
         recorder.report(DiagnosticKind::UnknownField, Some(field.line), format!(":86:{identifier}"));
     });
     account_from_keywords(&mut parsed, field.line, recorder);
+    if parsed.others.len() > MAX_OTHERS {
+        recorder.report(DiagnosticKind::UnknownField, Some(field.line), ":86:");
+        parsed.others.truncate(MAX_OTHERS);
+        parsed.others.shrink_to_fit();
+    }
     Field86::Structured(Box::new(parsed))
 }
 
@@ -321,10 +330,17 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_iban_keyword_loses_neither_itself_nor_the_text_behind_it() {
+    fn an_invalid_iban_keyword_and_the_text_behind_it_are_kept() {
         let parsed = structured(&["166?20IBAN+DE03120300000000202051?21Miete"]);
         assert_eq!(parsed.counterparty, Party::default());
-        assert_eq!(parsed.others[0].value(), "DE03120300000000202051");
-        assert!(parsed.remittance.items.contains(&(None, "Miete".to_owned())));
+        assert_eq!(parsed.others[0].value(), "DE03120300000000202051Miete");
+    }
+
+    #[test]
+    fn the_fields_without_a_place_are_bounded() {
+        let (parsed, diagnostics) = parse_lines(&[&format!("166{}", "?20EREF+A?21EREF+B".repeat(200))]);
+        let Field86::Structured(parsed) = parsed else { panic!("unstructured") };
+        assert_eq!(parsed.others.len(), MAX_OTHERS);
+        assert_eq!(diagnostics, [DiagnosticKind::UnknownField]);
     }
 }

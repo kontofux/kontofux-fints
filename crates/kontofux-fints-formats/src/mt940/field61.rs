@@ -89,7 +89,7 @@ pub(super) fn parse(lines: &[&str]) -> Result<Field61, Problem> {
     let amount = if debit { amount.negated() } else { amount };
     let (swift, references) = (rest.get(..4), rest.get(4..).unwrap_or(""));
     let (customer, bank) = references.split_once("//").unwrap_or((references, ""));
-    let further = further_information(&lines.get(1..).unwrap_or_default().join("\n"));
+    let further = further_information(lines.get(1..).unwrap_or_default());
     deviations.form = further.split_currency;
     deviations.comma = without_comma;
     Ok(Field61 {
@@ -138,20 +138,36 @@ fn non_empty(text: &str) -> Option<String> {
 /// The original amount and the charges of the further information, and the
 /// rest of it.
 #[derive(Debug, Default)]
-pub(super) struct Further {
-    pub original: Option<Amount>,
-    pub charges: Option<Amount>,
+struct Further {
+    original: Option<Amount>,
+    charges: Option<Amount>,
     /// What is neither, as the bank wrote it.
     text: Option<String>,
     /// Whether a `/` separated a currency from its amount.
     split_currency: bool,
 }
 
-/// `/OCMT/EUR20,50/` and `/CHGS/EUR3,00/`, in any order; also with a `/`
-/// between currency and amount (`/CHGS/EUR/1,50/`). Values that cannot be
-/// read are absent and left in the text.
-pub(super) fn further_information(text: &str) -> Further {
-    let mut parts = text.trim().split('/');
+/// The further information of `lines`. A value ends with its line at the
+/// latest; of an amount on several lines the first counts.
+fn further_information(lines: &[&str]) -> Further {
+    let mut further = Further::default();
+    let mut texts = Vec::new();
+    for line in lines {
+        let read = further_line(line);
+        further.original = further.original.or(read.original);
+        further.charges = further.charges.or(read.charges);
+        further.split_currency |= read.split_currency;
+        texts.extend(read.text);
+    }
+    further.text = non_empty(&texts.join("\n"));
+    further
+}
+
+/// `/OCMT/EUR20,50/` and `/CHGS/EUR3,00/` in one line, in any order; also
+/// with a `/` between currency and amount (`/CHGS/EUR/1,50/`). Values that
+/// cannot be read are absent and left in the text.
+fn further_line(line: &str) -> Further {
+    let mut parts = line.trim().split('/');
     let mut further = Further::default();
     let mut rest: Vec<&str> = Vec::new();
     while let Some(part) = parts.next() {
@@ -225,6 +241,20 @@ mod tests {
         assert_eq!(further("Filiale 12/3").as_deref(), Some("Filiale 12/3"));
         assert_eq!(further("/OCMT/EUR20,50/Karte 1").as_deref(), Some("Karte 1"));
         assert_eq!(further("/OCMT/viel/").as_deref(), Some("OCMT/viel"));
+    }
+
+    #[test]
+    fn an_amount_ends_with_its_line_at_the_latest() {
+        let read = |lines: &[&str]| {
+            let field = parse(&[&["2611181118D20,50NRTINONREF"], lines].concat()).unwrap();
+            (field.original_amount, field.charges, field.further)
+        };
+        let branch = Some("Filiale 12".to_owned());
+        assert_eq!(read(&["/OCMT/EUR20,50", "Filiale 12"]), (Some(eur(2_050)), None, branch.clone()));
+        assert_eq!(read(&["/OCMT/EUR20,50", "/CHGS/EUR3,00"]), (Some(eur(2_050)), Some(eur(300)), None));
+        assert_eq!(read(&["Filiale 12", "/CHGS/EUR3,00/"]), (None, Some(eur(300)), branch));
+        // The first one counts.
+        assert_eq!(read(&["/OCMT/EUR20,50/", "/OCMT/EUR9,00/"]).0, Some(eur(2_050)));
     }
 
     #[test]

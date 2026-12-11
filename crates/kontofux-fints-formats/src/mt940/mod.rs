@@ -65,16 +65,18 @@
 //! | `SVWZ+` | one piece of [`Remittance::unstructured`] |
 //! | `PURP+` | [`Remittance::purpose_code`] |
 //! | `IBAN+`, `BIC+` | the counterparty's [`Party::iban`] and [`Party::bic`] where `?31` and `?30` give none, also beside an old account number or bank code there |
-//! | `OAMT+`, `COAM+` | [`TransactionDetails::original_amount`] and [`TransactionDetails::charges`] where `:61:` gives none: of a returned direct debit its amount, and the charges with the interest compensation |
+//! | `OAMT+`, `COAM+` | of a return, before its `SVWZ+`: [`TransactionDetails::original_amount`] and [`TransactionDetails::charges`] where `:61:` gives none, the amount of the returned direct debit, and the charges with the interest compensation |
 //! | `ABWA+`, `ABWE+` | the ultimate parties, below |
 //!
 //! Its value continues in the following subfields until the next keyword,
-//! joined as they are, without anything in between, as long as the value
-//! fills its subfields (27 characters): "if the length is exceeded, the
-//! information is continued in the following subfield" (8.2.4). Text
-//! without a keyword behind a shorter value is a piece of the remittance of
-//! its own, and so is what follows an IBAN, whose length its country gives.
-//! `SVWZ+` takes every subfield up to the next keyword.
+//! joined as they are, without anything in between: "if the length is
+//! exceeded, the information is continued in the following subfield"
+//! (8.2.4). Text a bank puts behind a value without a keyword is therefore
+//! read as a part of it, since nothing in the field tells the two apart.
+//! Only three values end by themselves, and what follows them is a piece of
+//! the remittance of its own: a valid IBAN (by the length its country gives
+//! it and its check digits), and a BIC of 8 or 11 characters and a purpose
+//! code of four capital letters at a blank or the end of a subfield.
 //!
 //! Another identifier of that shape (three or four capital letters and `+`,
 //! such as `BREF+`) ends the value before it and is kept as a piece of the
@@ -82,13 +84,15 @@
 //! Text before the first keyword is one piece of the remittance.
 //! Remittance subfields without any keyword are one piece each. A `:86:`
 //! without that structure is kept as unstructured remittance, one piece per
-//! line. `/OCMT/` and `/CHGS/` at the start of a piece (8.2.4, footnote 51)
-//! are read like those of `:61:`, and stay in the text.
+//! line. `/OCMT/` and `/CHGS/` in the remittance information, where banks may
+//! put them too (8.2.4, footnote 51), are text only and no amounts: nothing
+//! tells them from a purpose the payer wrote like that.
 //!
 //! A value that cannot be read or that contradicts the one used (an
 //! `IBAN+` beside another IBAN in `?31`, an `OAMT+` beside another
-//! `/OCMT/`, a keyword a second time) is kept as the bank sent it
-//! ([`TransactionDetails::other_fields`]).
+//! `/OCMT/` or in what is no return, a keyword a second time) is kept as the
+//! bank sent it ([`TransactionDetails::other_fields`]). Beyond a hundred in
+//! one entry the rest is left out and reported.
 //!
 //! # Ultimate parties: `ABWA+` and `ABWE+`
 //!

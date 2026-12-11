@@ -2,7 +2,7 @@
 //! follows it, mapped onto the two levels of the model (one
 //! [`TransactionDetails`] per entry).
 
-use super::field61::{Field61, further_information};
+use super::field61::Field61;
 use super::field86::{Field86, Structured};
 use super::keywords::{Keyword, Segments, counterparty_initiated};
 use super::values;
@@ -39,7 +39,6 @@ pub(super) fn entry(
         Some(Field86::Unstructured(lines)) => details.remittance.unstructured = lines,
         None => {}
     }
-    amounts_in_text(&mut details);
     details.more = boxed(more);
     Entry {
         status,
@@ -57,19 +56,6 @@ pub(super) fn entry(
     }
 }
 
-/// `/OCMT/` and `/CHGS/` in the description fields of `:86:`, where banks
-/// put them if they are not in `:61:` ([DK 8.2.4] footnote 51). The text
-/// stays what it is.
-fn amounts_in_text(details: &mut TransactionDetails) {
-    for text in &details.remittance.unstructured {
-        if text.starts_with("/OCMT/") || text.starts_with("/CHGS/") {
-            let further = further_information(text);
-            details.original_amount = details.original_amount.or(further.original);
-            details.charges = details.charges.or(further.charges);
-        }
-    }
-}
-
 /// Fills `details` and `more` from a structured field `:86:` of an entry in
 /// `currency`.
 fn structure(
@@ -81,10 +67,17 @@ fn structure(
 ) {
     // [DK 8.2.4]: the two amounts of a return stand here "optionally in
     // addition to" `:61:`, which has them as /OCMT/ and /CHGS/ ([DK
-    // 8.2.2]).
+    // 8.2.2]), before the remittance information. Elsewhere the text may be
+    // the payer's, whose words state no amounts. For the same reason
+    // /OCMT/ and /CHGS/ are not looked for in the remittance information,
+    // where [DK 8.2.4] footnote 51 also has them: nothing tells them from a
+    // purpose that reads like them.
+    details.code.gvc = structured.gvc;
+    let by_the_bank = field61.reversal || details.code.is_return();
     for (keyword, amount) in [(Keyword::Oamt, &mut details.original_amount), (Keyword::Coam, &mut details.charges)] {
         let Some(value) = structured.remittance.first(keyword).map(str::to_owned) else { continue };
-        let stated = keyword_amount(&value, currency);
+        let stated =
+            keyword_amount(&value, currency).filter(|_| by_the_bank && structured.remittance.is_before_text(keyword));
         *amount = amount.or(stated);
         let same = amount.zip(stated).is_some_and(|(amount, stated)| {
             amount.currency == stated.currency && amount.value.normalized() == stated.value.normalized()
@@ -93,9 +86,8 @@ fn structure(
             structured.keep(keyword.name(), &value);
         }
     }
-    let Structured { gvc, prima_nota, text_key_extension, mut counterparty, remittance, others, .. } = structured;
+    let Structured { prima_nota, text_key_extension, mut counterparty, remittance, others, .. } = structured;
     more.other_fields = others;
-    details.code.gvc = gvc;
     details.code.text_key_extension = text_key_extension;
     details.code.prima_nota = prima_nota;
     references(&mut details.references, &remittance);
@@ -111,7 +103,7 @@ fn structure(
     };
     let direct_debit = remittance.first(Keyword::Mref).is_some() || remittance.first(Keyword::Cred).is_some();
     let credit = !field61.amount.is_negative();
-    let (theirs, own) = if counterparty_initiated(credit, field61.reversal, gvc, direct_debit) {
+    let (theirs, own) = if counterparty_initiated(credit, field61.reversal, details.code.gvc, direct_debit) {
         (Keyword::Abwa, Keyword::Abwe)
     } else {
         (Keyword::Abwe, Keyword::Abwa)

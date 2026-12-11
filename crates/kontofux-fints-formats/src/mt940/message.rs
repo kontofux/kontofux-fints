@@ -6,7 +6,7 @@ use super::field61::{self, Field61, Problem};
 use super::field86::{self, Field86};
 use super::sums::{self, Sum};
 use super::values::{self, BalanceValue};
-use crate::diag::{DiagnosticKind, Location, ReadError, Recorder, Unreadable};
+use crate::diag::{DiagnosticKind, LimitKind, Location, ReadError, Recorder, Unreadable};
 use crate::model::{Balance, BalanceKind, DateTime, EntryStatus, MoreStatement, Party, Statement, check};
 use crate::swift::EntryCount;
 use crate::swift::lexer::{Field, Message};
@@ -92,8 +92,7 @@ impl<'a> Builder<'a> {
     ) -> Result<(), ReadError> {
         match field.tag {
             ":86:" => {
-                self.information(field, recorder);
-                return Ok(());
+                return self.information(field, recorder);
             }
             ":61:" => {
                 self.close(recorder);
@@ -178,7 +177,7 @@ impl<'a> Builder<'a> {
                     Problem::Structure => DiagnosticKind::Structure,
                 };
                 let mut unreadable = recorder.unreadable(reason, Some(field.line), field.tag);
-                unreadable.add_content(&written(field), recorder.max_content());
+                unreadable.add_content(&written(field), recorder.max_text_len());
                 self.unreadable.push(unreadable);
                 self.current = Current::Unreadable;
             }
@@ -188,20 +187,24 @@ impl<'a> Builder<'a> {
 
     /// `:86:`: the details of the open entry, or information on the
     /// statement as a whole ([DK 8.2.2]: the `:86:` after the closing
-    /// balance). A second `:86:` of one entry continues the first.
-    fn information(&mut self, field: &Field<'a>, recorder: &mut Recorder) {
+    /// balance). A second `:86:` of one entry continues the first, and both
+    /// are one text for [`Limits::max_text_len`](crate::Limits::max_text_len).
+    fn information(&mut self, field: &Field<'a>, recorder: &mut Recorder) -> Result<(), ReadError> {
         match (self.current, self.entries.last_mut()) {
             (Current::Entry, Some(pending)) => match &mut pending.details {
                 Some(details) => {
                     recorder.report(DiagnosticKind::Structure, Some(field.line), field.tag);
                     details.lines.extend_from_slice(&field.lines);
                     details.len = details.len.saturating_add(field.len);
+                    if details.len > recorder.max_text_len() {
+                        return Err(ReadError::TooLarge(LimitKind::TextLen));
+                    }
                 }
                 None => pending.details = Some(field.clone()),
             },
             (Current::Unreadable, _) => {
                 if let Some(unreadable) = self.unreadable.last_mut() {
-                    unreadable.add_content(&written(field), recorder.max_content());
+                    unreadable.add_content(&written(field), recorder.max_text_len());
                 }
             }
             _ => {
@@ -209,6 +212,7 @@ impl<'a> Builder<'a> {
                 self.information.extend(lines.map(str::to_owned));
             }
         }
+        Ok(())
     }
 
     /// Ends the open entry: its `:86:` is read now that it is complete.
