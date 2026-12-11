@@ -10,6 +10,7 @@ use crate::v3::segment::parameters::UpdUsage;
 use crate::v3::segment::{DecodeCx, HiupaV4, HiupdV6, Segment, SegmentError, codec};
 use crate::v3::wire::SegmentBuf;
 
+use super::AccountLimit;
 use super::bank::bank_code;
 
 /// Whether `id` belongs to the user parameter data (Formals E.2, E.3).
@@ -31,6 +32,8 @@ pub struct Account {
     /// "UPD-Verwendung" 0: what the list leaves out is not allowed
     /// (Formals E.2).
     pub(crate) complete_list: bool,
+    pub(crate) limit: Option<AccountLimit>,
+    pub(crate) transaction_limits: Vec<(SegmentId, AccountLimit)>,
 }
 
 /// What the user parameter data say about one business transaction for one
@@ -69,6 +72,19 @@ impl Account {
     /// The account currency.
     pub fn currency(&self) -> Option<Currency> {
         self.currency
+    }
+
+    /// The limit for debits from the account ("Kontolimit"), if the bank
+    /// states one. It states either this or limits per transaction
+    /// ([`Self::transaction_limit`]).
+    pub fn limit(&self) -> Option<AccountLimit> {
+        self.limit
+    }
+
+    /// The limit for the business transaction `segment` on this account, if
+    /// the bank states one ("geschäftsvorfallbezogenes Limit", Formals E.3).
+    pub fn transaction_limit(&self, segment: SegmentId) -> Option<AccountLimit> {
+        self.transaction_limits.iter().find(|(limited, _)| *limited == segment).map(|(_, limit)| *limit)
     }
 
     /// Whether the user parameter data list the business transaction
@@ -114,6 +130,12 @@ impl Account {
             currency: hiupd.currency,
             permitted: hiupd.transactions.iter().map(|transaction| transaction.segment).collect(),
             complete_list: true,
+            limit: hiupd.limit.as_ref().map(AccountLimit::of_account),
+            transaction_limits: hiupd
+                .transactions
+                .iter()
+                .filter_map(|transaction| Some((transaction.segment, AccountLimit::of_transaction(transaction)?)))
+                .collect(),
         })
     }
 }

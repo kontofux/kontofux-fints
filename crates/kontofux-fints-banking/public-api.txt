@@ -1,6 +1,8 @@
 pub mod kontofux_fints_banking
 pub use kontofux_fints_banking::AccessId
 pub use kontofux_fints_banking::Account
+pub use kontofux_fints_banking::AccountLimit
+pub use kontofux_fints_banking::AccountLimitKind
 pub use kontofux_fints_banking::AccountRef
 pub use kontofux_fints_banking::Amount
 pub use kontofux_fints_banking::AnyChallenge

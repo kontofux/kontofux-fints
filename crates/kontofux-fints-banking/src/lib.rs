@@ -62,8 +62,9 @@ pub use kontofux_fints::sca::{
 pub use kontofux_fints::sca::{Credentials, SecurityMethod};
 pub use kontofux_fints::setup::{AccessId, Product, Setup, SetupBuilder, SetupIncomplete};
 pub use kontofux_fints::state::{
-    Account, Availability, Capabilities, ParametersAge, Permission, SepaOrder, Service, SetupError,
-    StandingOrderChanges, StandingOrderDeletion, StateError, StatementFormat, TanMethod, TanNeed, TanPresentation,
+    Account, AccountLimit, AccountLimitKind, Availability, Capabilities, ParametersAge, Permission, SepaOrder, Service,
+    SetupError, StandingOrderChanges, StandingOrderDeletion, StateError, StatementFormat, TanMethod, TanNeed,
+    TanPresentation,
 };
 pub use kontofux_fints::types::{
     AccountRef, Amount, BankCode, Bic, Currency, CustomerId, Date, Decimal, DialogId, DocumentId, ElementRef, Iban,
