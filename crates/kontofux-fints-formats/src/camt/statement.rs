@@ -2,25 +2,13 @@
 //! information of a `Stmt`, `Rpt` or `Ntfctn` ([DK 7.1.5], [DK 7.2.5],
 //! [DK 7.3.5]).
 
-use super::values::{self, BALANCE, STATEMENT};
+use super::amounts::{self, boolean};
+use super::parties;
+use super::values::{self, BALANCE, STATEMENT, code_or_term, number, read};
 use crate::diag::{DiagnosticKind, Recorder};
-use crate::model::{Balance, BalanceKind, Party, Statement};
-use crate::types::{Bic, Currency, Iban};
+use crate::model::{Balance, BalanceKind, CreditLine, MoreParty, Statement, Summary, Totals, boxed};
+use crate::types::Currency;
 use crate::xml::{Node, report_unknown};
-
-/// A statement without content, to be filled element by element.
-pub(super) fn empty() -> Statement {
-    Statement {
-        id: None,
-        sequence: None,
-        account: Party::default(),
-        currency: None,
-        balances: Vec::new(),
-        entries: Vec::new(),
-        unreadable: Vec::new(),
-        additional_information: None,
-    }
-}
 
 /// Applies one child element of a `Stmt`, `Rpt` or `Ntfctn` (other than `Ntry`) to
 /// `statement`. `path` is the name of the parent, for diagnostics.
@@ -41,6 +29,23 @@ pub(super) fn apply(statement: &mut Statement, node: &Node, path: &str, recorder
                 information.push_str(text);
             }
         }
+        "CreDtTm" => {
+            statement.more.created_at = values::date_time(node);
+            if statement.more.created_at.is_none() {
+                recorder.report(DiagnosticKind::InvalidDate, Some(node.line), format!("{path}/CreDtTm"));
+            }
+        }
+        "FrToDt" => {
+            statement.more.period = values::time_range(node);
+            if statement.more.period.is_none() {
+                recorder.report(DiagnosticKind::InvalidDate, Some(node.line), format!("{path}/FrToDt"));
+            }
+        }
+        "Intrst" => {
+            let interest = amounts::interest_record(node, &format!("{path}/Intrst"), recorder);
+            statement.more.interest.push(interest);
+        }
+        "TxsSummry" => statement.more.summary = summary(node),
         name if STATEMENT.contains(&name) => {}
         name => recorder.report(DiagnosticKind::UnknownField, Some(node.line), format!("{path}/{name}")),
     }
@@ -49,19 +54,13 @@ pub(super) fn apply(statement: &mut Statement, node: &Node, path: &str, recorder
 /// `Acct`: IBAN or other identification, currency, owner, servicer.
 fn account(statement: &mut Statement, node: &Node, path: &str, recorder: &mut Recorder) {
     let account = &mut statement.account;
-    if let Some(iban) = node.value_at(&["Id", "IBAN"]) {
-        match Iban::parse(iban) {
-            Ok(iban) => account.iban = Some(iban),
-            Err(_) => recorder.report(DiagnosticKind::InvalidAccount, Some(node.line), format!("{path}/Acct/Id/IBAN")),
-        }
+    parties::identify(account, node, &format!("{path}/Acct"), recorder);
+    if let Some(owner) = node.child("Ownr") {
+        account.name = owner.value_at(&["Nm"]).map(str::to_owned);
+        account.more = boxed(MoreParty { address: parties::address(owner), ..MoreParty::default() });
     }
-    account.account_number = node.value_at(&["Id", "Othr", "Id"]).map(str::to_owned);
-    account.name = node.value_at(&["Ownr", "Nm"]).map(str::to_owned);
-    if let Some(bic) = node.value_at_any(&[&["Svcr", "FinInstnId", "BICFI"], &["Svcr", "FinInstnId", "BIC"]]) {
-        match Bic::parse(bic) {
-            Ok(bic) => account.bic = Some(bic),
-            Err(_) => recorder.report(DiagnosticKind::InvalidAccount, Some(node.line), format!("{path}/Acct/Svcr")),
-        }
+    if let Some(servicer) = node.child("Svcr") {
+        parties::bank(account, servicer, &format!("{path}/Acct/Svcr"), recorder);
     }
     if let Some(currency) = node.value_at(&["Ccy"]) {
         match Currency::new(currency) {
@@ -88,7 +87,49 @@ fn balance(node: &Node, recorder: &mut Recorder) -> Option<Balance> {
         }
         day
     });
-    Some(Balance { kind: kind(node, recorder), amount, date })
+    Some(Balance {
+        kind: kind(node, recorder),
+        amount,
+        date,
+        date_time: node.at(&["Dt", "DtTm"]).and_then(values::date_time),
+        credit_lines: node.children("CdtLine").map(|line| credit_line(line, recorder)).collect(),
+    })
+}
+
+/// `CdtLine`; version 02 has only `Incl` and `Amt`.
+fn credit_line(node: &Node, recorder: &mut Recorder) -> CreditLine {
+    let path = "Bal/CdtLine";
+    CreditLine {
+        included: node.value_at(&["Incl"]).and_then(boolean).unwrap_or(false),
+        kind: code_or_term(node, "Tp"),
+        amount: read(node, "Amt", values::amount, (DiagnosticKind::InvalidAmount, path), recorder),
+        date: read(node, "Dt", values::date_choice, (DiagnosticKind::InvalidDate, path), recorder),
+    }
+}
+
+/// `TxsSummry`: the totals of the entries, of the credits and of the
+/// debits. The net sum is an element of its own in version 08, two
+/// elements in version 02. The totals per transaction code follow from the
+/// entries and are left out.
+fn summary(node: &Node) -> Option<Summary> {
+    let totals = |name: &str| {
+        let totals = node.child(name)?;
+        let count = totals.value_at(&["NbOfNtries"]).and_then(|count| count.parse().ok());
+        let totals = Totals { count, sum: totals.child("Sum").and_then(number) };
+        (totals != Totals::default()).then_some(totals)
+    };
+    let net = node.child("TtlNtries").and_then(|all| {
+        let (amount, indicated) = match all.child("TtlNetNtry") {
+            Some(net) => (net.child("Amt")?, net),
+            None => (all.child("TtlNetNtryAmt")?, all),
+        };
+        let amount = number(amount)?;
+        let debit = values::debit(indicated.value_at(&["CdtDbtInd"])?)?;
+        Some(if debit { amount.negated() } else { amount })
+    });
+    let summary =
+        Summary { all: totals("TtlNtries"), credits: totals("TtlCdtNtries"), debits: totals("TtlDbtNtries"), net };
+    (summary != Summary::default()).then_some(summary)
 }
 
 /// The kind of a balance from its type code ([DK 7.1.5]: OPBD, CLBD, CLAV,

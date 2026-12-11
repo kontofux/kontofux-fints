@@ -58,3 +58,35 @@ fn sums_that_do_not_match_the_entries_are_reported() {
     assert_eq!(read.value[0].entries().len(), 2);
     assert!(has_at(&read.diagnostics, DiagnosticKind::Inconsistent, ":90D:"));
 }
+
+#[test]
+fn the_sums_and_the_creation_time_are_the_report_s() {
+    // [DK 8.3.2] :13D: creation date, time and difference to UTC; :90D:,
+    // :90C: number, currency and total.
+    let read = read(&vector("mt942/interim.sta"));
+    let report = &read.value[0];
+    let created = report.created_at().unwrap();
+    assert_eq!((created.local().to_string().as_str(), created.utc_offset_minutes()), ("2026-11-18T11:45:00", Some(60)));
+    let summary = report.summary().unwrap();
+    let cents = |totals: Option<kontofux_fints_formats::Totals>| {
+        totals.map(|totals| (totals.count(), totals.sum().and_then(|sum| sum.to_minor_units(2))))
+    };
+    assert_eq!(cents(summary.debits()), Some((Some(1), Some(2_050))));
+    assert_eq!(cents(summary.credits()), Some((Some(1), Some(15_534))));
+    assert_eq!((summary.all(), summary.net()), (None, None));
+}
+
+#[test]
+fn a_sum_in_another_currency_is_not_given_as_the_account_s() {
+    let document = variant("mt942/interim.sta", ":90C:1EUR155,34", ":90C:1USD155,34");
+    let report = &read(&document).value[0];
+    let credits = report.summary().unwrap().credits().unwrap();
+    assert_eq!((credits.count(), credits.sum()), (Some(1), None));
+}
+
+#[test]
+fn a_creation_time_that_is_not_one_is_reported() {
+    let read = read(&variant("mt942/interim.sta", "2611181145+0100", "2611182545+0100"));
+    assert!(read.value[0].created_at().is_none());
+    assert!(has_at(&read.diagnostics, DiagnosticKind::InvalidDate, ":13D:"));
+}

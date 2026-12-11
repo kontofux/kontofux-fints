@@ -2,10 +2,11 @@
 //! transactions ([DK 7.1.6], [DK 7.4], [DK 7.5]).
 
 use super::details::{self, Booking};
-use super::values::{self, ENTRY, ENTRY_DETAILS};
+use super::values::{self, ENTRY, ENTRY_DETAILS, text};
 use super::{Context, Kind};
+use super::{amounts, raw};
 use crate::diag::{DiagnosticKind, Recorder, Unreadable};
-use crate::model::{Batch, Entry, EntryStatus, TransactionDetails};
+use crate::model::{Batch, Entry, EntryStatus, MoreEntry, TransactionDetails, boxed};
 use crate::types::{Amount, Decimal};
 use crate::xml::{Node, report_unknown};
 
@@ -16,7 +17,10 @@ pub(super) fn entry(node: &Node, context: &Context<'_>, recorder: &mut Recorder)
     let debit = node.value_at(&["CdtDbtInd"]).and_then(values::debit);
     let amount = node.child("Amt").and_then(values::amount).zip(debit);
     let Some((amount, debit)) = amount.and_then(|(amount, debit)| Some((values::signed(amount, debit)?, debit))) else {
-        return Err(recorder.unreadable(DiagnosticKind::InvalidAmount, Some(node.line), "Ntry/Amt"));
+        let mut unreadable = recorder.unreadable(DiagnosticKind::InvalidAmount, Some(node.line), "Ntry/Amt");
+        let max = recorder.max_content();
+        unreadable.add_content(&raw::xml(node, max), max);
+        return Err(unreadable);
     };
     let mut code = values::transaction_code(node.child("BkTxCd"));
     code.booking_text = node.value_at(&["AddtlNtryInf"]).map(str::to_owned);
@@ -45,7 +49,25 @@ pub(super) fn entry(node: &Node, context: &Context<'_>, recorder: &mut Recorder)
         batch,
         statement_date: None,
         transactions,
+        more: boxed(more(node, recorder)),
     })
+}
+
+/// What few banks say about the entry as a whole ([DK 7.1.6]).
+fn more(node: &Node, recorder: &mut Recorder) -> MoreEntry {
+    let (charges, charge_records) = amounts::charges(node, "Ntry", recorder);
+    let (interest_total, interest) = amounts::interest(node, "Ntry", recorder);
+    MoreEntry {
+        // A date that is not one is reported with the booking date.
+        booked_at: node.at(&["BookgDt", "DtTm"]).and_then(values::date_time),
+        amounts: amounts::amount_details(node, "Ntry", recorder).map(Box::new),
+        charges,
+        charge_records,
+        interest,
+        interest_total,
+        card: details::card(node, "Ntry", recorder),
+        details_message_id: text(node, &["AddtlInfInd", "MsgId"]),
+    }
 }
 
 /// `RvslInd`: `true` (or `1`, the other spelling of an XML boolean).

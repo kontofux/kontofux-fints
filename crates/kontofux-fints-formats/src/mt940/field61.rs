@@ -31,6 +31,8 @@ pub(super) struct Field61 {
     pub bank_reference: Option<String>,
     pub original_amount: Option<Amount>,
     pub charges: Option<Amount>,
+    /// What the further information says besides the two amounts.
+    pub further: Option<String>,
     /// What the field deviates in, for the diagnostics.
     pub deviations: Deviations,
 }
@@ -87,7 +89,7 @@ pub(super) fn parse(lines: &[&str]) -> Result<Field61, Problem> {
     let amount = if debit { amount.negated() } else { amount };
     let (swift, references) = (rest.get(..4), rest.get(4..).unwrap_or(""));
     let (customer, bank) = references.split_once("//").unwrap_or((references, ""));
-    let further = further_information(lines.get(1).copied().unwrap_or(""));
+    let further = further_information(&lines.get(1..).unwrap_or_default().join("\n"));
     deviations.form = further.split_currency;
     deviations.comma = without_comma;
     Ok(Field61 {
@@ -100,6 +102,7 @@ pub(super) fn parse(lines: &[&str]) -> Result<Field61, Problem> {
         bank_reference: non_empty(bank),
         original_amount: further.original,
         charges: further.charges,
+        further: further.text,
         deviations,
     })
 }
@@ -132,23 +135,28 @@ fn non_empty(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.to_owned())
 }
 
-/// The original amount and the charges of the further information.
+/// The original amount and the charges of the further information, and the
+/// rest of it.
 #[derive(Debug, Default)]
-struct Further {
-    original: Option<Amount>,
-    charges: Option<Amount>,
+pub(super) struct Further {
+    pub original: Option<Amount>,
+    pub charges: Option<Amount>,
+    /// What is neither, as the bank wrote it.
+    text: Option<String>,
     /// Whether a `/` separated a currency from its amount.
     split_currency: bool,
 }
 
 /// `/OCMT/EUR20,50/` and `/CHGS/EUR3,00/`, in any order; also with a `/`
 /// between currency and amount (`/CHGS/EUR/1,50/`). Values that cannot be
-/// read are absent.
-fn further_information(line: &str) -> Further {
-    let mut parts = line.trim().split('/');
+/// read are absent and left in the text.
+pub(super) fn further_information(text: &str) -> Further {
+    let mut parts = text.trim().split('/');
     let mut further = Further::default();
+    let mut rest: Vec<&str> = Vec::new();
     while let Some(part) = parts.next() {
         if part != "OCMT" && part != "CHGS" {
+            rest.push(part);
             continue;
         }
         let value = parts.next().unwrap_or("");
@@ -162,12 +170,17 @@ fn further_information(line: &str) -> Further {
                 money = joined;
             }
         }
+        if money.is_none() {
+            rest.extend([part, value]);
+        }
         if part == "OCMT" {
             further.original = money;
         } else {
             further.charges = money;
         }
     }
+    let rest: Vec<&str> = rest.into_iter().filter(|part| !part.trim().is_empty()).collect();
+    further.text = non_empty(&rest.join("/"));
     further
 }
 
@@ -203,6 +216,15 @@ mod tests {
         for none in ["2611181118C1,00NTRFNONREF", "2611181118C1,00NTRFKREF+//X", "2611181118C1,00NTRF"] {
             assert_eq!(parse(&[none]).unwrap().customer_reference, None, "{none}");
         }
+    }
+
+    #[test]
+    fn the_rest_of_the_further_information_is_kept() {
+        let further = |line: &str| parse(&["2611181118D1,00NTRFNONREF", line]).unwrap().further;
+        assert_eq!(further("/OCMT/EUR20,50//CHGS/EUR3,00/"), None);
+        assert_eq!(further("Filiale 12/3").as_deref(), Some("Filiale 12/3"));
+        assert_eq!(further("/OCMT/EUR20,50/Karte 1").as_deref(), Some("Karte 1"));
+        assert_eq!(further("/OCMT/viel/").as_deref(), Some("OCMT/viel"));
     }
 
     #[test]

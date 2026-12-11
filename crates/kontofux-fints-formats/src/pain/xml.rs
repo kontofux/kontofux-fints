@@ -110,7 +110,7 @@ pub(crate) fn format_cents(cents: i64) -> String {
 
 /// Escapes what XML requires in text and attribute values. The character
 /// sets of the writers leave only `&` to escape; `'` is written as it is.
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
         match character {

@@ -34,7 +34,7 @@ payload types of the [`kontofux-fints`](https://github.com/kontofux/kontofux-fin
 | `pain001` | ISO 20022 pain.001 (001.001.09, 001.001.03, 001.003.03), with ultimate parties; read also 001.002.03 (the documents banks list held orders with) | write, read | implemented |
 | `pain002` | ISO 20022 pain.002 (001.001.10, 001.001.03), including Verification of Payee | read | implemented |
 | `pain008` | ISO 20022 pain.008 (008.001.08, 008.001.02): CORE and B2B, every sequence type, amended mandates, the debtor's address outside the EU/EEA, creditor identifier with its check digits | write | implemented; shares the pain.001 infrastructure |
-| `model` | `Statement`, `Balance`, `Entry` (with `Batch`), `TransactionDetails`, `Party`, `References`, `Remittance`, `TransactionCode`; the flat view `Transaction` | – | types |
+| `model` | `Statement`, `Balance`, `Entry` (with `Batch`), `TransactionDetails`, `Party`, `References`, `Remittance`, `TransactionCode` and the types of their less common parts (`Charge`, `ExchangeRate`, `StructuredRemittance`, `Card`, …); the flat view `Transaction` | – | types |
 | `types`, `charset`, `iso20022`, `detect` | values, character set, schema names, detection | – | implemented |
 
 The statement model has two levels, as camt has them: an `Entry` is what
@@ -43,6 +43,18 @@ the `Batch` it books), and its `TransactionDetails` are the transactions it
 consists of (references, counterparty, remittance). A single booking has
 one, an itemised batch booking one per transaction; MT940 entries always
 have one. `Statement::transactions` is the flat view.
+
+Beyond the fields every bank fills, the model gives what the formats say
+and few banks do, absent where a document does not have it: exchange rates,
+charges and interest one by one, the dates of a payment, references of every
+kind, structured remittance information, addresses and bank names, the card
+and terminal of a card payment, the bank's words for a return, the
+account's own ultimate party, the period, totals, interest conditions and
+credit lines of a statement. A card number is masked when it is read, and
+what authorises a card payment is not read at all. What has no place in the
+model is not lost without a trace: unknown or contradicting parts of `:86:`
+are `TransactionDetails::other_fields`, the text of an entry that cannot be
+read is `Unreadable::content`. Both are personal data like the rest.
 
 The securities messages share the SWIFT syntax of MT940 (a private module
 `swift`: decoding, lexing into messages and fields, the number format `d`,

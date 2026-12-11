@@ -117,7 +117,12 @@ pub use crate::diag::{
     Diagnostic, DiagnosticKind, Limits, Location, Read, ReadError, Severity, Unreadable, WriteError,
 };
 pub use crate::model::{
-    Balance, BalanceKind, Batch, Entry, EntryStatus, Party, References, Remittance, Statement, Transaction,
-    TransactionCode, TransactionDetails,
+    Address, AmountDetails, AmountKind, Balance, BalanceKind, Batch, Card, Charge, ChargeBearer, CreditLine, DateTime,
+    DocumentAmount, DocumentAmountKind, Entry, EntryStatus, ExchangeRate, Interest, InterestRate, NamedAmount,
+    OtherField, OtherReference, Party, References, ReferredDocument, Remittance, ReturnDetails, Statement,
+    StructuredRemittance, Summary, Tax, TimeRange, Totals, Transaction, TransactionCode, TransactionDates,
+    TransactionDetails,
 };
-pub use crate::types::{Amount, BankCode, Bic, Currency, Date, Decimal, Iban, InvalidReason, InvalidValue};
+pub use crate::types::{
+    Amount, BankCode, Bic, Currency, Date, Decimal, Iban, InvalidReason, InvalidValue, Time, Timestamp,
+};

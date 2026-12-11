@@ -7,7 +7,7 @@ use super::field86::{self, Field86};
 use super::sums::{self, Sum};
 use super::values::{self, BalanceValue};
 use crate::diag::{DiagnosticKind, Location, ReadError, Recorder, Unreadable};
-use crate::model::{Balance, BalanceKind, EntryStatus, Party, Statement, check};
+use crate::model::{Balance, BalanceKind, DateTime, EntryStatus, MoreStatement, Party, Statement, check};
 use crate::swift::EntryCount;
 use crate::swift::lexer::{Field, Message};
 use crate::swift::text::is_allowed;
@@ -48,6 +48,7 @@ struct Builder<'a> {
     unreadable: Vec<Unreadable>,
     information: Vec<String>,
     interim_report: bool,
+    created_at: Option<DateTime>,
     floor_currency: Option<Currency>,
     sums: Vec<Sum<'a>>,
     current: Current,
@@ -112,7 +113,13 @@ impl<'a> Builder<'a> {
         let first = field.first().trim();
         match field.tag {
             ":20:" => self.id = Some(first.to_owned()).filter(|id| !id.is_empty()),
-            ":13:" | ":13D:" => self.interim_report = true,
+            ":13:" | ":13D:" => {
+                self.interim_report = true;
+                self.created_at = values::date_time(first);
+                if self.created_at.is_none() {
+                    recorder.report(DiagnosticKind::InvalidDate, Some(field.line), field.tag);
+                }
+            }
             ":25:" | ":25P:" => self.account = Some(account(first, field.line, recorder)),
             ":28:" | ":28C:" => self.sequence = Some(first.to_owned()).filter(|sequence| !sequence.is_empty()),
             ":34F:" => {
@@ -170,7 +177,9 @@ impl<'a> Builder<'a> {
                     Problem::Amount => DiagnosticKind::InvalidAmount,
                     Problem::Structure => DiagnosticKind::Structure,
                 };
-                self.unreadable.push(recorder.unreadable(reason, Some(field.line), field.tag));
+                let mut unreadable = recorder.unreadable(reason, Some(field.line), field.tag);
+                unreadable.add_content(&written(field), recorder.max_content());
+                self.unreadable.push(unreadable);
                 self.current = Current::Unreadable;
             }
         }
@@ -190,7 +199,11 @@ impl<'a> Builder<'a> {
                 }
                 None => pending.details = Some(field.clone()),
             },
-            (Current::Unreadable, _) => {}
+            (Current::Unreadable, _) => {
+                if let Some(unreadable) = self.unreadable.last_mut() {
+                    unreadable.add_content(&written(field), recorder.max_content());
+                }
+            }
             _ => {
                 let lines = field.lines.iter().map(|line| line.trim()).filter(|line| !line.is_empty());
                 self.information.extend(lines.map(str::to_owned));
@@ -237,6 +250,11 @@ impl<'a> Builder<'a> {
             entries,
             unreadable: self.unreadable,
             additional_information: (!self.information.is_empty()).then(|| self.information.join("\n")),
+            more: MoreStatement {
+                created_at: self.created_at,
+                summary: sums::summary(&self.sums, currency),
+                ..MoreStatement::default()
+            },
         };
         sums::check(&self.sums, &statement, recorder);
         if check::balances_add_up(&statement) == Some(false) {
@@ -256,7 +274,18 @@ fn statement_date(balances: &[BalanceValue]) -> Option<crate::types::Date> {
 }
 
 fn balance(value: BalanceValue) -> Balance {
-    Balance { kind: value.kind, amount: value.amount, date: value.date.flatten().map(|(date, _)| date) }
+    Balance {
+        kind: value.kind,
+        amount: value.amount,
+        date: value.date.flatten().map(|(date, _)| date),
+        date_time: None,
+        credit_lines: Vec::new(),
+    }
+}
+
+/// `field` as the bank wrote it, its tag before its lines.
+fn written(field: &Field<'_>) -> String {
+    format!("{}{}", field.tag, field.joined("\n"))
 }
 
 /// `:25:`: "BLZ/German account number or BIC/German account number or

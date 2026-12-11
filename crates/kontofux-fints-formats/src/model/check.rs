@@ -24,7 +24,7 @@ pub(crate) fn balances_add_up(statement: &Statement) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Balance, Entry, Party, TransactionCode};
+    use crate::model::{Balance, Entry, TransactionCode};
     use crate::types::{Amount, Currency, Decimal};
 
     fn money(cents: i64) -> Amount {
@@ -32,7 +32,8 @@ mod tests {
     }
 
     fn statement(opening: i64, entries: &[(i64, EntryStatus)], closing: i64) -> Statement {
-        let balance = |kind, cents| Balance { kind, amount: money(cents), date: None };
+        let balance =
+            |kind, cents| Balance { kind, amount: money(cents), date: None, date_time: None, credit_lines: Vec::new() };
         let entry = |&(cents, status): &(i64, EntryStatus)| Entry {
             status,
             booking_date: None,
@@ -45,16 +46,13 @@ mod tests {
             batch: None,
             statement_date: None,
             transactions: Vec::new(),
+            more: None,
         };
         Statement {
-            id: None,
-            sequence: None,
-            account: Party::default(),
             currency: Some(Currency::EUR),
             balances: vec![balance(BalanceKind::Opening, opening), balance(BalanceKind::Closing, closing)],
             entries: entries.iter().map(entry).collect(),
-            unreadable: Vec::new(),
-            additional_information: None,
+            ..Statement::empty()
         }
     }
 

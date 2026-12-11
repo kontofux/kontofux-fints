@@ -31,6 +31,10 @@ fn statements_within(result: Result<Read<Vec<Statement>>, ReadError>, limits: &L
     assert!(entries <= limits.max_entries, "entries beyond the limit");
     for statement in &read.value {
         assert!(statement.transactions().count() >= statement.entries().len(), "the flat view drops an entry");
+        for unreadable in statement.unreadable() {
+            let content = unreadable.content().map_or(0, str::len);
+            assert!(content <= limits.max_text_len, "more of an unreadable entry than the limit");
+        }
     }
     true
 }

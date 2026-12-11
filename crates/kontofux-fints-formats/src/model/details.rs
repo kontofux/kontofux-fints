@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use super::Party;
+use super::{MoreDetails, Party, StructuredRemittance};
 use crate::types::Amount;
 
 /// What kind of transaction an entry is, in the codes of the formats.
@@ -30,9 +30,29 @@ pub struct TransactionCode {
 impl TransactionCode {
     /// The ISO 20022 bank transaction code: domain, family and sub-family
     /// (`PMNT`, `RCDT`, `ESCT` is a received SEPA credit transfer). camt
-    /// only.
+    /// only. `None` unless all three are there; [`TransactionCode::domain`],
+    /// [`TransactionCode::family`] and [`TransactionCode::sub_family`] give
+    /// what is.
     pub fn iso(&self) -> Option<(&str, &str, &str)> {
         Some((self.domain.as_deref()?, self.family.as_deref()?, self.sub_family.as_deref()?))
+    }
+
+    /// The domain of the ISO 20022 code (`Domn/Cd`), for example `PMNT`
+    /// for payments.
+    pub fn domain(&self) -> Option<&str> {
+        self.domain.as_deref()
+    }
+
+    /// The family within the domain (`Fmly/Cd`), for example `RCDT` for
+    /// received credit transfers.
+    pub fn family(&self) -> Option<&str> {
+        self.family.as_deref()
+    }
+
+    /// The sub-family within the family (`SubFmlyCd`), for example `ESCT`
+    /// for SEPA credit transfers.
+    pub fn sub_family(&self) -> Option<&str> {
+        self.sub_family.as_deref()
     }
 
     /// The proprietary code of camt (`BkTxCd/Prtry/Cd`), as the bank sent
@@ -101,6 +121,47 @@ pub struct References {
     pub(crate) instruction_id: Option<String>,
     pub(crate) customer: Option<String>,
     pub(crate) bank: Option<String>,
+    pub(crate) more: Option<Box<MoreReferences>>,
+}
+
+/// The references few transactions have.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub(crate) struct MoreReferences {
+    pub message_id: Option<String>,
+    pub transaction_id: Option<String>,
+    pub uetr: Option<String>,
+    pub cheque_number: Option<String>,
+    pub clearing_system: Option<String>,
+    pub originator_id: Option<String>,
+    pub others: Vec<OtherReference>,
+}
+
+/// A reference under a name of the bank's own, or one of those only
+/// securities transactions have ([`References::others`]).
+#[derive(Clone, PartialEq, Eq)]
+pub struct OtherReference {
+    pub(crate) name: String,
+    pub(crate) value: String,
+}
+
+impl OtherReference {
+    /// What the reference is: the bank's name for it (`Prtry/Tp`), or the
+    /// element it comes from (`AcctSvcrTxId`).
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The reference.
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+}
+
+impl fmt::Debug for OtherReference {
+    /// References identify payments and people: the name only.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OtherReference").finish_non_exhaustive()
+    }
 }
 
 impl References {
@@ -144,6 +205,52 @@ impl References {
     pub fn bank(&self) -> Option<&str> {
         self.bank.as_deref()
     }
+
+    /// The message identification of the document the payment was submitted
+    /// in (`Refs/MsgId`, the `MsgId` of a pain message). That of a batch is
+    /// [`Batch::message_id`](super::Batch::message_id). camt only.
+    pub fn message_id(&self) -> Option<&str> {
+        self.more.as_ref()?.message_id.as_deref()
+    }
+
+    /// The reference the first bank gave the payment, unchanged on its way
+    /// (`TxId`). camt only.
+    pub fn transaction_id(&self) -> Option<&str> {
+        self.more.as_ref()?.transaction_id.as_deref()
+    }
+
+    /// The unique end-to-end transaction reference (`UETR`, a UUID), which
+    /// banks use to trace a payment. camt version 08 only.
+    pub fn uetr(&self) -> Option<&str> {
+        self.more.as_ref()?.uetr.as_deref()
+    }
+
+    /// The number of a cheque (`ChqNb`), or the one German banks write into
+    /// the end-to-end identification after `SCHECK-NR. ` (DFÜ agreement
+    /// appendix 3, 7.1.7.1 and 8.2.4).
+    pub fn cheque_number(&self) -> Option<&str> {
+        self.more.as_ref()?.cheque_number.as_deref()
+    }
+
+    /// The reference of the clearing system (`ClrSysRef`). camt only.
+    pub fn clearing_system(&self) -> Option<&str> {
+        self.more.as_ref()?.clearing_system.as_deref()
+    }
+
+    /// The identification code of the debtor (`Dbtr/…/Id/…/Othr/Id`; MT
+    /// `DEBT+`, "Originators Identification Code"): for who ordered a credit
+    /// transfer what [`References::creditor_id`] is for who collects a
+    /// direct debit.
+    pub fn originator_id(&self) -> Option<&str> {
+        self.more.as_ref()?.originator_id.as_deref()
+    }
+
+    /// Further references: those the bank names itself (`Refs/Prtry`) and
+    /// those of securities transactions (`AcctOwnrTxId`, `AcctSvcrTxId`,
+    /// `MktInfrstrctrTxId`, `PrcgId`). camt only.
+    pub fn others(&self) -> &[OtherReference] {
+        self.more.as_ref().map_or(&[], |more| &more.others)
+    }
 }
 
 impl fmt::Debug for References {
@@ -157,6 +264,14 @@ impl fmt::Debug for References {
     }
 }
 
+/// The number of a cheque in an end-to-end identification: German banks
+/// write the constant "SCHECK-NR. " ([DK 8.2.4]; "SCHECK NR. " in [DK
+/// 7.1.7.1]) and the number.
+pub(crate) fn cheque_number(end_to_end_id: &str) -> Option<&str> {
+    let number = ["SCHECK-NR.", "SCHECK NR."].iter().find_map(|constant| end_to_end_id.strip_prefix(constant))?.trim();
+    (!number.is_empty()).then_some(number)
+}
+
 /// The references of a transaction without any, for views that have none.
 pub(super) static NO_REFERENCES: References = References {
     end_to_end_id: None,
@@ -166,6 +281,7 @@ pub(super) static NO_REFERENCES: References = References {
     instruction_id: None,
     customer: None,
     bank: None,
+    more: None,
 };
 
 /// What the payer told the payee: the remittance information.
@@ -174,6 +290,14 @@ pub struct Remittance {
     pub(crate) unstructured: Vec<String>,
     pub(crate) creditor_reference: Option<String>,
     pub(crate) purpose_code: Option<String>,
+    pub(crate) more: Option<Box<MoreRemittance>>,
+}
+
+/// The remittance information few transactions have.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub(crate) struct MoreRemittance {
+    pub purpose_text: Option<String>,
+    pub structured: Vec<StructuredRemittance>,
 }
 
 impl Remittance {
@@ -187,7 +311,8 @@ impl Remittance {
     }
 
     /// The structured creditor reference (`Strd/CdtrRefInf/Ref`), for
-    /// example an ISO 11649 reference starting with `RF`.
+    /// example an ISO 11649 reference starting with `RF`: the first one,
+    /// where [`Remittance::structured`] has several.
     pub fn creditor_reference(&self) -> Option<&str> {
         self.creditor_reference.as_deref()
     }
@@ -197,6 +322,18 @@ impl Remittance {
     pub fn purpose_code(&self) -> Option<&str> {
         self.purpose_code.as_deref()
     }
+
+    /// The purpose in the words of the parties, where they use no code
+    /// (`Purp/Prtry`). camt only.
+    pub fn purpose_text(&self) -> Option<&str> {
+        self.more.as_ref()?.purpose_text.as_deref()
+    }
+
+    /// The structured remittance information (`Strd`), every block of it:
+    /// references, invoices and their amounts. camt only.
+    pub fn structured(&self) -> &[StructuredRemittance] {
+        self.more.as_ref().map_or(&[], |more| &more.structured)
+    }
 }
 
 impl fmt::Debug for Remittance {
@@ -205,6 +342,7 @@ impl fmt::Debug for Remittance {
             .field("unstructured_pieces", &self.unstructured.len())
             .field("has_creditor_reference", &self.creditor_reference.is_some())
             .field("purpose_code", &self.purpose_code)
+            .field("structured_blocks", &self.structured().len())
             .finish()
     }
 }
@@ -212,7 +350,7 @@ impl fmt::Debug for Remittance {
 /// The remittance information of a transaction without any, for views that
 /// have none.
 pub(super) static NO_REMITTANCE: Remittance =
-    Remittance { unstructured: Vec::new(), creditor_reference: None, purpose_code: None };
+    Remittance { unstructured: Vec::new(), creditor_reference: None, purpose_code: None, more: None };
 
 /// One transaction within an [`Entry`](super::Entry): camt `TxDtls`, or
 /// the `:86:` field (with the references and amounts of `:61:` that belong
@@ -232,6 +370,7 @@ pub struct TransactionDetails {
     pub(crate) original_amount: Option<Amount>,
     pub(crate) settlement_amount: Option<Amount>,
     pub(crate) charges: Option<Amount>,
+    pub(crate) more: Option<Box<MoreDetails>>,
 }
 
 impl TransactionDetails {
@@ -259,7 +398,8 @@ impl TransactionDetails {
     }
 
     /// The other side of the transaction: the debtor of a credit, the
-    /// creditor of a debit.
+    /// creditor of a debit. `None` where the bank names only the account's
+    /// own side ([`TransactionDetails::own_party`]).
     pub fn counterparty(&self) -> Option<&Party> {
         self.counterparty.as_ref()
     }
@@ -277,7 +417,8 @@ impl TransactionDetails {
     }
 
     /// The amount in the currency of the order, where it differs from the
-    /// booked amount (`AmtDtls/InstdAmt`; MT `/OCMT/`). Positive.
+    /// booked amount (`AmtDtls/InstdAmt`; MT `/OCMT/` in `:61:` or
+    /// `:86:`, or `OAMT+`, the amount of a returned direct debit). Positive.
     pub fn original_amount(&self) -> Option<Amount> {
         self.original_amount
     }
@@ -291,7 +432,12 @@ impl TransactionDetails {
         self.settlement_amount
     }
 
-    /// Charges that were deducted (`Chrgs`; MT `/CHGS/`). Positive.
+    /// Charges that were deducted (`Chrgs`; MT `/CHGS/` in `:61:` or
+    /// `:86:`, or `COAM+`, the charges of a returned direct debit with the
+    /// interest compensation). Positive. `None` where the bank lists them
+    /// without a total and they cannot be added up: in different
+    /// currencies, or some charged and some paid back
+    /// ([`TransactionDetails::charge_records`]).
     pub fn charges(&self) -> Option<Amount> {
         self.charges
     }

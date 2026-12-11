@@ -1,14 +1,20 @@
 //! The lower level of an entry: one `NtryDtls/TxDtls` as
 //! [`TransactionDetails`] ([DK 7.1.7]).
 
-use super::values::{self, PARTIES, REFERENCES, REMITTANCE, TRANSACTION};
+use super::amounts;
+use super::parties::{self, Side};
+use super::remittance::remittance;
+use super::values::{self, REFERENCES, TRANSACTION, code_or_term, read, text, texts};
 use crate::diag::{DiagnosticKind, Recorder};
-use crate::model::{NOT_PROVIDED, Party, References, Remittance, TransactionDetails};
-use crate::types::{Amount, Bic, Iban};
+use crate::model::{
+    Card, MoreDetails, MoreReferences, NOT_PROVIDED, OtherReference, References, ReturnDetails, TransactionDates,
+    TransactionDetails, boxed, cheque_number, mask,
+};
+use crate::types::{Amount, Iban};
 use crate::xml::{Node, report_unknown};
 
 /// Where the diagnostics of a transaction point.
-const PATH: &str = "Ntry/NtryDtls/TxDtls";
+pub(super) const PATH: &str = "Ntry/NtryDtls/TxDtls";
 
 /// What a transaction takes from its entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,36 +42,35 @@ pub(super) fn details(node: &Node, booking: Booking<'_>, recorder: &mut Recorder
     let returned = node.child("RtrInf").is_some() || code.is_return() || booking.returned;
     let original_debit = debit != (booking.reversal || returned);
     let side = if original_debit { Side::CREDITOR } else { Side::DEBTOR };
+    let sides = parties::sides(node, side, booking.own, recorder);
+    let amounts = amounts::amount_details(node, PATH, recorder);
+    let (charges, charge_records) = amounts::charges(node, PATH, recorder);
+    let (interest_total, interest) = amounts::interest(node, PATH, recorder);
     TransactionDetails {
         amount: amount(node, debit, recorder),
         code,
         references: references(node, recorder),
-        counterparty: node
-            .child("RltdPties")
-            .and_then(|parties| counterparty(node, parties, side, booking.own, recorder)),
+        counterparty: sides.counterparty,
         remittance: remittance(node, recorder),
-        return_reason: node.value_at_any(&[&["RtrInf", "Rsn", "Cd"], &["RtrInf", "Rsn", "Prtry"]]).map(str::to_owned),
-        original_amount: node.at(&["AmtDtls", "InstdAmt", "Amt"]).and_then(values::amount),
-        settlement_amount: node.at(&["AmtDtls", "TxAmt", "Amt"]).and_then(values::amount),
-        charges: node.child("Chrgs").and_then(charges),
+        return_reason: node.child("RtrInf").and_then(|returned| code_or_term(returned, "Rsn")),
+        original_amount: amounts.as_ref().and_then(|amounts| amounts.instructed),
+        settlement_amount: amounts.as_ref().and_then(|amounts| amounts.settlement),
+        charges,
+        more: boxed(MoreDetails {
+            amounts: amounts.filter(|amounts| amounts.exceeds_the_common_two()).map(Box::new),
+            charge_records,
+            interest,
+            interest_total,
+            dates: dates(node, recorder),
+            card: card(node, PATH, recorder),
+            returned: return_details(node),
+            own_party: sides.own.map(Box::new),
+            initiating_party: parties::initiating(node).map(Box::new),
+            local_instrument: code_or_term(node, "LclInstrm"),
+            additional_information: text(node, &["AddtlTxInf"]),
+            other_fields: Vec::new(),
+        }),
     }
-}
-
-/// The party of `side`, unless that is the account owner while the other
-/// side names someone: a statement never presents the account it belongs
-/// to as the counterparty, whatever a bank's coding of a return.
-fn counterparty(node: &Node, parties: &Node, side: Side, own: Option<&Iban>, recorder: &mut Recorder) -> Option<Party> {
-    report_unknown(parties, PARTIES, &format!("{PATH}/RltdPties"), recorder);
-    let agents = node.child("RltdAgts");
-    let chosen = party(parties, agents, side, node.line, recorder);
-    let is_own = |party: &Party| own.is_some() && party.iban.as_ref() == own;
-    if chosen.as_ref().is_some_and(is_own) {
-        let other = party(parties, agents, side.other(), node.line, recorder);
-        if other.is_some() {
-            return other;
-        }
-    }
-    chosen
 }
 
 /// The transaction's own amount in the account's currency, `TxDtls/Amt`
@@ -82,118 +87,105 @@ fn amount(node: &Node, debit: bool, recorder: &mut Recorder) -> Option<Amount> {
     amount
 }
 
+/// `Refs` ([DK 7.1.7.1]), with the identifications of the parties that are
+/// references in the model.
 fn references(node: &Node, recorder: &mut Recorder) -> References {
     let refs = node.child("Refs");
     if let Some(refs) = refs {
         report_unknown(refs, REFERENCES, &format!("{PATH}/Refs"), recorder);
     }
-    let value = |name: &str| refs.and_then(|refs| refs.value_at(&[name])).map(str::to_owned);
+    let value = |name: &str| refs.and_then(|refs| text(refs, &[name]));
+    let parties = node.child("RltdPties");
+    let end_to_end_id = value("EndToEndId").filter(|id| id != NOT_PROVIDED);
+    let proprietary = refs.into_iter().flat_map(|refs| refs.children("Prtry")).filter_map(|reference| {
+        let name = text(reference, &["Tp"]).unwrap_or_default();
+        Some(OtherReference { name, value: text(reference, &["Ref"])? })
+    });
+    let securities = ["AcctOwnrTxId", "AcctSvcrTxId", "MktInfrstrctrTxId", "PrcgId"];
+    let securities = securities.iter().filter_map(|name| {
+        let value = value(name)?;
+        Some(OtherReference { name: (*name).to_owned(), value })
+    });
+    let more = MoreReferences {
+        message_id: value("MsgId").filter(|id| id != NOT_PROVIDED),
+        transaction_id: value("TxId"),
+        uetr: value("UETR"),
+        cheque_number: value("ChqNb").or_else(|| end_to_end_id.as_deref().and_then(cheque_number).map(str::to_owned)),
+        clearing_system: value("ClrSysRef"),
+        originator_id: parties.and_then(|parties| identification(parties, "Dbtr", None)),
+        others: proprietary.chain(securities).collect(),
+    };
     References {
-        end_to_end_id: value("EndToEndId").filter(|id| id != NOT_PROVIDED),
+        end_to_end_id,
         mandate_id: value("MndtId"),
-        creditor_id: node.child("RltdPties").and_then(creditor_id),
+        creditor_id: parties.and_then(|parties| identification(parties, "Cdtr", Some("SEPA"))),
         payment_information_id: value("PmtInfId"),
         instruction_id: value("InstrId"),
         customer: None,
         bank: value("AcctSvcrRef"),
+        more: boxed(more),
     }
 }
 
-/// The creditor identifier: the creditor's private identification of the
-/// scheme `SEPA` ([DK 7.1.7.4]).
-fn creditor_id(parties: &Node) -> Option<String> {
+/// The first identification of `party` (`Id/PrvtId/Othr` or
+/// `Id/OrgId/Othr`), of the scheme `scheme` if given. The creditor
+/// identifier is the creditor's of the scheme `SEPA` ([DK 7.1.7.4]).
+fn identification(parties: &Node, party: &str, scheme: Option<&str>) -> Option<String> {
     let containers: [&[&str]; 4] = [
-        &["Cdtr", "Pty", "Id", "PrvtId"],
-        &["Cdtr", "Id", "PrvtId"],
-        &["Cdtr", "Pty", "Id", "OrgId"],
-        &["Cdtr", "Id", "OrgId"],
+        &[party, "Pty", "Id", "PrvtId"],
+        &[party, "Id", "PrvtId"],
+        &[party, "Pty", "Id", "OrgId"],
+        &[party, "Id", "OrgId"],
     ];
     containers.iter().filter_map(|path| parties.at(path)).flat_map(|id| id.children("Othr")).find_map(|other| {
-        let scheme = other.value_at_any(&[&["SchmeNm", "Prtry"], &["SchmeNm", "Cd"]]);
-        (scheme == Some("SEPA")).then(|| other.value_at(&["Id"]).map(str::to_owned)).flatten()
+        let named = other.value_at_any(&[&["SchmeNm", "Prtry"], &["SchmeNm", "Cd"]]);
+        (scheme.is_none() || scheme == named).then(|| text(other, &["Id"])).flatten()
     })
 }
 
-/// The elements of one side of a payment.
-#[derive(Debug, Clone, Copy)]
-struct Side {
-    party: &'static str,
-    account: &'static str,
-    ultimate: &'static str,
-    agent: &'static str,
+/// `RltdDts` ([DK 7.1.7.7]).
+fn dates(node: &Node, recorder: &mut Recorder) -> Option<Box<TransactionDates>> {
+    let node = node.child("RltdDts")?;
+    let path = format!("{PATH}/RltdDts");
+    let at = (DiagnosticKind::InvalidDate, path.as_str());
+    let dates = TransactionDates {
+        transaction: read(node, "TxDtTm", values::date_time, at, recorder),
+        accepted: read(node, "AccptncDtTm", values::date_time, at, recorder),
+        interbank_settlement: read(node, "IntrBkSttlmDt", values::day, at, recorder),
+        trade: read(node, "TradDt", values::day, at, recorder),
+        contractual_settlement: read(node, "TradActvtyCtrctlSttlmDt", values::day, at, recorder),
+        start: read(node, "StartDt", values::day, at, recorder),
+        end: read(node, "EndDt", values::day, at, recorder),
+    };
+    boxed(dates)
 }
 
-impl Side {
-    const DEBTOR: Self = Self { party: "Dbtr", account: "DbtrAcct", ultimate: "UltmtDbtr", agent: "DbtrAgt" };
-    const CREDITOR: Self = Self { party: "Cdtr", account: "CdtrAcct", ultimate: "UltmtCdtr", agent: "CdtrAgt" };
-
-    fn other(self) -> Self {
-        if self.party == Self::DEBTOR.party { Self::CREDITOR } else { Self::DEBTOR }
-    }
+/// `CardTx` of the element `parent`, which is at `path` ([DK 7.1.7.14]).
+/// The number of the card is masked here, before it is kept anywhere.
+pub(super) fn card(parent: &Node, path: &str, recorder: &mut Recorder) -> Option<Box<Card>> {
+    let node = parent.child("CardTx")?;
+    let payment = node.at(&["Tx", "Indv", "TxId"]);
+    let at = format!("{path}/CardTx/Tx/Indv/TxId");
+    let card = Card {
+        number: node.value_at(&["Card", "PlainCardData", "PAN"]).map(mask),
+        sequence_number: text(node, &["Card", "PlainCardData", "CardSeqNb"]),
+        brand: text(node, &["Card", "CardBrnd", "Id"]),
+        terminal_id: text(node, &["POI", "Id", "Id"]),
+        terminal_name: node.value_at_any(&[&["POI", "Id", "ShrtNm"], &["POI", "SysNm"]]).map(str::to_owned),
+        paid_at: payment
+            .and_then(|id| read(id, "TxDtTm", values::date_time, (DiagnosticKind::InvalidDate, &at), recorder)),
+        reference: payment.and_then(|id| text(id, &["TxRef"])),
+    };
+    boxed(card)
 }
 
-/// One side of the payment as a party: name (version 08 below `Pty`),
-/// account, the BIC of its agent and the name of its ultimate party.
-fn party(parties: &Node, agents: Option<&Node>, side: Side, line: u32, recorder: &mut Recorder) -> Option<Party> {
-    let name = |element: &str| parties.value_at_any(&[&[element, "Pty", "Nm"], &[element, "Nm"]]).map(str::to_owned);
-    let mut party = Party { name: name(side.party), ultimate_name: name(side.ultimate), ..Party::default() };
-    if let Some(account) = parties.child(side.account) {
-        if let Some(iban) = account.value_at(&["Id", "IBAN"]) {
-            match Iban::parse(iban) {
-                Ok(iban) => party.iban = Some(iban),
-                Err(_) => recorder.report(
-                    DiagnosticKind::InvalidAccount,
-                    Some(line),
-                    format!("{PATH}/RltdPties/{}", side.account),
-                ),
-            }
-        }
-        party.account_number = account.value_at(&["Id", "Othr", "Id"]).map(str::to_owned);
-    }
-    let bic = agents.and_then(|agents| {
-        agents.value_at_any(&[&[side.agent, "FinInstnId", "BICFI"], &[side.agent, "FinInstnId", "BIC"]])
-    });
-    if let Some(bic) = bic {
-        match Bic::parse(bic) {
-            Ok(bic) => party.bic = Some(bic),
-            Err(_) => {
-                recorder.report(DiagnosticKind::InvalidAccount, Some(line), format!("{PATH}/RltdAgts/{}", side.agent))
-            }
-        }
-    }
-    (party != Party::default()).then_some(party)
-}
-
-/// `RmtInf/Ustrd` (every one), `RmtInf/Strd/CdtrRefInf/Ref` and `Purp/Cd`.
-fn remittance(node: &Node, recorder: &mut Recorder) -> Remittance {
-    let information = node.child("RmtInf");
-    if let Some(information) = information {
-        report_unknown(information, REMITTANCE, &format!("{PATH}/RmtInf"), recorder);
-    }
-    Remittance {
-        unstructured: information
-            .map(|information| information.children("Ustrd").filter_map(Node::value).map(str::to_owned).collect())
-            .unwrap_or_default(),
-        creditor_reference: information
-            .and_then(|information| {
-                information.children("Strd").find_map(|structured| structured.value_at(&["CdtrRefInf", "Ref"]))
-            })
-            .map(str::to_owned),
-        purpose_code: node.value_at(&["Purp", "Cd"]).map(str::to_owned),
-    }
-}
-
-/// The charges: their total (`TtlChrgsAndTaxAmt`), or the sum of their
-/// records where the total is missing ([DK 7.1.8.3]). Positive.
-fn charges(node: &Node) -> Option<Amount> {
-    if let Some(total) = node.child("TtlChrgsAndTaxAmt") {
-        return values::amount(total);
-    }
-    let mut records = node.children("Rcrd").filter_map(|record| record.child("Amt")).map(values::amount);
-    let first = records.next()??;
-    records.try_fold(first, |sum, amount| {
-        let amount = amount?;
-        (amount.currency == sum.currency).then_some(())?;
-        Some(Amount { value: sum.value.checked_add(amount.value)?, currency: sum.currency })
-    })
+/// What `RtrInf` says besides the reason ([DK 7.1.7.12]).
+fn return_details(node: &Node) -> Option<Box<ReturnDetails>> {
+    let node = node.child("RtrInf")?;
+    let details = ReturnDetails {
+        information: texts(node, "AddtlInf"),
+        original_code: node.child("OrgnlBkTxCd").map(|code| values::transaction_code(Some(code))),
+        originator: text(node, &["Orgtr", "Nm"]),
+    };
+    boxed(details)
 }

@@ -88,6 +88,7 @@ fn an_iban_with_wrong_check_digits_is_reported_and_absent() {
     let read = read_bytes(&document).unwrap();
     let debtor = single(entry(&read.value[0], 0)).counterparty().unwrap();
     assert_eq!((debtor.iban(), debtor.name()), (None, Some("Erika Mustermann")));
+    assert_eq!(debtor.account_number(), Some("DE00123456780000000001"));
     assert!(has(&read.diagnostics, DiagnosticKind::InvalidAccount));
 }
 

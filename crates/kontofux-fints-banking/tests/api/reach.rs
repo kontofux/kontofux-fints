@@ -104,6 +104,15 @@ fn every_type_the_stable_calls_name_is_reachable_through_the_facade() {
     reachable::<(Box<dyn facade::client::DynStore>, Box<dyn facade::client::DynTransport>)>();
     reachable::<(facade::statement::InvalidCharacter, facade::statement::LimitKind)>();
     reachable::<(facade::statement::Schema, facade::statement::Message)>();
+    reachable::<(facade::statement::Address, facade::statement::Card, facade::statement::CreditLine)>();
+    reachable::<(facade::statement::AmountDetails, facade::statement::AmountKind, facade::statement::NamedAmount)>();
+    reachable::<(facade::statement::Charge, facade::statement::ChargeBearer, facade::statement::Tax)>();
+    reachable::<(facade::statement::ExchangeRate, facade::statement::Interest, facade::statement::InterestRate)>();
+    reachable::<(facade::statement::DateTime, facade::statement::TimeRange, facade::statement::TransactionDates)>();
+    reachable::<(facade::statement::StructuredRemittance, facade::statement::ReferredDocument)>();
+    reachable::<(facade::statement::DocumentAmount, facade::statement::DocumentAmountKind)>();
+    reachable::<(facade::statement::OtherField, facade::statement::OtherReference)>();
+    reachable::<(facade::statement::ReturnDetails, facade::statement::Summary, facade::statement::Totals)>();
     // Operations of `execute` and their outputs.
     reachable::<(facade::ops::OperationKind, facade::ops::StatementPage, facade::ops::Booked)>();
     reachable::<(facade::ops::DepotStatementPage, facade::ops::DepotTransactionsPage, facade::ops::PriceQuality)>();

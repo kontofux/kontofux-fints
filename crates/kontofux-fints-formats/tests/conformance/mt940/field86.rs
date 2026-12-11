@@ -164,14 +164,14 @@ fn the_remittance_continues_from_subfield_29_into_60() {
 }
 
 #[test]
-fn abwe_ends_the_remittance_and_is_not_kept() {
+fn abwe_of_a_charged_direct_debit_is_the_owner_s_reference_party() {
     // [DK 8.2.4]: ABWE+ (the payee's reference party of a credit transfer,
-    // the payer's of a direct debit) starts a subfield of its own; the
-    // reader recognises it and does not keep it (reader contract).
+    // the payer's of a direct debit) starts a subfield of its own.
     let statement = only(SEPA_DETAILS);
     let debit = details(entry(&statement, 0));
     assert!(debit.remittance().unstructured().iter().all(|piece| !piece.contains("Erika")));
     assert_eq!(debit.counterparty().and_then(|party| party.ultimate_name()), None);
+    assert_eq!(debit.own_party().and_then(|party| party.ultimate_name()), Some("Erika Mustermann"));
 }
 
 #[test]
@@ -212,12 +212,14 @@ fn abwe_of_an_outgoing_transfer_is_the_payee_s_ultimate_party() {
 }
 
 #[test]
-fn abwa_of_an_outgoing_transfer_is_the_owner_s_and_not_kept() {
+fn abwa_of_an_outgoing_transfer_is_the_owner_s() {
     // [DK 8.2.4]: ABWA+ "payer's/debtor's reference party (in the case of a
-    // credit transfer (CT-AT08)": the account owner's side, which the model
-    // has no place for.
+    // credit transfer (CT-AT08)": the account owner's side.
     let document = variant("mt940/two_days.sta", "?22SVWZ+Rechnung 77", "?22SVWZ+Rechnung 77?23ABWA+Max Holding");
     assert_eq!(ultimate_of_first(&document), None);
+    let statement = read_bytes(&document).unwrap().value.remove(0);
+    let own = details(entry(&statement, 0)).own_party();
+    assert_eq!(own.and_then(|party| party.ultimate_name()), Some("Max Holding"));
 }
 
 #[test]
