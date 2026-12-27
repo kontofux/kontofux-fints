@@ -175,14 +175,14 @@ now is gone; `pending_list()` says why:
 
 | `PendingList` | Meaning | A pending transaction kept from before that is missing now |
 |---|---|---|
-| `InStatement` | the statement named them; or its pending document names none, and the list cannot be asked for (not offered, not permitted, only with a TAN) | is gone |
+| `InStatement` | the statement named them; or its pending document names none, and the bank does not give its list (not offered, not permitted, only with a TAN, or refused for reasons of its own: `pending_feedback()`) | is gone |
 | `Listed` | the bank's list; also "asked, none there" | is gone |
 | `NotOffered` | the bank has no list, and its answer named none | as with `transactions`: the application's own rule |
 | `NotRequested` | the call was `transactions`, and its answer named none | the same |
 | `NotPermitted` | the bank has the list, not for this account | stays |
 | `TanRequired` | the bank may ask for a TAN or an approval with it: it was not asked | stays; `pending_transactions` asks |
 | `Incomplete` | what could be read is there | stays |
-| `Failed` | refused, lost or unreadable | stays; look at `remedy()` and `dialog()` |
+| `Failed` | lost, unreadable or refused; where the statement's document names none, a refusal only if it ended the dialog or is about the login | stays; look at `remedy()` and `dialog()` |
 
 `pending_is_complete()` is never `true` for a period that ends in the past: what was booked since is
 not in such an answer. A bank sends "sämtliche Vormerkposten des Tages" [Messages C.2.1.1.5] and may
@@ -192,9 +192,13 @@ No failure of the list is an error of the call: the transactions are there, and 
 codes on the list are in `pending_feedback()`, not among those of the reply. A failure can have
 ended the dialog all the same: check `is_logged_in()` after each account, log in again for the
 rest, and call `transactions` instead for the remainder of the session, or the same answer may end
-every dialog. A PIN the bank refused with the list must not be sent again. The list is never asked for in a way that could make the bank ask the user:
-`HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too, so a bank that would have given it
-without a TAN is left out as well, until the application calls `pending_transactions`.
+every dialog. A PIN the bank refused with the list must not be sent again. The list is never asked
+for in a way that could make the bank ask the user: `HIPINS` "TAN erforderlich" `J` covers a bank's
+exemptions too, so a bank that would have given it without a TAN is left out as well, until the
+application calls `pending_transactions`. Where such a
+bank's statement says "none" (`InStatement`), what the user fetched with a TAN is missing in the next
+`transactions_with_pending`: offer the list wherever `capabilities()` has
+`Service::PendingTransactions`, not only with `TanRequired`.
 
 ```rust
 // The transactions not booked yet, also where the bank names them only

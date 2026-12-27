@@ -83,6 +83,7 @@ both_facades!(
     a_pending_document_of_the_statement_wins,
     a_pending_document_without_entries_does_not_suppress_the_list,
     the_banks_none_stands_where_the_list_cannot_be_asked_for,
+    the_banks_none_stands_where_it_refuses_the_list,
     a_list_that_failed_is_said_also_where_the_statement_named_none,
     entries_for_information_stay_beside_the_list,
     documents_joined_without_a_line_end_keep_their_currency,
@@ -196,14 +197,43 @@ fn the_banks_none_stands_where_the_list_cannot_be_asked_for<F: Flavour>() {
     }
 }
 
+fn the_banks_none_stands_where_it_refuses_the_list<F: Flavour>() {
+    // The bank offers the list and refuses it for this account, every time.
+    for code in [9210, 9010] {
+        let code = ReturnCode::new(code).unwrap();
+        let (_mock, bank, transactions) = fetch::<F>(says_none().reject(VMK, code, "Abgelehnt"));
+
+        assert_eq!((pending(&transactions), transactions.pending_list()), (vec![], &PendingList::InStatement));
+        assert!(transactions.pending_is_complete() && transactions.pending_feedback().contains(code));
+        assert!(bank.is_logged_in());
+        // A statement that said nothing leaves nothing that could stand.
+        let (_mock, _bank, transactions) = fetch::<F>(separate().reject(VMK, code, "Abgelehnt"));
+        failure(&transactions);
+        assert!(!transactions.pending_is_complete() && transactions.pending_feedback().contains(code));
+    }
+}
+
 fn a_list_that_failed_is_said_also_where_the_statement_named_none<F: Flavour>() {
-    let refused = ReturnCode::new(9210).unwrap();
-    let lost = Fault::ConnectionLost(Delivery::Unknown);
-    let banks = [says_none().reject(VMK, refused, "Abgelehnt"), says_none().fault(At::Transaction(VMK), lost)];
-    for scenario in banks {
+    let code = |code| ReturnCode::new(code).unwrap();
+    let fault = |fault| says_none().fault(At::Transaction(VMK), fault);
+    let omitted = [Reshape::Omit(SegmentId::from_static("HIVMK"))];
+    let banks = [
+        // The refusal ended the dialog.
+        (fault(Fault::Refused(code(9010))), DialogFate::Closed),
+        // It is about the login: signature, PIN, a lock, the TAN method.
+        (says_none().reject(VMK, code(9340), "Signatur fehlerhaft"), DialogFate::Closed),
+        (says_none().reject(VMK, code(9942), "PIN ungültig"), DialogFate::Closed),
+        (says_none().reject(VMK, code(9931), "Teilnehmersperre"), DialogFate::Closed),
+        (says_none().reject(VMK, code(9955), "TAN-Verfahren nicht zugelassen"), DialogFate::Alive),
+        // Lost or unreadable.
+        (fault(Fault::ConnectionLost(Delivery::Unknown)), DialogFate::Unknown),
+        (fault(Fault::ConnectionLost(Delivery::NotSent)), DialogFate::Alive),
+        (says_none().reshape(At::Transaction(VMK), omitted), DialogFate::Closed),
+    ];
+    for (scenario, dialog) in banks {
         let (_mock, _bank, transactions) = fetch::<F>(scenario);
 
-        failure(&transactions);
+        assert_eq!(failure(&transactions).dialog(), dialog, "{:?}", failure(&transactions));
         assert!(!transactions.pending_is_complete());
         assert_eq!(transactions.booked().count(), 3);
     }

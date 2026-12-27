@@ -11,7 +11,7 @@
 use std::fmt;
 
 use kontofux_fints::error::{DialogFate, NotOffered, Remedy};
-use kontofux_fints::feedback::{Diagnostic, Reply, ReturnCode};
+use kontofux_fints::feedback::{Diagnostic, Feedback, Reply, ReturnCode, Scope};
 use kontofux_fints::op::{Collector, PendingTransactions, PendingTransactionsPage, Statement, StatementPage};
 use kontofux_fints::sca::Step;
 use kontofux_fints::state::Account;
@@ -49,9 +49,10 @@ pub enum PendingList {
     ///
     /// Or the pending document names none, and
     /// [`transactions_with_pending`](crate::blocking::Bank::transactions_with_pending)
-    /// could not ask for the list: the bank does not offer or permit it, or
-    /// may want a TAN for it. The bank did say "none" then. Where it answers
-    /// so and the user misses transactions,
+    /// did not get the list: the bank does not offer or permit it, may want
+    /// a TAN for it, or refused the request for reasons of its own (its codes
+    /// are [`Transactions::pending_feedback`]). The bank did say "none"
+    /// then. Where it answers so and the user misses transactions,
     /// [`pending_transactions`](crate::blocking::Bank::pending_transactions)
     /// can still ask. (Of a period that ends in the past such a document says
     /// nothing and does not count.)
@@ -92,6 +93,10 @@ pub enum PendingList {
     TanRequired,
     /// The list was asked for and did not come: a refusal, a lost
     /// connection, an answer that cannot be read. Nothing of it is here.
+    ///
+    /// Where the statement's pending document named none, a refusal is this
+    /// only if it ended the dialog or is about the login; any other one
+    /// leaves the statement's word ([`PendingList::InStatement`]).
     Failed(PendingFailure),
 }
 
@@ -126,6 +131,38 @@ impl PendingList {
             }
             _ => Self::Failed(PendingFailure::of(error)),
         }
+    }
+
+    /// Whether the bank does not give the list because of the request
+    /// itself, whose first answer was `error`: not offered, not permitted,
+    /// only with a TAN, or refused. Not where the list may only not have
+    /// come this time.
+    fn withheld(&self, error: &Error) -> bool {
+        matches!(self, Self::NotOffered | Self::NotPermitted | Self::TanRequired) || refused_for_itself(error)
+    }
+}
+
+/// Whether the bank declined the request with an error (9xxx) that has
+/// nothing to do with the user's credentials, in an answer that kept the
+/// dialog open.
+fn refused_for_itself(error: &Error) -> bool {
+    let Error::Rejected(rejection) = error else { return false };
+    let feedback = rejection.feedback();
+    !rejection.dialog_ended()
+        && error.remedy() == Remedy::CheckAccount
+        && feedback.errors().next().is_some()
+        && !feedback.iter().any(concerns_login)
+}
+
+/// Whether a return code is about the PIN, the TAN, the signature or the
+/// access rather than the request: the number ranges of the security
+/// procedures [Codes B.3, B.4]. 9370 and 9380 are both: for the request, the
+/// user lacks the right to it; for the message, the TAN method is refused.
+fn concerns_login(item: &Feedback) -> bool {
+    match item.code().get() {
+        3900..=3999 | 9075..=9078 | 9300..=9369 | 9390..=9399 | 9900..=9996 => true,
+        9370..=9389 => item.scope() == Scope::Message,
+        _ => false,
     }
 }
 
@@ -177,6 +214,8 @@ impl fmt::Display for PendingFailure {
 struct Listing {
     pages: Pages<PendingTransactions, Collector>,
     limits: Limits,
+    /// The bank has answered with a page.
+    begun: bool,
 }
 
 impl Listing {
@@ -186,11 +225,12 @@ impl Listing {
         max_pages: u32,
     ) -> Result<(Self, PendingTransactions), Error> {
         let (pages, first) = Pages::start(request, max_pages, Collector::new(limits.max_len))?;
-        Ok((Self { pages, limits }, first))
+        Ok((Self { pages, limits, begun: false }, first))
     }
 
     /// Keeps the page; the request for the next one, `None` after the last.
     fn page(&mut self, reply: Reply<PendingTransactionsPage>) -> Result<Option<PendingTransactions>, Error> {
+        self.begun = true;
         self.pages.page(reply, |document, page| match page.pending {
             Some(fragment) => Ok(document.push(fragment)?),
             None => Ok(()),
@@ -275,7 +315,7 @@ impl WithPending {
                 Turn::Call(Call::List(first))
             }
             Err(error) => {
-                statement.value_mut().list_failed(PendingList::failed(&error), &error);
+                statement.value_mut().list_failed(PendingList::failed(&error), false, &error);
                 Turn::Done(statement)
             }
         }
@@ -296,6 +336,8 @@ impl Steps<Statement> for WithPending {
         outcome: Outcome<PendingTransactionsPage, PendingTransactions>,
     ) -> Result<Turn<Statement>, Error> {
         let (mut statement, mut listing) = self.asking.take().ok_or(Error::Busy)?;
+        // A list that broke off after a page is there, and not empty.
+        let begun = listing.begun;
         let listed = match outcome.map_err(Error::from) {
             Ok(Step::Done(page)) => match listing.page(page) {
                 Ok(Some(next)) => {
@@ -319,7 +361,11 @@ impl Steps<Statement> for WithPending {
                 }
                 statement.value_mut().add_listed(listed.into_value(), self.limits.max_diagnostics);
             }
-            Err(error) => statement.value_mut().list_failed(PendingList::failed(&error), &error),
+            Err(error) => {
+                let list = PendingList::failed(&error);
+                let none_stands = !begun && list.withheld(&error);
+                statement.value_mut().list_failed(list, none_stands, &error);
+            }
         }
         Ok(Turn::Done(statement))
     }
@@ -331,7 +377,7 @@ impl Steps<Statement> for WithPending {
 
 #[cfg(test)]
 mod tests {
-    use kontofux_fints::feedback::{Feedback, FeedbackSet, Scope};
+    use kontofux_fints::feedback::FeedbackSet;
     use kontofux_fints::op::{Booked, Payload, PayloadFormat};
     use kontofux_fints::state::AccessState;
     use kontofux_fints::store::Kind;
@@ -345,8 +391,16 @@ mod tests {
     const LISTED: &[u8] = b"\r\n:20:STARTDISPE\r\n:25:12345678/1\r\n:28C:0\r\n:34F:EURD0,00\r\n\
         :13D:2611181000+0100\r\n:99:X\r\n:61:2611181118D2,00NTRFNONREF\r\n-";
 
+    /// An MT942 without entries.
+    const NONE: &[u8] = b"\r\n:20:STARTDISPE\r\n:25:12345678/1\r\n:28C:0\r\n:34F:EUR0,\r\n:13D:2611181000+0100\r\n-";
+
     /// The plan after the statement was read and the list asked for.
     fn asking() -> WithPending {
+        asking_after(None)
+    }
+
+    /// [`asking`], the statement with this pending document.
+    fn asking_after(pending: Option<&[u8]>) -> WithPending {
         let account = AccountRef::sepa(Iban::parse("DE89370400440532013000").unwrap(), None);
         let limits = Limits::default();
         let today = Date::new(2026, 11, 18).unwrap();
@@ -355,7 +409,8 @@ mod tests {
             crate::collect::statement(&AccessState::new(), bounds, account.clone(), Period::all()).unwrap();
         let mut plan = WithPending::new(statement, account, limits.clone(), 3);
         let booked = Booked::Fragment(Payload::new(PayloadFormat::Mt940, BOOKED.to_vec()));
-        let asked = plan.answer(Reply::new(StatementPage::new(Some(booked), None)));
+        let pending = pending.map(|bytes| Payload::new(PayloadFormat::Mt942, bytes.to_vec()));
+        let asked = plan.answer(Reply::new(StatementPage::new(Some(booked), pending)));
         let Ok(Turn::Call(Call::List(request))) = asked else { panic!("the list is asked for") };
         assert!(request.is_without_tan(), "never so that the bank could ask the user");
         plan
@@ -391,6 +446,61 @@ mod tests {
 
         assert!(matches!(reply.value().pending_list(), PendingList::Failed(_)));
         assert_eq!((reply.value().booked().count(), reply.value().pending().count()), (1, 0));
+    }
+
+    /// The bank's answer that declines the request with `codes`, as return
+    /// code and whether it is about the message (or the request's segment).
+    fn declined(codes: &[(u16, bool)]) -> kontofux_fints::Error {
+        let mut feedback = FeedbackSet::new();
+        for (code, message) in codes {
+            let scope = if *message { Scope::Message } else { Scope::Segment { number: 3 } };
+            feedback.push(Feedback::new(ReturnCode::new(*code).unwrap(), scope, "text"));
+        }
+        kontofux_fints::Error::Rejected(kontofux_fints::feedback::Rejection::new(feedback, Vec::new()))
+    }
+
+    #[test]
+    fn a_refusal_of_the_request_leaves_a_none_of_the_statement_and_one_about_the_login_does_not() {
+        let (message, request) = (true, false);
+        let after = |pending, codes: &[(u16, bool)]| {
+            let Ok(Turn::Done(reply)) = asking_after(pending).listed(Err(declined(codes))) else { panic!("done") };
+            reply.into_value()
+        };
+        // 9380 for the request: the user lacks the right to it.
+        for code in [9010, 9210, 9400, 9380, 9998] {
+            let codes = [(9050, message), (code, request)];
+            let stands = after(Some(NONE), &codes);
+            assert_eq!(stands.pending_list(), &PendingList::InStatement, "{code}");
+            assert!(stands.pending_is_complete() && stands.pending_feedback().contains(ReturnCode::new(code).unwrap()));
+            // Without the statement's word there is nothing that stands.
+            assert!(matches!(after(None, &codes).pending_list(), PendingList::Failed(_)), "{code}");
+        }
+        // About PIN, TAN, signature or access; the TAN method (9380 for the
+        // message); and a refusal without any error.
+        let login = [(9340, request), (9391, request), (9942, request), (9955, request), (9380, message)];
+        for code in login.into_iter().chain([(3938, message), (3916, message)]) {
+            let failed = after(Some(NONE), &[(9210, request), code]);
+            assert!(matches!(failed.pending_list(), PendingList::Failed(_)), "{code:?}");
+        }
+        assert!(matches!(after(Some(NONE), &[(3010, request)]).pending_list(), PendingList::Failed(_)));
+    }
+
+    #[test]
+    fn a_list_that_broke_off_after_a_page_is_not_none() {
+        // The first page had items: neither a refusal nor a demand for a TAN
+        // on the second makes the statement right.
+        for (code, expected_failed) in [(9210, true), (9075, false)] {
+            let point = kontofux_fints::types::Touchdown::new("T1").ok();
+            let mut plan = asking_after(Some(NONE));
+            assert!(matches!(plan.listed(Ok(Step::Done(page().with_touchdown(point)))), Ok(Turn::Call(Call::List(_)))));
+
+            let Ok(Turn::Done(reply)) = plan.listed(Err(declined(&[(code, false)]))) else { panic!("done") };
+
+            let list = reply.value().pending_list();
+            assert_eq!(matches!(list, PendingList::Failed(_)), expected_failed, "{list:?}");
+            assert_eq!(*list == PendingList::TanRequired, !expected_failed, "{list:?}");
+            assert!(!reply.value().pending_is_complete());
+        }
     }
 
     #[test]

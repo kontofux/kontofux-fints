@@ -150,7 +150,8 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ///   ones win: the list is not asked for then
     ///   ([`PendingList::InStatement`]), nor where that part of the answer
     ///   has gaps. A pending document without any does not keep it from being
-    ///   asked for; its "none" stands where the list cannot be had.
+    ///   asked for; its "none" stands where the bank does not give the list
+    ///   (see [`PendingList::InStatement`]).
     /// - **Never at the cost of the transactions.** Once those are read,
     ///   nothing about the list is an error of this call: a refusal, a lost
     ///   connection, an answer that cannot be read is

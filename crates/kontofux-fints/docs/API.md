@@ -448,9 +448,10 @@ The facade follows §3.1–§3.6 with these decisions:
   codes are `Transactions::pending_feedback()`. The statement's pending transactions win over the
   list, because no field tells two items of the two sources to be the same. A pending document
   without any does not suppress the list: a bank may send it always and name them in its list only.
-  Its "none" stands (`InStatement`) where the list is not offered, not permitted or needs a TAN:
-  such a bank answers so every time, and an application would keep what is gone for ever. A list
-  that was asked for and failed is `Failed`.
+  Its "none" stands (`InStatement`) where the list is not offered, not permitted, needs a TAN
+  or is refused (9xxx, dialog open, no code about the login): such a bank answers so every time, and
+  an application would keep what is gone for ever. A list that was lost, cannot be read or broke off
+  after a page is `Failed`, and so is a refusal that ended the dialog or is about the login.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never

@@ -131,15 +131,12 @@ impl Transactions {
 
     /// Notes that the bank's own list did not come, because of `error`.
     ///
-    /// Where the statement said that there are none and the list cannot be
-    /// asked for (not offered, not permitted, only with a TAN), the
-    /// statement's word stands, as it would without a list: such a bank
+    /// With `none_stands`, a statement that said there are none keeps its
+    /// word, as it would without a list: a bank that does not give the list
     /// answers so every time, and an application must not keep a pending
-    /// transaction for ever because of it. A list that failed was not
-    /// answered this time.
-    pub(crate) fn list_failed(&mut self, list: PendingList, error: &Error) {
-        let cannot_ask = matches!(list, PendingList::NotOffered | PendingList::NotPermitted | PendingList::TanRequired);
-        if !(cannot_ask && self.pending_list == PendingList::InStatement) {
+    /// transaction for ever because of it.
+    pub(crate) fn list_failed(&mut self, list: PendingList, none_stands: bool, error: &Error) {
+        if !(none_stands && self.pending_list == PendingList::InStatement) {
             self.pending_list = list;
         }
         self.pending_feedback = error.feedback().cloned().unwrap_or_default();

@@ -34,9 +34,11 @@ Nothing has been released yet. The first release will contain:
   Pending transactions reach the application also where the bank names them
   only in a list of its own: `transactions_with_pending` asks for it where
   the statement named none, never with a TAN and never at the cost of the
-  transactions; `Transactions::pending_is_complete` says whether they are
-  all, `Transactions::pending_list` why not, and `pending_transactions` asks
-  for the list alone.
+  transactions; where a pending document of the statement names none and the
+  bank does not give the list, that "none" stands.
+  `Transactions::pending_is_complete` says whether they are all,
+  `Transactions::pending_list` why not, and `pending_transactions` asks for
+  the list alone.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The
