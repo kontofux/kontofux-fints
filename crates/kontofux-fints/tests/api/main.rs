@@ -51,4 +51,5 @@ mod store;
 mod tolerance;
 mod trace;
 mod transfer;
+mod trusted;
 mod versions;

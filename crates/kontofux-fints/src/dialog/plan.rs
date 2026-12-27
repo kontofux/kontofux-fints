@@ -200,6 +200,17 @@ impl PlanCx<'_> {
             _ => Ok(()),
         }
     }
+
+    /// Refuses `segment` if the user parameter data rule it out for the
+    /// user as a whole ([`NotOffered::NotPermitted`]): for a transaction
+    /// that belongs to no account
+    /// ([`UserParameters::permission`](crate::state::UserParameters::permission)).
+    pub(crate) fn permitted_to_user(&self, segment: SegmentId) -> Result<(), Error> {
+        match self.state.user().map(|user| user.permission(segment)) {
+            Some(Permission::NotPermitted) => Err(Error::NotOffered(NotOffered::NotPermitted { segment })),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// The account of the user parameter data that `account` names: by IBAN

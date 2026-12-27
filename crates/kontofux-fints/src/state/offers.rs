@@ -24,6 +24,7 @@ use crate::v3::segment::business::standing::{
     DeleteParameters, HicdesV1, HicdlsV1, HicdlsV2, HicdnsV1, Hkcde, Hkcdl, Hkcdn, ModifyParameters,
 };
 use crate::v3::segment::business::statement::{HikazsV5, HikazsV6, HikazsV7, Hkkaz};
+use crate::v3::segment::business::trusted::{HipwasV2, Hkpwa};
 use crate::v3::segment::{Catalog, Family, Segment};
 
 impl Capabilities<'_> {
@@ -165,6 +166,24 @@ impl Capabilities<'_> {
         })
     }
 
+    /// What a change of a trusted payee may touch ("Ändern … erlaubt" of
+    /// `HIPWAS` [Messages C.11.4.2]); `None` if the bank offers no change:
+    /// remove the entry and add it again.
+    pub fn trusted_payee_changes(&self) -> Option<TrustedPayeeChanges> {
+        match self.best::<Hkpwa>()? {
+            // "Es können grundsätzlich alle Felder geändert werden."
+            1 => Some(TrustedPayeeChanges { entry_name: true, name: true, account: true }),
+            _ => {
+                let parameters = self.parameters::<HipwasV2>()?.parameters;
+                Some(TrustedPayeeChanges {
+                    entry_name: parameters.entry_name_changeable,
+                    name: parameters.payee_name_changeable,
+                    account: parameters.account_changeable,
+                })
+            }
+        }
+    }
+
     /// Whether a listing of securities orders may ask for a copy of each
     /// order ("Orderauskunft gewünscht erlaubt" of `HIWSOS`,
     /// [`SecuritiesOrders::with_order_copies`](crate::op::SecuritiesOrders::with_order_copies));
@@ -277,6 +296,19 @@ impl StandingOrderDeletion {
             order_data_required: parameters.order_data_required,
         }
     }
+}
+
+/// What a change of a trusted payee may touch, from "Parameter Eintrag in
+/// einer PSD2 Whitelist ändern" (`HIPWAS` [Messages D]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TrustedPayeeChanges {
+    /// "Ändern Name Whitelist-Eintrag erlaubt": the user's name for it.
+    pub entry_name: bool,
+    /// "Ändern SEPA-Name Begünstigter erlaubt".
+    pub name: bool,
+    /// "Ändern Kontoverbindung international Begünstigter erlaubt".
+    pub account: bool,
 }
 
 /// How the bank takes back direct debits, from "Parameter

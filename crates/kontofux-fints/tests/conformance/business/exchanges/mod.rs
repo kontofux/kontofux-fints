@@ -23,6 +23,7 @@
 //! | [`payments`] | single transfer with two-step TAN, instant, scheduled and batch transfer |
 //! | [`debit`] | SEPA direct debits: CORE debit, B2B debit and batch with TAN, list of the pending debits, cancellation (bank of BPD 22) |
 //! | [`returned`] | the debits the payer can return, for a period, and the return of one with a TAN (bank of BPD 22) |
+//! | [`trusted`] | the user's trusted payees: the list, and an entry added, one changed and one removed, each with a TAN (bank of BPD 22) |
 //! | [`standing`] | standing order create, list and delete |
 //! | [`vop`] | Verification of Payee: match, close match, no match, not applicable, batch with pain.002 |
 //! | [`securities`] | the securities bank: depot statement in two pages, turnovers, order with TAN, order status, cancellation |
@@ -39,6 +40,7 @@ mod securities;
 mod services;
 mod standing;
 mod tan_media;
+mod trusted;
 mod vop;
 
 use kontofux_fints::dialog::{Anonymous, Authenticated, Dialog, Exec, Executed, Operation, Progress};

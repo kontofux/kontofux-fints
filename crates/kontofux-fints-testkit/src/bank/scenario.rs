@@ -25,6 +25,7 @@ use super::services::MockServices;
 use super::standing::MockStandingOrder;
 use super::tan::{MockTanMedium, MockTanMethod};
 use super::transaction::{Sca, Transaction};
+use super::trusted::MockTrust;
 use crate::fixtures;
 
 /// A rejection the bank gives instead of executing a request.
@@ -80,6 +81,8 @@ pub struct Scenario {
     pub(crate) warnings: Vec<Refusal>,
     pub(crate) debits: MockDebits,
     pub(crate) returns: MockReturns,
+    pub(crate) trust: MockTrust,
+    pub(crate) user_permissions_apart: bool,
     pub(crate) securities: MockSecurities,
     pub(crate) services: MockServices,
     pub(crate) rah: Option<RahBank>,
@@ -148,6 +151,8 @@ impl Scenario {
             warnings: Vec::new(),
             debits: MockDebits::default(),
             returns: MockReturns::default(),
+            trust: MockTrust::default(),
+            user_permissions_apart: false,
             securities: MockSecurities::default(),
             services: MockServices::default(),
             rah: None,

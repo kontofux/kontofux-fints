@@ -18,6 +18,7 @@
 //! | [`standing`] | SEPA-Daueraufträge | HKCDE, HKCDB, HKCDN, HKCDL and their answers and parameters | Messages C.10.2.3 |
 //! | [`electronic`] | Elektronischer Kontoauszug, Übersicht Kontoauszüge, Empfangsquittung | HKEKA, HKEKP, HKECA, HKKAU, HKQTG and their answers and parameters | Messages C.2.1.1.3, C.2.1.1.4, C.2.3.1.2, C.2.5, C.9.4 |
 //! | [`securities`] | Wertpapiere: Depotaufstellung, Depotumsätze, Wertpapierorder, Orderstatus, Orderänderung, Orderstreichung | HKWPD, HKWDU, HKWPO, HKWSO, HKWOA, HKWPS and their answers and parameters | Messages C.4 |
+//! | [`trusted`] | PSD2 Whitelist: abrufen, anlegen, ändern, löschen | HKPWB, HKPWE, HKPWA, HKPWL and their answers and parameters | Messages C.11.4 |
 //! | [`vop`] | Namensabgleich (Verification of Payee) | HKVPP, HIVPP, HIVPPS, HKVPA, HIVPAS; opt-out HKVOO, HIVOO, HIVOOS | VOP C.10.7 |
 //!
 //! Each parameter segment starts with the three elements of Formals D.6
@@ -52,6 +53,7 @@ pub mod securities;
 pub mod standing;
 pub mod statement;
 pub mod transfer;
+pub mod trusted;
 pub mod vop;
 
 use super::element::An;

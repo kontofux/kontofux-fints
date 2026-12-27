@@ -182,12 +182,20 @@ pub enum OperationKind {
     ReturnableDebits,
     /// [`crate::op::ReturnDirectDebit`].
     ReturnDirectDebit,
+    /// [`crate::op::TrustedPayees`].
+    TrustedPayees,
+    /// [`crate::op::AddTrustedPayee`].
+    AddTrustedPayee,
+    /// [`crate::op::ChangeTrustedPayee`].
+    ChangeTrustedPayee,
+    /// [`crate::op::RemoveTrustedPayee`].
+    RemoveTrustedPayee,
 }
 
 impl OperationKind {
     /// Every kind with the number that stands for it in persisted values.
     /// Numbers are never reused.
-    pub(super) const CODES: [(Self, u8); 49] = [
+    pub(super) const CODES: [(Self, u8); 53] = [
         (Self::Login, 1),
         (Self::Synchronize, 2),
         (Self::Accounts, 3),
@@ -220,6 +228,11 @@ impl OperationKind {
         // Transfers between the user's own accounts take 30 and 31.
         (Self::RecipientAccounts, 30),
         (Self::InternalTransfer, 31),
+        // The trusted payees take 32 to 35.
+        (Self::TrustedPayees, 32),
+        (Self::AddTrustedPayee, 33),
+        (Self::ChangeTrustedPayee, 34),
+        (Self::RemoveTrustedPayee, 35),
         // The account services take 40 to 52.
         (Self::ElectronicStatements, 40),
         (Self::AcknowledgeStatements, 41),
@@ -255,7 +268,8 @@ impl OperationKind {
 
     /// Whether a request of this kind submits an order: a transaction whose
     /// arrival can change something at the bank (a payment, a standing
-    /// order, a securities order, a change of the PIN or the TAN media).
+    /// order, a securities order, a change of the trusted payees, the PIN or
+    /// the TAN media).
     /// The one definition the engine (write-ahead intent of a request), the
     /// challenges (an order that is suspended) and the record (a damaged
     /// challenge) all use. A custom operation counts as an order: the
@@ -279,6 +293,9 @@ impl OperationKind {
             | Self::CancelDirectDebit
             | Self::CancelDebitBatch
             | Self::ReturnDirectDebit
+            | Self::AddTrustedPayee
+            | Self::ChangeTrustedPayee
+            | Self::RemoveTrustedPayee
             | Self::ChangePin
             | Self::LockPin
             | Self::UnlockPin
@@ -305,6 +322,7 @@ impl OperationKind {
             | Self::ScheduledDebits
             | Self::DebitBatches
             | Self::ReturnableDebits
+            | Self::TrustedPayees
             | Self::ElectronicStatements
             | Self::AcknowledgeStatements
             | Self::StatementOverview

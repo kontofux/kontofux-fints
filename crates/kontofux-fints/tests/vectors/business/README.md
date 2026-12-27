@@ -20,6 +20,7 @@ canonical segment examples of the conformance modules under
 | `vop-bank/` | the same with BPD 21, which adds HIVPPS (pain.002.001.10; HKCCS, HKCSE, HKCCM, HKIPZ, HKIPM, HKCDE need a check) and HIVPAS, and HKVPP/HKVPA (no TAN) to HIPINS; the login answer of `bank/` is reused | [VOP C.10.7.1] |
 | `internal-bank/` | the BPD of `bank/` as version 22 with HICUBS 1 (`N`) and HICUMS 1 (purpose codes, pain.001.001.09), HKCUB and HKCUM (no TAN) in HIPINS; the login answer's UPD also permits both | [Messages C.10.2.8.2, D] |
 | `return-bank/` | the BPD of `bank/` as version 22 with HIDSBS 1 (`N:J:56`) and HIDSWS 1 (`N`, 3,50 EUR), HKDSB (no TAN) and HKDSW (TAN) in HIPINS; the login answer's UPD also permits both | [Messages C.10.2.5.2, C.10.2.5.3, D] |
+| `trust-bank/` | the BPD of `bank/` as version 22 with HIPWES 2 (`N`), HIPWAS 2 (`N:J:J:N`), HIPWBS 2 (`N:N`) and HIPWLS 1 (`N:N:N`), HKPWB (no TAN), HKPWE, HKPWA and HKPWL (TAN) in HIPINS; the login answer's UPD also permits the four | [Messages C.11.4, D] |
 | `pending-bank/` | the BPD of `bank/` as version 22 with HIVMKS 1 (`J:N`) and HKVMK (no TAN) in HIPINS; the login answer's UPD also permits HKVMK | [Messages C.2.1.1.5, D] |
 
 Only one camt and one pain.002 format is offered, so that the request is
@@ -38,6 +39,8 @@ determined by the BPD and not by a choice of the engine.
 | `internal-transfer` | HKCUM 1 (no HKTAN: HIPINS exempts it) → 0010 and 3070 with the processing reference, no data segment | [Messages C.10.2.8.2.2] |
 | `return-list` | HKDSB 1 for November (no TAN) → HIDSB 1: the debit `DSB-0001` of 49,90 EUR, not returned | [Messages C.10.2.5.3] |
 | `return-debit` | HKDSW 1 with all data, `MD06` and the id + HKTAN → challenge; TAN → 0020, no data segment | [Messages C.10.2.5.2], [PINTAN B.4.2.1.1] |
+| `trust-list` | HKPWB 2 without an account (no TAN) → HIPWB 2: the entry `PWB-0001` | [Messages C.11.4.3.2] |
+| `trust-add`, `trust-change`, `trust-remove` | in the same dialog, each + HKTAN → challenge; TAN → 0020: HKPWE 2 with HIPWE `PWB-0002`; HKPWA 2 of `PWB-0001` with the two names the bank lets be changed; HKPWL 1 of `PWB-0001` by its id | [Messages C.11.4.1.2, C.11.4.2.2, C.11.4.4], [PINTAN B.4.2.1.1] |
 | `transfer`, `instant`, `scheduled`, `batch` | order (HKCCS 1, HKIPZ 2, HKCSE 1, HKCCM 1 with control sum) + HKTAN process 4 → 0030, HITAN challenge; HKTAN process 2 with TAN → 0020, HITAN process 2 and the order's answer (HIIPZ, HICSE) referring to that HKTAN | [Messages C.10.2.1, C.10.2.9.1, C.10.2.2.1, C.10.3.1.1], [PINTAN B.4.2.1.1] |
 | `standing-create` | HKCDE + HKTAN → challenge; TAN → HICDE `STO-0001` | [Messages C.10.2.3.1] |
 | `standing-delete` | HKCDB (no TAN) → HICDB; HKCDL of the listed order + HKTAN → challenge; TAN → 0020 | [Messages C.10.2.3.4, C.10.2.3.6] |

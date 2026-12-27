@@ -237,7 +237,8 @@ pub(crate) fn user_parameters(scenario: &Scenario, reference: u16) -> Result<Vec
         let allowed = scenario
             .offered
             .iter()
-            .filter(|transaction| !account.forbidden.contains(transaction) && transaction.is_securities() == depot);
+            .filter(|transaction| !account.forbidden.contains(transaction) && transaction.is_securities() == depot)
+            .filter(|transaction| !(scenario.user_permissions_apart && transaction.is_of_the_user()));
         let transactions = allowed
             .map(|transaction| {
                 let limit = account.transaction_limits.iter().find(|(limited, _)| limited == transaction);
@@ -255,6 +256,28 @@ pub(crate) fn user_parameters(scenario: &Scenario, reference: u16) -> Result<Vec
             holder_2: None,
             product_name: account.product_name.as_deref().map(|name| an(name, "product_name")).transpose()?,
             limit: account.limit.map(account_limit).transpose()?,
+            transactions,
+            extension: None,
+        };
+        segments.push(deferred(hiupd, at));
+    }
+    if scenario.user_permissions_apart {
+        let transactions = scenario
+            .offered
+            .iter()
+            .filter(|transaction| transaction.is_of_the_user())
+            .map(|transaction| allowed_transaction(transaction.segment(), None))
+            .collect::<Result<_, _>>()?;
+        let hiupd = HiupdV6 {
+            account: None,
+            iban: None,
+            customer: customer.clone(),
+            account_kind: None,
+            currency: None,
+            holder: an(crate::fixtures::HOLDER, "holder")?,
+            holder_2: None,
+            product_name: None,
+            limit: None,
             transactions,
             extension: None,
         };

@@ -53,6 +53,18 @@ pub enum Service {
     /// for debits the user knows from a statement
     /// ([`Capabilities::debit_returns`]).
     DebitReturn,
+    /// The payees the user trusts ("PSD2 Whitelist", `HKPWB`), whom the bank
+    /// may pay without a TAN. This service and the next three belong to the
+    /// user, not to an account: they are offered if the user parameter data
+    /// permit them for any account or for none in particular.
+    TrustedPayees,
+    /// Adding a trusted payee (`HKPWE`).
+    AddTrustedPayee,
+    /// Changing a trusted payee (`HKPWA`,
+    /// [`Capabilities::trusted_payee_changes`]).
+    ChangeTrustedPayee,
+    /// Removing a trusted payee (`HKPWL`).
+    RemoveTrustedPayee,
     /// Electronic account statements (`HKEKA`, `HKEKP`).
     ElectronicStatements,
     /// The securities of a depot (`HKWPD`).
@@ -85,6 +97,10 @@ impl Service {
             Self::DirectDebitB2b => &["HKBSE", "HKBME"],
             Self::ReturnableDebits => &["HKDSB"],
             Self::DebitReturn => &["HKDSW"],
+            Self::TrustedPayees => &["HKPWB"],
+            Self::AddTrustedPayee => &["HKPWE"],
+            Self::ChangeTrustedPayee => &["HKPWA"],
+            Self::RemoveTrustedPayee => &["HKPWL"],
             Self::ElectronicStatements => &["HKEKA", "HKEKP"],
             Self::Securities => &["HKWPD"],
             Self::SecuritiesTransactions => &["HKWDU"],
@@ -92,6 +108,15 @@ impl Service {
             Self::PinChange => &["HKPAE"],
         };
         names.iter().map(|name| SegmentId::from_static(name))
+    }
+
+    /// Whether the service belongs to the user rather than to one account
+    /// ("Es besteht kein direkter Kontobezug" [Messages C.11.4]).
+    fn of_the_user(self) -> bool {
+        matches!(
+            self,
+            Self::TrustedPayees | Self::AddTrustedPayee | Self::ChangeTrustedPayee | Self::RemoveTrustedPayee
+        )
     }
 
     /// The transaction the service cannot do without, beside the one that
@@ -171,7 +196,9 @@ impl<'a> Capabilities<'a> {
 }
 
 impl Capabilities<'_> {
-    /// Whether `service` can be used, for `account` if given.
+    /// Whether `service` can be used, for `account` if given. For a service
+    /// of the user ([`Service::TrustedPayees`] and its siblings) the account
+    /// makes no difference.
     pub fn service(&self, service: Service, account: Option<&Account>) -> Availability {
         let offered: Vec<SegmentId> = service.segments().filter(|id| self.offers(*id)).collect();
         let prerequisite = service.prerequisite();
@@ -179,14 +206,19 @@ impl Capabilities<'_> {
             return Availability::NotOffered;
         }
         let tan = self.tan_need(&offered);
-        let Some(account) = account else { return Availability::Offered { tan } };
-        let permissions = offered.iter().map(|segment| account.permission(*segment));
+        let user = self.state.user().filter(|_| service.of_the_user());
+        let permission = |segment| match (user, account) {
+            (Some(user), _) => user.permission(segment),
+            (None, Some(account)) if !service.of_the_user() => account.permission(segment),
+            _ => Permission::Permitted,
+        };
+        let permissions = offered.iter().map(|segment| permission(*segment));
         let best = permissions.fold(Permission::NotPermitted, |best, permission| match (best, permission) {
             (Permission::Permitted, _) | (_, Permission::Permitted) => Permission::Permitted,
             (Permission::BankDecides, _) | (_, Permission::BankDecides) => Permission::BankDecides,
             _ => Permission::NotPermitted,
         });
-        let best = match (best, prerequisite.map(|segment| account.permission(segment))) {
+        let best = match (best, prerequisite.map(permission)) {
             (_, Some(Permission::NotPermitted)) => Permission::NotPermitted,
             (Permission::Permitted, Some(Permission::BankDecides)) => Permission::BankDecides,
             (best, _) => best,

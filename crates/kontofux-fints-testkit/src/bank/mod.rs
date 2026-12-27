@@ -46,6 +46,7 @@ mod services;
 mod standing;
 mod tan;
 mod transaction;
+mod trusted;
 
 use std::fmt;
 
@@ -70,6 +71,7 @@ pub use self::services::{MockElectronicStatement, ServicesLog};
 pub use self::standing::{MockStandingOrder, MockSuspension};
 pub use self::tan::{ChallengeContent, DecoupledPlan, MockTanMedium, MockTanMethod, TanFlow};
 pub use self::transaction::{Sca, Transaction};
+pub use self::trusted::MockTrustedPayee;
 
 use self::debit::DebitBook;
 use self::securities::book::SecuritiesBook;
@@ -92,6 +94,7 @@ pub(crate) struct Bank {
     /// The standing orders the bank holds now: the scenario's, as changed
     /// by the orders executed since.
     pub(crate) standing_orders: Vec<MockStandingOrder>,
+    pub(crate) trusted: Vec<MockTrustedPayee>,
     /// The pending direct debits and batches the bank holds now: the
     /// scenario's, as changed by the orders executed since.
     pub(crate) debits: DebitBook,
@@ -112,6 +115,7 @@ impl MockBank {
     /// A bank that behaves as `scenario` says.
     pub fn new(scenario: Scenario) -> Self {
         let standing_orders = scenario.standing_orders.clone();
+        let trusted = scenario.trust.payees.clone();
         let debits = DebitBook::of(&scenario);
         let securities = SecuritiesBook::of(&scenario);
         let services = ServicesState::of(&scenario);
@@ -121,6 +125,7 @@ impl MockBank {
             approved: false,
             server: server::Server::default(),
             standing_orders,
+            trusted,
             debits,
             securities,
             services,

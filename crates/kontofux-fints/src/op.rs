@@ -48,6 +48,8 @@
 //! | [`ModifyDirectDebit`], [`CancelDirectDebit`], [`CancelDebitBatch`] | `HKDSA`, `HKDSL`, `HKDML`; B2B `HKBSA`, `HKBSL`, `HKBML` | [`OrderReceipt`] |
 //! | [`ReturnableDebits`] | `HKDSB` | the [`ReturnableDebit`]s of the user's account, per page |
 //! | [`ReturnDirectDebit`] | `HKDSW` | [`OrderReceipt`] |
+//! | [`TrustedPayees`] | `HKPWB` | the [`TrustedPayee`]s of the user (PSD2 whitelist), per page |
+//! | [`AddTrustedPayee`], [`ChangeTrustedPayee`], [`RemoveTrustedPayee`] | `HKPWE`, `HKPWA`, `HKPWL` | [`OrderReceipt`] |
 //! | [`DepotStatement`], [`DepotTransactions`] | `HKWPD`, `HKWDU` | per page an MT 535 or MT 536 fragment |
 //! | [`SecuritiesOrder`], [`ChangeSecuritiesOrder`], [`CancelSecuritiesOrder`] | `HKWPO`, `HKWOA`, `HKWPS` | [`SecuritiesOrderReceipt`] |
 //! | [`SecuritiesOrders`] | `HKWSO` | [`SecuritiesOrderState`]s, per page |
@@ -125,6 +127,7 @@ mod standing;
 mod statement;
 mod tan_management;
 mod transfer;
+mod trusted;
 
 use crate::error::Error;
 use crate::types::Date;
@@ -172,6 +175,9 @@ pub use self::tan_management::{
     SynchronizeTanGenerator,
 };
 pub use self::transfer::CreditTransfer;
+pub use self::trusted::{
+    AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, TrustedPayee, TrustedPayeeDetails, TrustedPayees,
+};
 pub use crate::dialog::{Login, Operation, OperationKind, Paged, SyncSummary, Synchronize, TanMedia, TanMedium};
 pub use crate::payload::{CollectError, Collector, Payload, PayloadFormat, RequestedExecution, SepaDocument};
 pub use crate::v3::segment::CodeValue;

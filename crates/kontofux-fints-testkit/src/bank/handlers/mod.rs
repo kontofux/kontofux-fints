@@ -21,6 +21,7 @@ mod standing;
 mod statement;
 mod tan_media;
 mod transfer;
+mod trusted;
 
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::wire::RawSegment;
@@ -34,6 +35,7 @@ use super::server::reply::{Answer, Deferred};
 use super::services::ServicesState;
 use super::standing::MockStandingOrder;
 use super::transaction::Transaction;
+use super::trusted::MockTrustedPayee;
 
 /// What a handler may use while it executes a request.
 pub(crate) struct Cx<'a> {
@@ -47,6 +49,8 @@ pub(crate) struct Cx<'a> {
     pub(crate) reference: u16,
     /// The standing orders the bank holds.
     pub(crate) standing_orders: &'a mut Vec<MockStandingOrder>,
+    /// The user's trusted payees.
+    pub(crate) trusted: &'a mut Vec<MockTrustedPayee>,
     /// The pending direct debits and batches the bank holds.
     pub(crate) debits: &'a mut DebitBook,
     /// The securities orders the bank holds.
@@ -123,6 +127,10 @@ static HANDLERS: &[&dyn Handler] = &[
     &debit::CancelB2bDebitBatch,
     &debit::returned::ReturnableDebits,
     &debit::returned::Return,
+    &trusted::List,
+    &trusted::Add,
+    &trusted::Change,
+    &trusted::Remove,
     &services::ElectronicStatement,
     &services::ElectronicStatementPdf,
     &services::ElectronicStatementCamt,

@@ -91,6 +91,14 @@ pub enum Transaction {
     ReturnableDebits,
     /// Return of a direct debit by its payer, `HKDSW` [Messages C.10.2.5.2].
     ReturnDirectDebit,
+    /// The payees the user trusts, `HKPWB` [Messages C.11.4.3].
+    TrustedPayees,
+    /// Adding a trusted payee, `HKPWE` [Messages C.11.4.1].
+    AddTrustedPayee,
+    /// Changing a trusted payee, `HKPWA` [Messages C.11.4.2].
+    ChangeTrustedPayee,
+    /// Removing a trusted payee, `HKPWL` [Messages C.11.4.4].
+    RemoveTrustedPayee,
     /// Electronic statement, `HKEKA` [Messages C.2.1.1.3].
     ElectronicStatement,
     /// Electronic statement as PDF, `HKEKP` [Messages C.2.5].
@@ -141,7 +149,7 @@ pub enum Transaction {
 
 impl Transaction {
     /// Every transaction the mock bank knows.
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 65] = [
         Self::Accounts,
         Self::Balance,
         Self::StatementMt940,
@@ -181,6 +189,10 @@ impl Transaction {
         Self::CancelB2bDebitBatch,
         Self::ReturnableDebits,
         Self::ReturnDirectDebit,
+        Self::TrustedPayees,
+        Self::AddTrustedPayee,
+        Self::ChangeTrustedPayee,
+        Self::RemoveTrustedPayee,
         Self::ElectronicStatement,
         Self::ElectronicStatementPdf,
         Self::ElectronicStatementCamt,
@@ -247,6 +259,10 @@ impl Transaction {
             Self::CancelB2bDebitBatch => "HKBML",
             Self::ReturnableDebits => "HKDSB",
             Self::ReturnDirectDebit => "HKDSW",
+            Self::TrustedPayees => "HKPWB",
+            Self::AddTrustedPayee => "HKPWE",
+            Self::ChangeTrustedPayee => "HKPWA",
+            Self::RemoveTrustedPayee => "HKPWL",
             Self::ElectronicStatement => "HKEKA",
             Self::ElectronicStatementPdf => "HKEKP",
             Self::ElectronicStatementCamt => "HKECA",
@@ -273,7 +289,7 @@ impl Transaction {
     }
 
     /// Whether the transaction submits an order that the bank executes:
-    /// a payment or a change of a standing order.
+    /// a payment or a change of what the bank keeps for the user.
     pub const fn is_order(self) -> bool {
         matches!(
             self,
@@ -300,6 +316,9 @@ impl Transaction {
                 | Self::CancelDebitBatch
                 | Self::CancelB2bDebitBatch
                 | Self::ReturnDirectDebit
+                | Self::AddTrustedPayee
+                | Self::ChangeTrustedPayee
+                | Self::RemoveTrustedPayee
                 | Self::SecuritiesOrder
                 | Self::ChangeSecuritiesOrder
                 | Self::CancelSecuritiesOrder
@@ -337,6 +356,15 @@ impl Transaction {
                 | Self::SecuritiesOrderStatus
                 | Self::ChangeSecuritiesOrder
                 | Self::CancelSecuritiesOrder
+        )
+    }
+
+    /// Whether the transaction belongs to the user and to no account ("Es
+    /// besteht kein direkter Kontobezug" [Messages C.11.4]).
+    pub const fn is_of_the_user(self) -> bool {
+        matches!(
+            self,
+            Self::TrustedPayees | Self::AddTrustedPayee | Self::ChangeTrustedPayee | Self::RemoveTrustedPayee
         )
     }
 
