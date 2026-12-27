@@ -102,6 +102,10 @@ pub enum FieldProblem {
     /// a transfer of this kind may go to
     /// ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts)).
     NotListed,
+    /// The account is not among those of [`FieldProblem::NotListed`] that
+    /// could be read, but the bank's list had entries that could not: it
+    /// may be one of them.
+    ListIncomplete,
     /// Not allowed here (an ordering name of its own for one transfer of a
     /// batch: the batch has one; the user's own account as payee).
     NotAllowed,
@@ -159,6 +163,9 @@ impl fmt::Display for FieldError {
             FieldProblem::TooMany { max } => write!(f, ": the bank accepts at most {max}"),
             FieldProblem::NotEuro => f.write_str(" is not in euro"),
             FieldProblem::NotListed => f.write_str(" is not among the accounts the bank lists for such a transfer"),
+            FieldProblem::ListIncomplete => f.write_str(
+                " cannot be confirmed: the bank's list of accounts for such a transfer was read incompletely",
+            ),
             FieldProblem::NotAllowed => f.write_str(" is not allowed here"),
         }
     }

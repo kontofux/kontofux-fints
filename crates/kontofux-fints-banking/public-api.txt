@@ -615,6 +615,7 @@ pub kontofux_fints_banking::FieldProblem::Character::character: char
 pub kontofux_fints_banking::FieldProblem::Character::position: usize
 pub kontofux_fints_banking::FieldProblem::Duplicate
 pub kontofux_fints_banking::FieldProblem::Invalid(kontofux_fints_types::InvalidValue)
+pub kontofux_fints_banking::FieldProblem::ListIncomplete
 pub kontofux_fints_banking::FieldProblem::Missing
 pub kontofux_fints_banking::FieldProblem::NotAllowed
 pub kontofux_fints_banking::FieldProblem::NotEuro

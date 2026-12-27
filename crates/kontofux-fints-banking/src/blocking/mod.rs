@@ -104,6 +104,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
     fn drive<O: Request>(&mut self, credentials: &Credentials, start: Result<Start<O>, Error>) -> Stepped<O::Value, O> {
         let Start { need, plan, call } = start?;
         self.facade.admit(self.access.dialog_state(), need)?;
+        plan.begin(&mut self.facade);
         self.run(credentials, plan, call)
     }
 

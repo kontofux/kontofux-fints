@@ -59,6 +59,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<O::Value, O> {
         let Start { need, plan, call } = start?;
         self.facade.admit(self.access.dialog_state(), need)?;
+        plan.begin(&mut self.facade);
         self.run(credentials, plan, call).await
     }
 

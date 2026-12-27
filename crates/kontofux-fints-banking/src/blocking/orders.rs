@@ -97,10 +97,14 @@ impl<T, S> Bank<T, S> {
     ///
     /// [`Bank::submit`] adds, nothing sent: [`Error::Field`] with
     /// [`FieldProblem::NotListed`](crate::FieldProblem::NotListed) for a
-    /// payee the bank does not list; [`Error::NotOffered`] with
+    /// payee the bank does not list
+    /// ([`ListIncomplete`](crate::FieldProblem::ListIncomplete) where its list
+    /// had entries that could not be read); [`Error::NotOffered`] with
     /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired)
     /// where the bank gives the list only with a TAN: call
-    /// [`Bank::recipient_accounts`], answer its challenge and submit again.
+    /// [`Bank::recipient_accounts`], answer its challenge and submit again
+    /// (check for it before [`Error::remedy`], which says to contact the
+    /// bank for everything that is not offered).
     ///
     /// # Examples
     ///

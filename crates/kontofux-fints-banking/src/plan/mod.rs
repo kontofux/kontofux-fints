@@ -152,9 +152,15 @@ pub trait Steps<O: Request>: Send + 'static {
     /// far (fetched documents, whose acknowledgement must follow at once).
     fn stamp(&self, _value: &mut O::Value, _exchanges: u64) {}
 
+    /// The call was admitted and its first request goes out: forgets in
+    /// `facade` what its answer replaces.
+    fn begin(&self, _facade: &mut Facade) {}
+
     /// Keeps in `facade` what later calls of the dialog need of the
-    /// finished, complete value (the bank's list of recipient accounts).
-    fn remember(&self, _value: &O::Value, _facade: &mut Facade) {}
+    /// finished value (the bank's list of recipient accounts). Also for a
+    /// value with gaps, which the application gets as
+    /// [`Error::Incomplete`]: its diagnostics say so.
+    fn remember(&self, _reply: &Reply<O::Value>, _facade: &mut Facade) {}
 }
 
 pub(crate) mod sealed {
@@ -258,11 +264,8 @@ pub(crate) fn feed<O: Request>(facade: &mut Facade, mut plan: Plan<O>, fed: Fed<
         Ok(Turn::Call(call)) => Next::Call(plan, call),
         Ok(Turn::Done(mut reply)) => {
             plan.stamp(reply.value_mut(), facade.exchanges());
-            let complete = complete(plan.as_ref(), reply);
-            if let Ok(reply) = &complete {
-                plan.remember(reply.value(), facade);
-            }
-            Next::Return(complete.map(Step::Done))
+            plan.remember(&reply, facade);
+            Next::Return(complete(plan.as_ref(), reply).map(Step::Done))
         }
         Err(error) => Next::Return(Err(error)),
     }

@@ -8,7 +8,7 @@ use kontofux_fints_banking::{
     Amount, Bic, Error, Field, FieldProblem, NotOffered, OrderFate, OrderKind, PreparedOrder, RecipientAccount, Step,
     Transfer,
 };
-use kontofux_fints_testkit::bank::{At, Fault, MockBank, MockRecipientAccount, Sca, Scenario, Transaction};
+use kontofux_fints_testkit::bank::{At, Fault, MockBank, MockRecipientAccount, Reshape, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 use kontofux_fints_testkit::store::MemoryStore;
 
@@ -57,6 +57,10 @@ both_facades!(
     another_bic_than_the_listed_one_is_refused,
     a_list_over_several_pages_is_followed,
     a_list_that_needs_a_tan_is_the_applications_to_read,
+    a_list_demanded_with_a_tan_against_hipins_is_reported_alike,
+    a_readable_recipient_of_an_incomplete_list_is_paid_after_one_tan,
+    a_payee_missing_from_an_incomplete_list_may_be_the_unreadable_one,
+    the_last_list_read_in_a_dialog_decides,
     a_failed_list_moves_no_money,
     a_lost_answer_is_in_doubt_and_not_sent_again,
     a_transfer_with_a_tan_is_answered_like_every_order,
@@ -184,6 +188,126 @@ fn a_list_that_needs_a_tan_is_the_applications_to_read<F: Flavour>() {
     listed(&mut bank);
     done(bank.submit(&fixtures::credentials(), order()));
     assert_eq!(sent(&mock), (1, 1, 1));
+}
+
+fn a_list_demanded_with_a_tan_against_hipins_is_reported_alike<F: Flavour>() {
+    // HIPINS exempts HKCUB, the bank answers 9075: the list inside the
+    // submission is refused, the transfer never sent.
+    let (mock, mut bank) = logged_in::<F>(keeping().sca(LIST, Sca::Required).hipins_without_tan(LIST));
+    let bytes = prepared(&mut bank).to_bytes();
+    let order = || PreparedOrder::<InternalTransfer>::from_bytes(&bytes).unwrap();
+
+    let error = bank.submit(&fixtures::credentials(), order()).unwrap_err();
+
+    let list = LIST.segment();
+    assert!(
+        matches!(&error, Error::NotOffered(NotOffered::AuthenticationRequired { segment }) if *segment == list),
+        "{error:?}"
+    );
+    assert_eq!(error.order_fate(), OrderFate::NotExecuted);
+    assert_eq!(sent(&mock), (1, 0, 0));
+    assert!(bank.is_logged_in());
+
+    listed(&mut bank);
+    done(bank.submit(&fixtures::credentials(), order()));
+    assert_eq!(sent(&mock), (2, 1, 1));
+}
+
+/// Two recipients; the list the bank gives at `at` has the test payee's IBAN
+/// spoiled.
+fn spoiled(at: At) -> Scenario {
+    let edit = Reshape::Bytes {
+        segment: kontofux_fints::types::SegmentId::from_static("HICUB"),
+        find: fixtures::PAYEE_IBAN.as_bytes().to_vec(),
+        replace: b"DE84000000009876543211".to_vec(),
+    };
+    keeping().recipient_account(recipient(fixtures::PAYEE_IBAN)).reshape(at, [edit])
+}
+
+/// Reads the list, answering its challenges; what was read of an
+/// incomplete one.
+fn read_incomplete<B: Facade>(bank: &mut B) -> (Vec<RecipientAccount>, usize) {
+    let account = flow::first_account(bank);
+    let (mut step, mut challenges) = (bank.recipient_accounts(&fixtures::credentials(), &account), 0);
+    loop {
+        match step {
+            Ok(Step::Challenge(challenge)) => {
+                challenges += 1;
+                step = bank.resume(&fixtures::credentials(), answer(challenge));
+            }
+            Err(Error::Incomplete(incomplete)) => {
+                let partial = incomplete.into_partial::<Vec<RecipientAccount>>().unwrap();
+                return (partial.into_value(), challenges);
+            }
+            other => panic!("expected an incomplete list, got {other:?}"),
+        }
+    }
+}
+
+fn a_readable_recipient_of_an_incomplete_list_is_paid_after_one_tan<F: Flavour>() {
+    // The list needs a TAN and one entry cannot be read: what was read is
+    // kept, or the user would be asked for a TAN again and again.
+    let (mock, mut bank) = logged_in::<F>(spoiled(At::Authorisation).sca(LIST, Sca::Required));
+    let (recipients, challenges) = read_incomplete(&mut bank);
+    assert_eq!((recipients.len(), challenges), (1, 1));
+
+    let order = prepared(&mut bank);
+    done(bank.submit(&fixtures::credentials(), order));
+
+    assert_eq!(sent(&mock), (1, 1, 1));
+}
+
+fn a_payee_missing_from_an_incomplete_list_may_be_the_unreadable_one<F: Flavour>() {
+    // Whoever read the list: the error does not claim that the bank does
+    // not list the account.
+    for read_before in [true, false] {
+        let (mock, mut bank) = logged_in::<F>(spoiled(At::Transaction(LIST)));
+        let account = flow::first_account(&mut bank);
+        if read_before {
+            read_incomplete(&mut bank);
+        }
+        let order = bank.prepare_internal_transfer(&account, &to(fixtures::PAYEE_IBAN)).unwrap();
+
+        let error = bank.submit(&fixtures::credentials(), order).unwrap_err();
+
+        let Error::Field(problem) = &error else { panic!("{error:?}") };
+        assert_eq!((problem.field(), problem.problem()), (Field::PayeeIban, &FieldProblem::ListIncomplete));
+        assert_eq!(sent(&mock), (1, 0, 0));
+    }
+    // The readable one is found in a list the submission reads itself, too.
+    let (mock, mut bank) = logged_in::<F>(spoiled(At::Transaction(LIST)));
+    let order = prepared(&mut bank);
+    done(bank.submit(&fixtures::credentials(), order));
+    assert_eq!(sent(&mock), (1, 1, 1));
+}
+
+fn the_last_list_read_in_a_dialog_decides<F: Flavour>() {
+    // The first list lacks the payee (its entry is spoiled), the second has
+    // it. A second read that fails leaves no older list either.
+    let (mock, mut bank) = logged_in::<F>(spoiled(At::Transaction(LIST)));
+    let account = flow::first_account(&mut bank);
+    read_incomplete(&mut bank);
+    assert_eq!(listed(&mut bank).len(), 2);
+    let order = bank.prepare_internal_transfer(&account, &to(fixtures::PAYEE_IBAN)).unwrap();
+    done(bank.submit(&fixtures::credentials(), order));
+    assert_eq!(sent(&mock), (2, 1, 1));
+
+    let omitted = [Reshape::Omit(kontofux_fints::types::SegmentId::from_static("HICUB"))];
+    // The second list is found by the number of its message.
+    let (probe, mut bank) = logged_in::<F>(keeping());
+    let account = flow::first_account(&mut bank);
+    done(bank.recipient_accounts(&fixtures::credentials(), &account));
+    let second = u32::try_from(messages(&probe)).unwrap() + 1;
+    let (mock, mut bank) = logged_in::<F>(keeping().reshape(At::Message(second), omitted));
+    let account = flow::first_account(&mut bank);
+    done(bank.recipient_accounts(&fixtures::credentials(), &account));
+    bank.recipient_accounts(&fixtures::credentials(), &account).unwrap_err();
+    if !bank.is_logged_in() {
+        login(&mut bank);
+    }
+    let order = bank.prepare_internal_transfer(&account, &to(fixtures::SECOND_IBAN)).unwrap();
+    done(bank.submit(&fixtures::credentials(), order));
+    assert_eq!(sent(&mock), (3, 1, 1), "read anew for the transfer");
 }
 
 fn a_failed_list_moves_no_money<F: Flavour>() {

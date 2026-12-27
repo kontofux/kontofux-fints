@@ -5,17 +5,19 @@
 //! "Vor der Überweisung auf ein Empfängerkonto hat eine Abholung des
 //! aktuellen Bestandes zu erfolgen": a transfer goes out only if the bank
 //! named its recipient in this very dialog. Where the application listed
-//! the accounts in it, that list decides ([`Recipients`]); otherwise the
+//! the accounts in it, the last list decides ([`Recipients`]); otherwise the
 //! submission fetches the list first ([`Submission`]), never in a way that
 //! could make the bank ask for a TAN, because the only challenge of a
 //! submission is the order's.
 
-use kontofux_fints::feedback::Reply;
+use kontofux_fints::error::NotOffered;
+use kontofux_fints::feedback::{Diagnostic, FeedbackSet, Reply, ReturnCode};
 use kontofux_fints::op::{InternalTransfer, OrderReceipt, RecipientAccount, RecipientAccounts};
 use kontofux_fints::sca::Step;
 use kontofux_fints::state::Account;
-use kontofux_fints::types::{AccountRef, Bic};
+use kontofux_fints::types::{AccountRef, Bic, SegmentId};
 
+use crate::error::incomplete::reported;
 use crate::error::{Error, Field, FieldError, FieldProblem};
 use crate::orders::{Payment, PreparedOrder};
 use crate::pages::{List, Pages};
@@ -23,7 +25,45 @@ use crate::plan::{Call, Facade, Need, Outcome, Plan, Request, Single, Start, Ste
 
 /// The recipients the bank listed in the open dialog, per account.
 #[derive(Default)]
-pub(crate) struct Recipients(Vec<(AccountRef, Vec<AccountRef>)>);
+pub(crate) struct Recipients(Vec<(AccountRef, Known)>);
+
+/// The recipients of one account as the bank last listed them.
+struct Known {
+    accounts: Vec<AccountRef>,
+    /// Whether every entry of the list could be read. An account that is
+    /// among those read is a recipient either way; one that is not may be
+    /// one only if this is `false`.
+    complete: bool,
+}
+
+impl Known {
+    fn of(listed: &[RecipientAccount], diagnostics: &[Diagnostic]) -> Self {
+        Self {
+            accounts: listed.iter().map(|recipient| recipient.account().clone()).collect(),
+            complete: reported(diagnostics).is_empty(),
+        }
+    }
+
+    /// Refuses `payee` unless the bank listed it, with the BIC the bank
+    /// lists where it names one: "Es dürfen nur IBAN und BIC … eingestellt
+    /// werden, die den Werten für Empfängerkonten entsprechen" [Messages
+    /// C.10.2.8.2.2].
+    fn check(&self, payee: &Payment) -> Result<(), FieldError> {
+        let named: Vec<_> = self.accounts.iter().filter(|account| account.iban() == Some(payee.iban())).collect();
+        if named.is_empty() {
+            let problem = if self.complete { FieldProblem::NotListed } else { FieldProblem::ListIncomplete };
+            return Err(FieldError::new(Field::PayeeIban, problem));
+        }
+        let same_bic = |account: &&AccountRef| match (payee.bic(), account.bic()) {
+            (Some(sent), Some(listed)) => same_office(sent, listed),
+            _ => true,
+        };
+        match named.iter().any(same_bic) {
+            true => Ok(()),
+            false => Err(FieldError::new(Field::PayeeBic, FieldProblem::NotListed)),
+        }
+    }
+}
 
 impl Recipients {
     /// Forgets every list: the dialog they were read in is closed.
@@ -31,15 +71,21 @@ impl Recipients {
         self.0.clear();
     }
 
-    /// Keeps the complete list the bank gave for `account`.
-    fn keep(&mut self, account: AccountRef, listed: &[RecipientAccount]) {
-        self.0.retain(|(known, _)| *known != account);
-        self.0.push((account, listed.iter().map(|recipient| recipient.account().clone()).collect()));
+    /// Forgets the list of `account`: a new one is being read, and whatever
+    /// becomes of it, the older one no longer counts.
+    fn forget(&mut self, account: &AccountRef) {
+        self.0.retain(|(known, _)| !same_account(known, account));
+    }
+
+    /// Keeps the list the bank gave for `account`, instead of an older one.
+    fn keep(&mut self, account: &AccountRef, listed: Known) {
+        self.forget(account);
+        self.0.push((account.clone(), listed));
     }
 
     /// The list of `account`, if it was read in this dialog.
-    fn of(&self, account: &AccountRef) -> Option<&[AccountRef]> {
-        self.0.iter().find(|(known, _)| same_account(known, account)).map(|(_, listed)| listed.as_slice())
+    fn of(&self, account: &AccountRef) -> Option<&Known> {
+        self.0.iter().find(|(known, _)| same_account(known, account)).map(|(_, listed)| listed)
     }
 }
 
@@ -49,21 +95,6 @@ fn same_account(one: &AccountRef, other: &AccountRef) -> bool {
     match (one.iban(), other.iban()) {
         (Some(one), Some(other)) => one == other,
         _ => one == other,
-    }
-}
-
-/// Refuses `payee` unless it is one of `listed`, with the BIC the bank
-/// lists where it names one: "Es dürfen nur IBAN und BIC … eingestellt
-/// werden, die den Werten für Empfängerkonten entsprechen" [Messages
-/// C.10.2.8.2.2].
-fn check<'a>(payee: &Payment, listed: impl IntoIterator<Item = &'a AccountRef>) -> Result<(), FieldError> {
-    let not_listed = |field| Err(FieldError::new(field, FieldProblem::NotListed));
-    let Some(found) = listed.into_iter().find(|account| account.iban() == Some(payee.iban())) else {
-        return not_listed(Field::PayeeIban);
-    };
-    match (payee.bic(), found.bic()) {
-        (Some(sent), Some(listed)) if !same_office(sent, listed) => not_listed(Field::PayeeBic),
-        _ => Ok(()),
     }
 }
 
@@ -80,8 +111,10 @@ pub(crate) fn recipient_accounts(account: &Account, max_pages: u32) -> Result<St
     Ok(Start { need, plan: Box::new(Listing { account: account.reference().clone(), list: plan }), call })
 }
 
-/// The plan of `recipient_accounts`: the pages, and the finished list kept
-/// for the transfers of the dialog.
+/// The plan of `recipient_accounts`: the pages, and what was read of the
+/// list kept for the transfers of the dialog, also where entries could not
+/// be read: a bank that gives the list only with a TAN would otherwise be
+/// asked for it, and the user for a TAN, before every attempt.
 struct Listing {
     account: AccountRef,
     list: Plan<RecipientAccounts>,
@@ -92,8 +125,12 @@ impl Steps<RecipientAccounts> for Listing {
         self.list.answer(reply)
     }
 
-    fn remember(&self, value: &Vec<RecipientAccount>, facade: &mut Facade) {
-        facade.recipients.keep(self.account.clone(), value);
+    fn begin(&self, facade: &mut Facade) {
+        facade.recipients.forget(&self.account);
+    }
+
+    fn remember(&self, reply: &Reply<Vec<RecipientAccount>>, facade: &mut Facade) {
+        facade.recipients.keep(&self.account, Known::of(reply.value(), reply.diagnostics()));
     }
 }
 
@@ -112,7 +149,7 @@ impl sealed::Sealed for InternalTransfer {
         let payee = order.summary.payments.into_iter().next();
         let payee = payee.ok_or_else(|| FieldError::new(Field::PayeeIban, FieldProblem::Missing))?;
         if let Some(listed) = facade.recipients.of(order.order.account()) {
-            check(&payee, listed)?;
+            listed.check(&payee)?;
             return Ok(Start::new(Need::Open, Single::new(), Call::Execute(order.order)));
         }
         let request = RecipientAccounts::of(order.order.account().clone()).without_tan();
@@ -142,7 +179,7 @@ impl Steps<InternalTransfer> for Submission {
     ) -> Result<Turn<InternalTransfer>, Error> {
         let (transfer, payee, mut pages) = self.asking.take().ok_or(Error::Busy)?;
         // A request `without_tan` never returns a challenge.
-        let Step::Done(reply) = outcome? else { return Err(Error::Busy) };
+        let Step::Done(reply) = outcome.map_err(needs_tan)? else { return Err(Error::Busy) };
         let take = |recipients: &mut Vec<RecipientAccount>, page: Vec<RecipientAccount>| {
             recipients.extend(page);
             Ok(())
@@ -151,9 +188,21 @@ impl Steps<InternalTransfer> for Submission {
             self.asking = Some((transfer, payee, pages));
             return Ok(Turn::Call(Call::Recipients(next)));
         }
-        let (listed, _) = pages.finish();
-        check(&payee, listed.iter().map(RecipientAccount::account))?;
+        let (listed, said) = pages.finish();
+        Known::of(&listed, said.diagnostics()).check(&payee)?;
         Ok(Turn::Call(Call::Execute(transfer)))
+    }
+}
+
+/// The error of a list the bank gives only with strong authentication: the
+/// same whether its `HIPINS` says so, which refuses the list before it is
+/// sent, or its answer (9075) although `HIPINS` exempts the list. Either way
+/// the application has to read the list itself.
+fn needs_tan(error: kontofux_fints::Error) -> Error {
+    let demanded = |feedback: &FeedbackSet| feedback.contains(ReturnCode::SCA_MISSING);
+    match error.feedback().is_some_and(demanded) {
+        true => Error::NotOffered(NotOffered::AuthenticationRequired { segment: SegmentId::from_static("HKCUB") }),
+        false => error.into(),
     }
 }
 

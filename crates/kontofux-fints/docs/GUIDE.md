@@ -649,12 +649,18 @@ let mut step = bank.submit(&credentials, order)?;
 The bank wants its list fetched before a transfer, because it can change on other ways. So `submit`
 sends the transfer only if the bank named the payee's IBAN (and BIC, where the transfer has one) in
 this dialog: in the list the application read since `login`, or in one `submit` fetches first. An
-account that is not in it is `Error::Field` with `FieldProblem::NotListed`, nothing sent. An
-application that prepares an order in one process and submits it in another therefore need not hand
-the list over. A bank that gives the list only with a TAN is the exception: `submit` refuses
-(`NotOffered::AuthenticationRequired`) until the application has read the list in the same dialog
-and answered its challenge. The transfer has no execution date and is no instant payment; the payee
-is checked (Verification of Payee) only where the bank lists `HKCUM` among the orders that need it.
+account that is not in it is `Error::Field` with `FieldProblem::NotListed`, nothing sent
+(`FieldProblem::ListIncomplete` where the list had entries that could not be read, so that the
+account may be one of them). An application that prepares an order in one process and submits it in
+another therefore need not hand the list over. A bank that gives the list only with a TAN is the
+exception: `capabilities().segment_tan_need(..)` for the segment `HKCUB` says so beforehand
+(`Service::InternalTransfer` names the need of the transfer only), and `submit` refuses with
+`NotOffered::AuthenticationRequired`, also where the bank demands the TAN against its parameters.
+Match that before looking at `remedy()`, which for everything not offered says to contact the bank:
+call `recipient_accounts` in the same dialog, answer its challenge, and submit the order again (from
+its `to_bytes`). The last list read in the dialog counts, also one with unreadable entries. The
+transfer has no execution date and is no instant payment; the payee is checked (Verification of
+Payee) only where the bank lists `HKCUM` among the orders that need it.
 
 Do not turn an internal transfer into an ordinary one on your own after an error: only an error whose
 `order_fate()` is `NotExecuted` allows a new attempt of any kind.
