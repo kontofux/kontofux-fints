@@ -66,6 +66,15 @@ impl Scenario {
         self
     }
 
+    /// Whether the bank lists internal transfers (`HKCUM`) in `HIVPPS` as
+    /// orders that need a Verification of Payee, besides its other credit
+    /// transfers (default: no). Takes effect with [`Scenario::payee_check`].
+    #[must_use]
+    pub fn internal_payee_check(mut self, checked: bool) -> Self {
+        self.internal_payee_checked = checked;
+        self
+    }
+
     /// The bank lists at most `entries` entries of `transaction` per answer
     /// and continues with a touchdown point (default: all at once) [Formals
     /// B.6.3]. For the recipient accounts (`HKCUB`).

@@ -14,7 +14,7 @@
 //! | 3 | a `HITAN` answering `HKTAN` process 4 with a real order reference, without 3076 anywhere [PINTAN B.4.3.3 (A), B.6.1] | challenge |
 //! | 3 | a status request answered without error, success code, 3045 or result [PINTAN B.4.2.2] | approval still pending |
 //! | 4 | 3945 for any segment or the message: the `HKTAN` is void [VOP E.8.1 (5)] | rejected, not executed |
-//! | 5 | the strict order verdict ([`FeedbackSet::order_verdict`]): a code that accepts the order, and with `HKTAN` a success code (class 0) of the order or of the `HKTAN`, or 3076 anywhere [Formals B.7.5.2] | executed; otherwise in doubt (warnings alone) |
+//! | 5 | the strict order verdict ([`FeedbackSet::order_verdict`]): a code that accepts the order, and with `HKTAN` or a payee check a success code (class 0) of the order or of the `HKTAN`, or 3076 anywhere [Formals B.7.5.2] | executed; otherwise in doubt (warnings alone) |
 //! | 5 | a read: the verdict of its segments ([`FeedbackSet::verdict`]) | executed, rejected or undecided |
 //!
 //! For the status request of a decoupled approval every outcome but
@@ -336,9 +336,11 @@ fn read_verdict(facts: &Facts<'_>) -> Decision {
 /// own result, which says what became of the order (a securities order held
 /// back with 3060 and `HIWPO` [Messages C.4]). Without `HKTAN` a success
 /// for the error-free message is the order's too (rule 4 of
-/// [`FeedbackSet::order_verdict`]).
+/// [`FeedbackSet::order_verdict`]), unless a payee check went with it: the
+/// bank may have received the message well and hold the order for the
+/// check, so there, too, only a code that says so accepts it.
 fn explicitly_accepted(facts: &Facts<'_>) -> bool {
-    facts.hktan.is_none() || succeeded(facts) || exempt(facts) || facts.result
+    (facts.hktan.is_none() && facts.payee_segment.is_none()) || succeeded(facts) || exempt(facts) || facts.result
 }
 
 /// Whether `code` refers to the customer segment `number`.

@@ -303,7 +303,7 @@ pub(crate) fn payee_parameters(scenario: &Scenario, reference: u16) -> Result<Ve
     let orders: Vec<SegmentId> = scenario
         .offered
         .iter()
-        .filter(|transaction| transaction.is_credit_transfer() || payee_checked_debit(scenario, **transaction))
+        .filter(|transaction| payee_checked(scenario, **transaction))
         .map(|transaction| transaction.segment())
         .collect();
     let batches = [Transaction::BatchTransfer, Transaction::InstantBatchTransfer].map(Transaction::segment);
@@ -339,6 +339,13 @@ pub(crate) fn payee_parameters(scenario: &Scenario, reference: u16) -> Result<Ve
     };
     let at = Some(reference);
     Ok(vec![deferred(hivpps, at), deferred(hivpas, at), deferred(hivoos, at)])
+}
+
+/// Whether the scenario lists `transaction` in `HIVPPS`.
+fn payee_checked(scenario: &Scenario, transaction: Transaction) -> bool {
+    transaction.is_credit_transfer()
+        || (scenario.internal_payee_checked && transaction == Transaction::InternalTransfer)
+        || payee_checked_debit(scenario, transaction)
 }
 
 /// Whether `transaction` submits direct debits that the scenario lists in

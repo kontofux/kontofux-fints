@@ -5,7 +5,7 @@
 
 use kontofux_fints::Error;
 use kontofux_fints::blocking::DialogState;
-use kontofux_fints::error::{DoubtReason, EncodeError, NotOffered};
+use kontofux_fints::error::{DoubtReason, EncodeError, NotOffered, ProtocolError};
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::op::{InternalTransfer, OperationKind, RecipientAccount, RecipientAccounts, RequestedExecution};
 use kontofux_fints::sca::Step;
@@ -56,6 +56,9 @@ both_drivers!(
     an_account_without_the_right_offers_no_transfer,
     the_transaction_s_own_schemas_win_over_the_general_ones,
     no_payee_check_where_the_bank_does_not_ask_for_one,
+    a_payee_check_is_confirmed_with_the_identical_transfer_also_without_a_tan,
+    a_payee_check_nobody_can_place_leaves_a_transfer_without_a_tan_in_doubt,
+    an_answer_with_neither_accounts_nor_3010_is_no_empty_list,
 );
 
 fn the_recipients_are_listed_with_their_names_across_pages<F: Flavour>() {
@@ -258,6 +261,60 @@ fn no_payee_check_where_the_bank_does_not_ask_for_one<F: Flavour>() {
     flow::run(&mut access, transfer()).unwrap();
 
     assert_eq!((bank.ledger().payee_checks(), bank.ledger().executed().len()), (0, 1));
+}
+
+fn a_payee_check_is_confirmed_with_the_identical_transfer_also_without_a_tan<F: Flavour>() {
+    // [VOP E.8.1 (4)] the order is sent again unchanged with HKVPA; for a
+    // transfer the bank needs no TAN for, both messages go without HKTAN.
+    for (sca, hktan) in [(Sca::NotRequired, false), (Sca::Required, true)] {
+        let scenario = keeping().payee_check(PayeeOutcome::NoMatch).internal_payee_check(true).sca(TRANSFER, sca);
+        let (bank, mut access) = session::<F>(scenario);
+        let credentials = fixtures::credentials();
+
+        let check = flow::payee(access.execute(&credentials, transfer()));
+        assert!(bank.ledger().executed().is_empty(), "nothing before the user confirmed");
+        let step = access.resume(&credentials, check.confirm()).unwrap();
+        flow::complete(&mut access, step).unwrap();
+
+        let ledger = bank.ledger();
+        assert_eq!((ledger.payee_checks(), ledger.payee_confirmations(), ledger.executed().len()), (1, 1, 1));
+        assert!(ledger.executed()[0].payee_confirmed());
+        let sent: Vec<_> = ledger.messages().iter().filter(|message| message.contains("HKCUM")).collect();
+        assert_eq!(sent.len(), 2);
+        let body = |index: usize| sent[index].segment("HKCUM").unwrap().splitn(2, |byte| *byte == b'+').nth(1).unwrap();
+        assert_eq!(body(0), body(1), "the identical order");
+        assert!(sent.iter().all(|message| message.contains("HKTAN") == hktan));
+        assert!(sent[0].contains("HKVPP") && sent[1].contains("HKVPA"));
+        assert_eq!(access.accepted_orders().len(), 1);
+    }
+}
+
+fn a_payee_check_nobody_can_place_leaves_a_transfer_without_a_tan_in_doubt<F: Flavour>() {
+    // The bank holds the transfer, but its 3090 is missing: neither an
+    // acceptance nor a request to confirm. Never "accepted", and never sent
+    // again.
+    let code = ReturnCode::new(3090).unwrap();
+    let scenario = keeping()
+        .payee_check(PayeeOutcome::NoMatch)
+        .internal_payee_check(true)
+        .sca(TRANSFER, Sca::NotRequired)
+        .reshape(At::Transaction(TRANSFER), [Reshape::Remove(code)]);
+    let (bank, mut access) = session::<F>(scenario);
+
+    let error = access.execute(&fixtures::credentials(), transfer()).unwrap_err();
+
+    assert!(matches!(&error, Error::InDoubt(_)), "{error:?}");
+    assert_eq!((bank.ledger().submissions(TRANSFER), bank.ledger().executed().len()), (1, 0));
+}
+
+fn an_answer_with_neither_accounts_nor_3010_is_no_empty_list<F: Flavour>() {
+    let hicub = kontofux_fints::types::SegmentId::from_static("HICUB");
+    let scenario = keeping().reshape(At::Transaction(LIST), [Reshape::Omit(hicub)]);
+    let (_bank, mut access) = session::<F>(scenario);
+
+    let error = access.execute(&fixtures::credentials(), RecipientAccounts::of(fixtures::account())).unwrap_err();
+
+    assert!(matches!(&error, Error::Protocol(ProtocolError::MissingSegment(id)) if *id == hicub), "{error:?}");
 }
 
 #[test]

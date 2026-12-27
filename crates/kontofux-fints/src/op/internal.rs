@@ -103,12 +103,17 @@ impl Operation for RecipientAccounts {
         Ok(Plan::new(Hkcub::ID).segment(request).unattended(self.without_tan))
     }
 
-    /// The accounts of `HICUB`; none (return code 3010) is an empty list.
-    /// One the library cannot represent (without IBAN or national number)
+    /// The accounts of `HICUB`; return code 3010 without the segment is an
+    /// empty list, an answer with neither is
+    /// [`MissingSegment`](crate::error::ProtocolError::MissingSegment). An
+    /// account the library cannot represent (without IBAN or national number)
     /// is left out and the reply marked incomplete.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<RecipientAccount>, Error> {
-        let listed: Vec<RecipientDetails> =
-            answer.responses::<HicubV1>()?.into_iter().flat_map(|hicub| hicub.recipients).collect();
+        let answers = answer.responses::<HicubV1>()?;
+        if answers.is_empty() {
+            answer.states_none(HicubV1::ID)?;
+        }
+        let listed: Vec<RecipientDetails> = answers.into_iter().flat_map(|hicub| hicub.recipients).collect();
         let count = listed.len();
         let accounts: Vec<_> = listed.into_iter().filter_map(RecipientAccount::listed).collect();
         answer.left_out(HicubV1::ID, count.saturating_sub(accounts.len()));

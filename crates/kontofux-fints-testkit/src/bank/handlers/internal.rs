@@ -98,9 +98,9 @@ impl Handler for Transfer {
         Ok(vec![deferred(HicumsV1 { max_orders, min_signatures, security_class, parameters }, Some(reference))])
     }
 
-    /// Executes the transfer if the document's creditor is one of the
-    /// recipients the bank keeps for the account and it names no execution
-    /// date; 0010 and 3070 as for a single transfer.
+    /// Executes the transfer if the document's creditor (IBAN, and BIC if it
+    /// names one) is one of the recipients the bank keeps for the account
+    /// and it names no execution date; 0010 and 3070 as for a single transfer.
     fn handle(&self, cx: &mut Cx<'_>, request: &RawSegment<'_, '_>) -> Result<(), EncodeError> {
         let Ok(hkcum) = decode::<HkcumV1>(*request) else {
             refuse(cx, 9010, "Auftrag abgelehnt.");
@@ -113,11 +113,20 @@ impl Handler for Transfer {
         let document = hkcum.document.into_bytes();
         let xml = String::from_utf8_lossy(&document).into_owned();
         let creditor = between(&xml, "<CdtrAcct>", "</CdtrAcct>").and_then(|text| between(text, "<IBAN>", "</IBAN>"));
-        let known = cx.scenario.recipients.iter().any(|recipient| {
+        let named = |recipient: &&MockRecipientAccount| {
             recipient.from == account && creditor.is_some_and(|creditor| creditor == recipient.iban.as_str())
-        });
-        if !known {
+        };
+        let Some(recipient) = cx.scenario.recipients.iter().find(named) else {
             refuse(cx, 9210, "Empfänger-IBAN ist kein Empfängerkonto.");
+            return Ok(());
+        };
+        // A document may leave the BIC out; one it names is the kept one.
+        let agent = between(&xml, "<CdtrAgt>", "</CdtrAgt>")
+            .and_then(|text| between(text, "<BICFI>", "</BICFI>").or_else(|| between(text, "<BIC>", "</BIC>")));
+        let office = |bic: &str| bic.strip_suffix("XXX").unwrap_or(bic).to_owned();
+        let kept = recipient.bic.as_ref().map_or(TEST_BIC, Bic::as_str);
+        if agent.is_some_and(|agent| office(agent) != office(kept)) {
+            refuse(cx, 9210, "BIC gehört nicht zum Empfängerkonto.");
             return Ok(());
         }
         if between(&xml, "<ReqdExctnDt>", "</ReqdExctnDt>").is_some_and(|date| !date.contains("1999-01-01")) {

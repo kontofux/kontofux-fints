@@ -131,6 +131,22 @@ fn an_order_without_hktan_takes_the_success_of_an_error_free_message() {
 }
 
 #[test]
+fn an_order_without_hktan_but_with_a_payee_check_needs_a_code_of_its_own() {
+    // The bank received the message well (0010) and may hold the order for
+    // the check: only a success for the order says that it was executed.
+    let without = |entries: Codes<'_>| {
+        let feedback = codes(entries);
+        decide(&Facts { hktan: None, payee_segment: Some(PAYEE), ..order(&feedback) })
+    };
+    let open = Decision::InDoubt(DoubtReason::AnswerOpen);
+    assert_eq!(without(&[(10, None), (3090, Some(PAYEE))]), open);
+    assert_eq!(without(&[(10, None), (3091, Some(PAYEE)), (25, Some(PAYEE))]), open);
+    assert_eq!(without(&[(10, None), (3090, Some(ORDER))]), open, "a misplaced code accepts nothing");
+    assert_eq!(without(&[(10, None), (3091, Some(PAYEE)), (10, Some(ORDER))]), Decision::Executed);
+    assert_eq!(without(&[(9050, None), (9010, Some(ORDER))]), Decision::Rejected);
+}
+
+#[test]
 fn an_error_for_the_order_its_hktan_or_its_payee_check_rejects_it() {
     // [Formals B.7.5.2] combinations 5 to 8; the payee check's 9xxx
     // refuses the order it goes with [VOP C.10.7.1.1].

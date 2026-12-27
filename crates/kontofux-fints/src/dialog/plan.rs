@@ -12,7 +12,7 @@
 use super::Operation;
 use super::vop::VopRequest;
 use crate::compat::{Conformance, Deviation, DeviationKind, Deviations, Location, Profile};
-use crate::error::{Error, NotOffered};
+use crate::error::{Error, NotOffered, ProtocolError};
 use crate::feedback::{Diagnostic, Feedback, FeedbackSet, Incomplete, ReturnCode, Scope};
 use crate::sca::PayeeCheck;
 use crate::state::{AccessState, Account, Changes, Permission};
@@ -320,6 +320,18 @@ impl AnswerCx<'_, '_> {
                     Scope::Segment { number } => self.refers_to.contains(&number),
                 }
         })
+    }
+
+    /// Refuses an answer that carries no list where it should: "none there"
+    /// is a fact the bank has to state with 3010, so an answer with neither
+    /// the segment `id` (in the version asked for) nor that code is
+    /// [`ProtocolError::MissingSegment`], never an empty list. For an answer
+    /// that gave no `id` to read.
+    pub(crate) fn states_none(&self, id: SegmentId) -> Result<(), Error> {
+        match self.says_no_entries() && !self.carries(id) {
+            true => Ok(()),
+            false => Err(Error::Protocol(ProtocolError::MissingSegment(id))),
+        }
     }
 
     /// Whether the answer carries a segment with `id`, in any version.
