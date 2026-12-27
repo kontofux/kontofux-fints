@@ -292,6 +292,19 @@ fn the_last_list_read_in_a_dialog_decides<F: Flavour>() {
     done(bank.submit(&fixtures::credentials(), order));
     assert_eq!(sent(&mock), (2, 1, 1));
 
+    // The account named once with its BIC and once without it, as the user
+    // parameters have it, is the same one: the older list does not stay
+    // beside the newer.
+    let (mock, mut bank) = logged_in::<F>(spoiled(At::Transaction(LIST)));
+    let bare = bank.known_accounts()[0].clone();
+    assert_eq!((bare.reference().iban(), bare.reference().bic()), (account.reference().iban(), None));
+    assert!(account.reference().bic().is_some());
+    read_incomplete(&mut bank);
+    done(bank.recipient_accounts(&fixtures::credentials(), &bare));
+    let order = bank.prepare_internal_transfer(&account, &to(fixtures::PAYEE_IBAN)).unwrap();
+    done(bank.submit(&fixtures::credentials(), order));
+    assert_eq!(sent(&mock), (2, 1, 1));
+
     let omitted = [Reshape::Omit(kontofux_fints::types::SegmentId::from_static("HICUB"))];
     // The second list is found by the number of its message.
     let (probe, mut bank) = logged_in::<F>(keeping());
