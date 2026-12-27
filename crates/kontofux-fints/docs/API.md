@@ -451,7 +451,8 @@ The facade follows §3.1–§3.6 with these decisions:
   Its "none" stands (`InStatement`) where the list is not offered, not permitted, needs a TAN
   or is refused (9xxx, dialog open, no code about the login): such a bank answers so every time, and
   an application would keep what is gone for ever. A list that was lost, cannot be read or broke off
-  after a page is `Failed`, and so is a refusal that ended the dialog or is about the login.
+  after a page is `Failed`, and so is a refusal that ended the dialog, is about the login (also 9030,
+  9040) or is for maintenance (9997) or technical reasons (9999).
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never

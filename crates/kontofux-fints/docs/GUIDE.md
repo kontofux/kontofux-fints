@@ -182,11 +182,13 @@ now is gone; `pending_list()` says why:
 | `NotPermitted` | the bank has the list, not for this account | stays |
 | `TanRequired` | the bank may ask for a TAN or an approval with it: it was not asked | stays; `pending_transactions` asks |
 | `Incomplete` | what could be read is there | stays |
-| `Failed` | lost, unreadable or refused; where the statement's document names none, a refusal only if it ended the dialog or is about the login | stays; look at `remedy()` and `dialog()` |
+| `Failed` | lost, unreadable or refused; where the statement's document names none, a refusal only if it ended the dialog, is about the login, or is for maintenance or technical reasons | stays; look at `remedy()` and `dialog()` |
 
 `pending_is_complete()` is never `true` for a period that ends in the past: what was booked since is
 not in such an answer. A bank sends "sämtliche Vormerkposten des Tages" [Messages C.2.1.1.5] and may
-take that literally, so `Listed` is what it sent, not a promise about earlier days.
+take that literally, so `Listed` is what it sent, not a promise about earlier days. An application
+should not remove entries it got from the bank's list because of an `InStatement` with none pending,
+but on the next `Listed`, when they are booked, or after an age limit of its own.
 
 No failure of the list is an error of the call: the transactions are there, and the bank's return
 codes on the list are in `pending_feedback()`, not among those of the reply. A failure can have

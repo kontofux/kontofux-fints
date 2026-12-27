@@ -95,8 +95,9 @@ pub enum PendingList {
     /// connection, an answer that cannot be read. Nothing of it is here.
     ///
     /// Where the statement's pending document named none, a refusal is this
-    /// only if it ended the dialog or is about the login; any other one
-    /// leaves the statement's word ([`PendingList::InStatement`]).
+    /// only if it ended the dialog, is about the login, or is for
+    /// maintenance or technical reasons; any other one leaves the
+    /// statement's word ([`PendingList::InStatement`]).
     Failed(PendingFailure),
 }
 
@@ -143,27 +144,34 @@ impl PendingList {
 }
 
 /// Whether the bank declined the request with an error (9xxx) that has
-/// nothing to do with the user's credentials, in an answer that kept the
-/// dialog open.
+/// nothing to do with the user's credentials or with its own condition at
+/// the moment, in an answer that kept the dialog open.
 fn refused_for_itself(error: &Error) -> bool {
     let Error::Rejected(rejection) = error else { return false };
     let feedback = rejection.feedback();
     !rejection.dialog_ended()
         && error.remedy() == Remedy::CheckAccount
         && feedback.errors().next().is_some()
-        && !feedback.iter().any(concerns_login)
+        && !feedback.iter().any(|item| concerns_login(item) || passes(item))
 }
 
 /// Whether a return code is about the PIN, the TAN, the signature or the
 /// access rather than the request: the number ranges of the security
-/// procedures [Codes B.3, B.4]. 9370 and 9380 are both: for the request, the
+/// procedures [Codes B.3, B.4], and 9030 (the PIN must be unlocked first)
+/// and 9040 (the submitter is not authenticated). 9370 and 9380 are both: for the request, the
 /// user lacks the right to it; for the message, the TAN method is refused.
 fn concerns_login(item: &Feedback) -> bool {
     match item.code().get() {
-        3900..=3999 | 9075..=9078 | 9300..=9369 | 9390..=9399 | 9900..=9996 => true,
+        9030 | 9040 | 3900..=3999 | 9075..=9078 | 9300..=9369 | 9390..=9399 | 9900..=9996 => true,
         9370..=9389 => item.scope() == Scope::Message,
         _ => false,
     }
+}
+
+/// Whether a return code says that the bank cannot answer at the moment:
+/// maintenance (9997), technical reasons (9999) [Codes B.4].
+fn passes(item: &Feedback) -> bool {
+    matches!(item.code().get(), 9997 | 9999)
 }
 
 /// Why the bank's list of pending transactions did not come
@@ -476,11 +484,15 @@ mod tests {
             assert!(matches!(after(None, &codes).pending_list(), PendingList::Failed(_)), "{code}");
         }
         // About PIN, TAN, signature or access; the TAN method (9380 for the
-        // message); and a refusal without any error.
+        // message); the bank's condition; and a refusal without any error.
         let login = [(9340, request), (9391, request), (9942, request), (9955, request), (9380, message)];
-        for code in login.into_iter().chain([(3938, message), (3916, message)]) {
-            let failed = after(Some(NONE), &[(9210, request), code]);
-            assert!(matches!(failed.pending_list(), PendingList::Failed(_)), "{code:?}");
+        let others = [(9030, request), (9040, request), (9997, request), (9999, request)];
+        for code in login.into_iter().chain(others).chain([(3938, message), (3916, message), (9997, message)]) {
+            // Alone, and beside a refusal that would leave the "none".
+            for codes in [vec![code], vec![(9210, request), code]] {
+                let failed = after(Some(NONE), &codes);
+                assert!(matches!(failed.pending_list(), PendingList::Failed(_)), "{codes:?}");
+            }
         }
         assert!(matches!(after(Some(NONE), &[(3010, request)]).pending_list(), PendingList::Failed(_)));
     }

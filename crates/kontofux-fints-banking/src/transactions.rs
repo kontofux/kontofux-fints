@@ -48,8 +48,12 @@ pub struct Transactions {
     /// for.
     pub(crate) shortened: bool,
     pub(crate) pending_list: PendingList,
-    /// The bank's own list is among the pending statements. Those of the
-    /// statement's answer have no gaps then, or it was not asked for.
+    /// The bank's own list is among the pending statements. Gaps of theirs
+    /// are the list's then ([`Transactions::statement_gaps`]). Those of the
+    /// statement's own pending document have none, as the list would not
+    /// have been asked for; except for a period in the past, whose pending
+    /// document does not count: an entry of it that could not be read is
+    /// only in [`Statement::unreadable`] and the diagnostics.
     pub(crate) listed: bool,
     /// What the bank said on its list, where it was asked for.
     pub(crate) pending_feedback: FeedbackSet,
