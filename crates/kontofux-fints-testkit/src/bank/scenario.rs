@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::types::{BankCode, SepaDescriptor, UserId};
 
-use super::account::{MockAccount, MockBalance, MockStatement};
+use super::account::{MockAccount, MockBalance, MockPendingItems, MockStatement};
 use super::debit::MockDebits;
 use super::fault::{At, Fault};
 use super::instant::InstantOutcome;
@@ -53,6 +53,7 @@ pub struct Scenario {
     pub(crate) camt_schemas: Vec<SepaDescriptor>,
     pub(crate) balances: Vec<MockBalance>,
     pub(crate) statements: Vec<MockStatement>,
+    pub(crate) pending_items: Vec<MockPendingItems>,
     pub(crate) standing_orders: Vec<MockStandingOrder>,
     pub(crate) standing_orders_per_page: Option<usize>,
     pub(crate) dated_standing_order_changes: u8,
@@ -116,6 +117,7 @@ impl Scenario {
             camt_schemas: vec![fixtures::camt_052()],
             balances: Vec::new(),
             statements: Vec::new(),
+            pending_items: Vec::new(),
             standing_orders: Vec::new(),
             standing_orders_per_page: None,
             dated_standing_order_changes: 0,
@@ -290,6 +292,15 @@ impl Scenario {
     #[must_use]
     pub fn statement(mut self, statement: MockStatement) -> Self {
         self.statements.push(statement);
+        self
+    }
+
+    /// The transactions of an account not booked yet that `HKVMK` lists
+    /// (default: none; 3010) [Messages C.2.1.1.5]. Those that come with a
+    /// statement are [`MockStatement::pending`].
+    #[must_use]
+    pub fn pending_items(mut self, items: MockPendingItems) -> Self {
+        self.pending_items.push(items);
         self
     }
 

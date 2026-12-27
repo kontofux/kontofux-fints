@@ -293,3 +293,29 @@ impl MockStatement {
         }
     }
 }
+
+/// The transactions of an account not booked yet, as the bank lists them on
+/// request (`HKVMK`) [Messages C.2.1.1.5]: MT942 documents, cut into pages
+/// like a [`MockStatement`]. The bytes are not checked: a test may give the
+/// bank a document no reader takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MockPendingItems {
+    pub(crate) account: Iban,
+    /// Per page the content of each `HIVMK`.
+    pub(crate) pages: Vec<Vec<Vec<u8>>>,
+}
+
+impl MockPendingItems {
+    /// The items of `account` in one MT942, one fragment per page. The
+    /// fragments are joined in order: a cut may fall anywhere.
+    pub fn new(account: Iban, pages: Vec<Vec<u8>>) -> Self {
+        Self::segments(account, pages.into_iter().map(|fragment| vec![fragment]).collect())
+    }
+
+    /// The items of `account` with several `HIVMK` per page, one for each
+    /// document given for it (the items before and after a change of the
+    /// account's currency).
+    pub fn segments(account: Iban, pages: Vec<Vec<Vec<u8>>>) -> Self {
+        Self { account, pages }
+    }
+}

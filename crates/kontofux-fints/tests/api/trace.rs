@@ -4,8 +4,9 @@
 use std::sync::{Arc, Mutex};
 
 use kontofux_fints::blocking;
+use kontofux_fints::op::PendingTransactions;
 use kontofux_fints::trace::{TraceEvent, TraceLevel, TraceSink};
-use kontofux_fints_testkit::bank::{MockBank, Scenario};
+use kontofux_fints_testkit::bank::{MockBank, MockPendingItems, Scenario};
 use kontofux_fints_testkit::env::{FixedClock, InsecureCountingEntropy};
 use kontofux_fints_testkit::fixtures;
 
@@ -22,7 +23,8 @@ impl TraceSink for Collect {
 }
 
 fn traced(level: TraceLevel) -> Vec<Option<String>> {
-    let bank = MockBank::new(Scenario::new());
+    let items = MockPendingItems::new(fixtures::iban(fixtures::IBAN), vec![fixtures::pending_items_document()]);
+    let bank = MockBank::new(Scenario::new().pending_items(items));
     let sink = Collect::default();
     let mut access = blocking::Access::builder(bank.setup(), bank.clone())
         .clock(FixedClock::default())
@@ -31,6 +33,7 @@ fn traced(level: TraceLevel) -> Vec<Option<String>> {
         .build();
     flow::set_up(&mut access);
     flow::login(&mut access);
+    flow::run(&mut access, PendingTransactions::of(fixtures::account())).unwrap();
     sink.0.lock().unwrap().clone()
 }
 
@@ -49,6 +52,20 @@ fn a_redacted_trace_never_shows_the_product_registration() {
     }
     let announced = renderings.iter().filter(|text| text.contains("product: ProductId(<redacted>)")).count();
     assert!(announced >= 2, "every dialog announces the product: {renderings:?}");
+}
+
+/// The bank's list of pending transactions is personal data like the
+/// statement: a redacted trace shows that the bank sent one, nothing of it.
+#[test]
+fn a_redacted_trace_never_shows_pending_transactions() {
+    let traced = traced(TraceLevel::Redacted);
+
+    let answer = traced.iter().flatten().find(|text| text.contains("HivmkV1")).expect("the answer is decoded");
+    for content in ["TESTKIT-VMK", "Vormerkung", "35,00", "0532013000"] {
+        assert!(!answer.contains(content), "{answer}");
+    }
+    let request = traced.iter().flatten().find(|text| text.contains("HkvmkV1")).expect("the request is decoded");
+    assert!(!request.contains("0532013000"), "{request}");
 }
 
 #[test]

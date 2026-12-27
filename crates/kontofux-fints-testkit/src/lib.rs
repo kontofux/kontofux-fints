@@ -7,9 +7,10 @@
 //! the exact replay work. The mock bank runs dialogs, synchronisation, the
 //! login with and without strong customer authentication, the TAN media
 //! dialog and every business transaction of the library (accounts,
-//! balances, statements with pages, single, instant, scheduled and batch
-//! transfers, standing orders, Verification of Payee), with refusals and
-//! faults; each transaction is a handler module of its own. A file format
+//! balances, statements and pending items with pages, single, instant,
+//! scheduled and batch transfers, standing orders, Verification of
+//! Payee), with refusals and faults; each transaction is a handler module
+//! of its own. A file format
 //! for recordings, replay modulo volatile fields and the redaction of
 //! recordings are future work (ARCHITECTURE §17).
 //!

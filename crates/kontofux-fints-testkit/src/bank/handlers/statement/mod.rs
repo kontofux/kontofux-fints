@@ -1,6 +1,8 @@
 //! Kontoumsätze/Zeitraum: `HKKAZ` in MT940 [Messages C.2.1.1.1] and
 //! `HKCAZ` in camt [Messages C.2.3.1.1.1], cut into the pages of the
-//! scenario's [`MockStatement`] with touchdown points [Formals B.6.3].
+//! scenario's [`MockStatement`] with touchdown points [Formals B.6.3];
+//! and Vormerkposten, `HKVMK` [Messages C.2.1.1.5], in those of its
+//! [`MockPendingItems`](crate::bank::MockPendingItems).
 //!
 //! Each page but the last ends with 3040 and the touchdown point of the
 //! next page; the last with 0020. The pending transactions come with the
@@ -9,6 +11,7 @@
 
 mod camt;
 mod mt940;
+mod pending;
 
 use kontofux_fints::types::Touchdown;
 use kontofux_fints::v3::segment::EncodeError;
@@ -22,6 +25,7 @@ use crate::bank::server::reply::Code;
 
 pub(crate) use self::camt::Camt;
 pub(crate) use self::mt940::Mt940;
+pub(crate) use self::pending::Pending;
 
 /// How the mock bank spells the touchdown point of a page: the page's
 /// number after this prefix. Opaque to the client, as any bank's.
@@ -82,28 +86,36 @@ struct Page<'s> {
     pending: Option<&'s [u8]>,
 }
 
-/// Writes the return codes of the page that the request asks for and
-/// returns it; `None` when there is nothing to deliver (3010) or the
-/// touchdown point is unknown (9210), whose codes are written too.
+/// The page of `statement` that the request asks for, as [`page_at`].
 fn page<'s>(cx: &mut Cx<'_>, statement: Option<&'s MockStatement>, touchdown: Option<&Touchdown>) -> Option<Page<'s>> {
-    let Some(statement) = statement.filter(|statement| !statement.pages.is_empty()) else {
+    let pages = statement.map(|statement| statement.pages.as_slice()).unwrap_or_default();
+    let (number, documents) = page_at(cx, pages, touchdown)?;
+    let pending = statement.and_then(|statement| statement.pending.as_deref()).filter(|_| number == 1);
+    Some(Page { documents, pending })
+}
+
+/// Writes the return codes of the page among `pages` that the request asks
+/// for and returns it with its number; `None` when there is nothing to
+/// deliver (3010) or the touchdown point is unknown (9210), whose codes are
+/// written too.
+fn page_at<'s, P>(cx: &mut Cx<'_>, pages: &'s [P], touchdown: Option<&Touchdown>) -> Option<(u32, &'s P)> {
+    if pages.is_empty() {
         cx.answer.segment(cx.reference, 3010, "Es liegen keine Einträge vor.");
         return None;
-    };
+    }
     let number = page_number(touchdown);
     let index = usize::try_from(number).ok().and_then(|number| number.checked_sub(1));
-    let Some((index, documents)) = index.and_then(|index| Some((index, statement.pages.get(index)?))) else {
+    let Some((index, page)) = index.and_then(|index| Some((index, pages.get(index)?))) else {
         refuse(cx, 9210, "Aufsetzpunkt ungültig.");
         return None;
     };
-    if index.saturating_add(1) < statement.pages.len() {
+    if index.saturating_add(1) < pages.len() {
         let more = Code::new(3040, "Es liegen weitere Informationen vor.");
         cx.answer.segment_code(cx.reference, more.parameters([touchdown_of(number.saturating_add(1))]));
     } else {
         cx.answer.segment(cx.reference, 20, "Auftrag ausgeführt.");
     }
-    let pending = statement.pending.as_deref().filter(|_| number == 1);
-    Some(Page { documents, pending })
+    Some((number, page))
 }
 
 #[cfg(test)]

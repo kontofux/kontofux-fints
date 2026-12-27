@@ -37,6 +37,7 @@ mod login;
 mod parity;
 mod payee;
 mod payee_shapes;
+mod pending;
 mod read;
 mod restart;
 mod scheduled;

@@ -273,6 +273,20 @@ pub fn statement_document() -> Vec<u8> {
     document.into_bytes()
 }
 
+/// A synthetic MT942 of the user's first account with two transactions not
+/// booked yet, a debit of 35.00 and a credit of 20.00: for
+/// [`MockPendingItems`](crate::bank::MockPendingItems).
+pub fn pending_items_document() -> Vec<u8> {
+    let mut document = String::new();
+    document.push_str("\r\n:20:TESTKIT-VMK\r\n:25:00000000/0532013000\r\n:28C:0\r\n");
+    document.push_str(":34F:EURD20,00\r\n:13D:2601041000+0100\r\n");
+    for (mark, amount, purpose) in [("D", "35,00", "Vormerkung 1"), ("C", "20,00", "Vormerkung 2")] {
+        document.push_str(&format!(":61:2601050105{mark}{amount}NTRFNONREF\r\n:86:116?00SEPA?20{purpose}\r\n"));
+    }
+    document.push_str(":90D:1EUR35,00\r\n:90C:1EUR20,00\r\n-");
+    document.into_bytes()
+}
+
 /// A complete camt.052.001.08 report of the user's first account with what
 /// the format may say and few banks fill: the period, totals, interest
 /// conditions and a credit line of the account; a card payment in another
