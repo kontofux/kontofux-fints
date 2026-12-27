@@ -35,8 +35,8 @@ fn hidsb() -> HidsbV1 {
         account: kti(),
         booked: Tsp { date: date(2026, 11, 30), time: None },
         amount: eur(4990, 2),
-        creditor_account: creditor(),
-        creditor_name: an("Sportverein Muster"),
+        creditor_account: Some(creditor()),
+        creditor_name: Some(an("Sportverein Muster")),
         transaction_code: Some(an("NDDT+105")),
         end_to_end_id: Some(an("BEITRAG-11")),
         mandate_id: Some(an("MANDAT-7")),
@@ -65,8 +65,8 @@ fn hkdsw() -> HkdswV1 {
         account: Some(listed.account),
         booked: Some(listed.booked),
         amount: Some(listed.amount),
-        creditor_account: Some(listed.creditor_account),
-        creditor_name: Some(listed.creditor_name),
+        creditor_account: listed.creditor_account,
+        creditor_name: listed.creditor_name,
         transaction_code: listed.transaction_code,
         end_to_end_id: listed.end_to_end_id,
         mandate_id: listed.mandate_id,
@@ -141,9 +141,20 @@ fn hidsb_describes_one_debit() {
     missing::<HidsbV1>(&[
         (without("+20261130+49", "++49").as_bytes(), "booked"),
         (without("+49,9:EUR+", "++").as_bytes(), "amount"),
-        (without("+Sportverein Muster+", "++").as_bytes(), "creditor_name"),
         (without("+N'", "'").as_bytes(), "revoked"),
     ]);
+    // A debit without its creditor, both mandatory, is still one the user
+    // can return: it is read, with a deviation.
+    use kontofux_fints::compat::{Conformance, DeviationKind, Deviations};
+    use kontofux_fints::v3::segment::{DecodeCx, codec};
+    for bare in [without("Sportverein Muster", ""), without(CREDITOR, "")] {
+        let mut deviations = Deviations::new();
+        let mut cx = DecodeCx::new(Conformance::Tolerant, &mut deviations);
+        let read = codec::from_bytes::<HidsbV1>(bare.as_bytes(), &mut cx).unwrap().segment;
+        assert!(read.creditor_name.is_none() || read.creditor_account.is_none());
+        assert_eq!(read.order_id, hidsb().order_id);
+        assert!(deviations.as_slice().iter().any(|seen| seen.kind() == DeviationKind::MissingMandatory));
+    }
     malformed::<HidsbV1>(&[(without("+N'", "+X'").as_bytes(), "revoked")]);
     too_long::<HidsbV1>(without("Sportverein Muster", &"N".repeat(71)).as_bytes());
     assert_encode_fails(&HidsbV1 { amount: eur(0, 0), ..hidsb() }, EncodeError::Invalid { field: "amount" });
@@ -244,8 +255,8 @@ fn generated_segments_round_trip() {
         let listed = HidsbV1 {
             account: generated::kti(generator),
             booked: tsp,
-            creditor_account: generated::kti(generator),
-            creditor_name: generated::an(generator),
+            creditor_account: Some(generated::kti(generator)),
+            creditor_name: Some(generated::an(generator)),
             transaction_code: optional(generator, generated::an),
             end_to_end_id: optional(generator, generated::an),
             mandate_id: optional(generator, generated::an),

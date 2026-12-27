@@ -2,8 +2,8 @@
 //! across its pages, in the open dialog. Both `Bank`s use them.
 
 use kontofux_fints::op::{
-    Accounts, Balance, DebitBatches, DebitScheme, InstantStatus, ReturnableDebits, ScheduledDebits, ScheduledTransfers,
-    StandingOrders, StatementOverview,
+    Accounts, Balance, DebitBatches, DebitScheme, InstantStatus, ReturnableDebit, ReturnableDebits, ScheduledDebits,
+    ScheduledTransfers, StandingOrders, StatementOverview,
 };
 use kontofux_fints::state::Account;
 use kontofux_fints::types::OrderId;
@@ -92,7 +92,8 @@ pub(crate) fn debit_batches(
 }
 
 /// The direct debits of `account` that can be returned, booked in `period`
-/// (`HKDSB`).
+/// (`HKDSB`), each with the debited account as `account` names it, which
+/// the return needs with its BIC.
 pub(crate) fn returnable_debits(
     account: &Account,
     period: Period,
@@ -105,7 +106,10 @@ pub(crate) fn returnable_debits(
     if let Some(to) = period.to() {
         request = request.until(to);
     }
-    List::start(request, max_pages)
+    let asked = account.reference().clone();
+    let known =
+        move |debits: Vec<ReturnableDebit>| debits.into_iter().map(|debit| debit.with_known_account(&asked)).collect();
+    List::start_with(request, max_pages, known)
 }
 
 /// `op` alone in the open dialog: a request, a deletion, a cancellation.

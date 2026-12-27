@@ -100,10 +100,12 @@ crate::segment! {
         /// Betrag (`btg`, M, > 0).
         amount: Btg [M],
         /// Kontoverbindung international Zahlungsempfänger (`kti`, M): the
-        /// creditor's account.
-        creditor_account: Kti [M personal],
-        /// Name Zahlungsempfänger (`an ..70`, M).
-        creditor_name: An<70> [M personal],
+        /// creditor's account. A debit without it can still be returned, so
+        /// an empty element costs the user neither it nor the rest of the
+        /// list.
+        creditor_account: Option<Kti> [M tolerated personal],
+        /// Name Zahlungsempfänger (`an ..70`, M), read like the account.
+        creditor_name: Option<An<70>> [M tolerated personal],
         /// Code zur Identifizierung des Geschäfts (`an ..35`, O): SWIFT
         /// transaction code, GVC, Primanota and text key extension, joined
         /// by `+`.

@@ -697,13 +697,16 @@ if let Some(returned) = order.summary().debit_return() {
 `capabilities().debit_returns()` says what the bank wants. Where `order_data_required` is set, it
 identifies a debit by its data, and one known only from a statement can be returned too: put it
 together with `ReturnableDebit::new` and everything the statement says; the creditor's name, IBAN and
-BIC are needed. Otherwise only its list gives the id it wants. `retention_days` is how far back the
-list goes, not a deadline: the parameters name none. A debit covered by a mandate can be returned for
-eight weeks, one without a mandate for thirteen months (SEPA core rulebook, EPC016-06); whether a return is
-still possible is the bank's to say, as `Error::Rejected` with its text. B2B debits cannot be returned.
+BIC are needed. A BIC neither the statement nor the bank's list names is the application's to supply
+(`with_creditor`): the order carries no IBAN without one, and the library does not derive it.
+Otherwise only its list gives the id it wants. `retention_days` is how far back the list goes, not a
+deadline: the parameters name none. A debit covered by a mandate can be returned for eight weeks, one
+without a mandate for thirteen months (SEPA core rulebook, EPC016-06); whether a return is still
+possible is the bank's to say, as `Error::Rejected` with its text. B2B debits cannot be returned.
 
 A return in doubt (`Error::InDoubt`) may have reached the bank: let the user look at the account and
-read the list again, where `is_returned()` tells. Never submit it again on your own.
+read the list again. `is_returned()` settles the doubt; its absence proves nothing, because the bank
+may have received the return and not carried it out yet. Never submit it again on your own.
 
 ### With the core
 

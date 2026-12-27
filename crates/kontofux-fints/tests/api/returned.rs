@@ -55,6 +55,9 @@ both_drivers!(
     an_answer_with_neither_debits_nor_3010_is_no_empty_list,
     a_bank_that_takes_nothing_back_is_not_asked,
     the_list_needs_no_return_and_the_return_no_list,
+    a_text_the_order_cannot_carry_does_not_keep_a_listed_debit_from_its_return,
+    a_debit_listed_without_its_creditor_costs_neither_itself_nor_the_others,
+    a_list_in_a_version_nobody_asked_for_is_no_empty_list,
 );
 
 fn debits_are_listed_across_pages_and_a_period<F: Flavour>() {
@@ -207,6 +210,77 @@ fn the_list_needs_no_return_and_the_return_no_list<F: Flavour>() {
     let returns = state.capabilities().debit_returns().unwrap();
     assert!(returns.order_data_required && !returns.period_allowed);
     assert_eq!((returns.price, returns.retention_days), (Some(price), None));
+}
+
+/// Replaces `find` in the listed debits.
+fn relisted(find: &[u8], replace: &[u8]) -> Reshape {
+    Reshape::Bytes { segment: SegmentId::from_static("HIDSB"), find: find.to_vec(), replace: replace.to_vec() }
+}
+
+fn a_text_the_order_cannot_carry_does_not_keep_a_listed_debit_from_its_return<F: Flavour>() {
+    // Banks list what the creditor wrote: a line break, a Windows-1252 "€",
+    // more characters than the element has.
+    let long = [b"+".as_slice(), &[b'x'; 150], b"+D-1+"].concat();
+    let spoiled = [b"+Beitrag\n2026+D-1+".as_slice(), b"+Beitrag 5 \x80+D-1+", long.as_slice()];
+    for purpose in spoiled {
+        for by_data in [false, true] {
+            let edits = [relisted(b"+Beitrag+D-1+", purpose)];
+            let scenario = holding().debit_return_needs_order_data(by_data).reshape(At::Transaction(LIST), edits);
+            let (bank, mut access) = session::<F>(scenario);
+            let debit = listed(&mut access).remove(0);
+            assert_ne!(debit.purpose(), Some("Beitrag"));
+
+            run(&mut access, ReturnDirectDebit::new(&debit)).unwrap_or_else(|error| panic!("{purpose:?}: {error:?}"));
+
+            assert_eq!(returned(&bank), ["D-1"]);
+            let sent = bank.ledger();
+            assert!(sent.sent("HKDSW")[0].ends_with(b"++D-1'"), "the purpose is left out, not cut");
+        }
+    }
+    // The creditor's name, where the bank identifies the debit by the id.
+    let edits = [relisted(b"Sportverein Muster", b"Sportverein\nMuster")];
+    let (bank, mut access) = session::<F>(holding().reshape(At::Transaction(LIST), edits.clone()));
+    let debit = listed(&mut access).remove(0);
+    run(&mut access, ReturnDirectDebit::new(&debit)).unwrap();
+    assert_eq!(returned(&bank), ["D-1"]);
+    let scenario = holding().debit_return_needs_order_data(true).reshape(At::Transaction(LIST), edits);
+    let (_bank, mut access) = session::<F>(scenario);
+    let debit = listed(&mut access).remove(0);
+    let error = access.execute(&fixtures::credentials(), ReturnDirectDebit::new(&debit)).unwrap_err();
+    assert!(matches!(&error, Error::Invalid(EncodeError::Invalid { field: "creditor_name" })), "{error:?}");
+}
+
+fn a_debit_listed_without_its_creditor_costs_neither_itself_nor_the_others<F: Flavour>() {
+    let edits = [relisted(b"+Sportverein Muster+", b"++")];
+    let (bank, mut access) = session::<F>(holding().reshape(At::Transaction(LIST), edits));
+    let debits = listed(&mut access);
+    assert_eq!(debits.len(), 2);
+    assert_eq!(debits[0].creditor_name(), None);
+    run(&mut access, ReturnDirectDebit::new(&debits[0])).unwrap();
+    assert_eq!(returned(&bank), ["D-1"]);
+}
+
+fn a_list_in_a_version_nobody_asked_for_is_no_empty_list<F: Flavour>() {
+    let hidsb = SegmentId::from_static("HIDSB");
+    // `HIDSB:n:1:r` becomes version 2.
+    let edits = [relisted(b":1:", b":2:")];
+    let (_bank, mut access) = session::<F>(holding().reshape(At::Transaction(LIST), edits));
+    let error = access.execute(&fixtures::credentials(), ReturnableDebits::of(fixtures::account())).unwrap_err();
+    assert!(matches!(&error, Error::Protocol(ProtocolError::MissingSegment(id)) if *id == hidsb), "{error:?}");
+}
+
+#[test]
+fn a_debit_is_completed_only_from_its_own_account() {
+    let bic = Bic::parse("TESTDEFFXXX").unwrap();
+    let own = |bic| AccountRef::sepa(fixtures::iban(fixtures::IBAN), bic);
+    let debit = |account| ReturnableDebit::new(account, fixtures::date(1, 1), fixtures::euros(4_990));
+
+    let complete = own(Some(bic.clone()));
+    assert_eq!(debit(own(None)).with_known_account(&complete).account(), &complete);
+    let other = AccountRef::sepa(fixtures::iban(fixtures::SECOND_IBAN), Some(bic));
+    assert_eq!(debit(own(None)).with_known_account(&other).account(), &own(None));
+    let listed = own(Some(Bic::parse("PAYEDEFFXXX").unwrap()));
+    assert_eq!(debit(listed.clone()).with_known_account(&complete).account(), &listed, "the bank's BIC stays");
 }
 
 #[test]

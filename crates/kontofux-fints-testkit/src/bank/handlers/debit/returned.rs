@@ -91,14 +91,14 @@ fn listed(scenario: &Scenario, debit: &MockReturnableDebit, revoked: bool) -> Re
         account: kti(scenario, &debit.account)?,
         booked: Tsp { date: debit.booked, time: None },
         amount: btg(&debit.amount)?,
-        creditor_account: Kti {
+        creditor_account: Some(Kti {
             iban: Some(debit.creditor_iban.clone()),
             bic: Some(bic),
             number: None,
             subaccount: None,
             bank: None,
-        },
-        creditor_name: text(&debit.creditor_name)?,
+        }),
+        creditor_name: Some(text(&debit.creditor_name)?),
         transaction_code: Some(text("NDDT+105")?),
         end_to_end_id: debit.end_to_end_id.as_deref().map(text).transpose()?,
         mandate_id: debit.mandate_id.as_deref().map(text).transpose()?,

@@ -122,12 +122,16 @@ impl Operation for ReturnableDebits {
     /// [`MissingSegment`](crate::error::ProtocolError::MissingSegment). A
     /// debit whose debited account the library cannot represent is left out
     /// and the reply marked incomplete. An account listed by its national
-    /// number is completed with the IBAN of the user parameter data.
+    /// number is completed with the IBAN of the user parameter data, which
+    /// name no BIC ([`ReturnableDebit::with_known_account`]).
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<ReturnableDebit>, Error> {
-        let mut debits = answer.listed::<HidsbV1, _>(ReturnableDebit::listed)?;
-        if debits.is_empty() && !answer.carries(HidsbV1::ID) {
+        let answers = answer.responses::<HidsbV1>()?;
+        if answers.is_empty() {
             answer.states_none(HidsbV1::ID)?;
         }
+        let count = answers.len();
+        let mut debits: Vec<_> = answers.into_iter().filter_map(ReturnableDebit::listed).collect();
+        answer.left_out(HidsbV1::ID, count.saturating_sub(debits.len()));
         for debit in &mut debits {
             if debit.account.iban().is_none() {
                 if let Some(known) = answer.user_account(&debit.account) {
@@ -267,6 +271,27 @@ impl ReturnableDebit {
         self
     }
 
+    /// The debit with its debited account completed from `account`, the one
+    /// the list was asked for, if both are the same: a bank may list it
+    /// without the BIC, and an IBAN without its BIC is never sent [Messages
+    /// B.3.2]. Another account changes nothing.
+    #[must_use]
+    pub fn with_known_account(mut self, account: &AccountRef) -> Self {
+        let listed = &self.account;
+        let same = match (listed.iban(), account.iban()) {
+            (Some(listed), Some(known)) => listed == known,
+            _ => {
+                listed.number().is_some()
+                    && (listed.number(), listed.subaccount(), listed.bank())
+                        == (account.number(), account.subaccount(), account.bank())
+            }
+        };
+        if same && listed.bic().is_none() && account.bic().is_some() {
+            self.account = account.clone();
+        }
+        self
+    }
+
     fn listed(hidsb: HidsbV1) -> Option<Self> {
         let text = |text: Option<&str>| text.map(str::trim).filter(|text| !text.is_empty()).map(str::to_owned);
         Some(Self {
@@ -274,8 +299,12 @@ impl ReturnableDebit {
             booked: hidsb.booked.date,
             booked_time: hidsb.booked.time,
             amount: Amount { value: hidsb.amount.value, currency: hidsb.amount.currency },
-            creditor_account: standing::account(&hidsb.creditor_account).filter(|account| account.iban().is_some()),
-            creditor_name: text(Some(hidsb.creditor_name.as_str())),
+            creditor_account: hidsb
+                .creditor_account
+                .as_ref()
+                .and_then(standing::account)
+                .filter(|account| account.iban().is_some()),
+            creditor_name: text(hidsb.creditor_name.as_ref().map(An::as_str)),
             transaction_code: text(hidsb.transaction_code.as_ref().map(An::as_str)),
             end_to_end_id: text(hidsb.end_to_end_id.as_ref().map(An::as_str)),
             mandate_id: text(hidsb.mandate_id.as_ref().map(An::as_str)),
@@ -485,6 +514,11 @@ impl Operation for ReturnDirectDebit {
     /// what the bank identifies it by: its data or the id, as "Senden der
     /// Auftragsdaten erforderlich" says; the data where the parameters do
     /// not say. Refused, too, for a debit listed as returned.
+    ///
+    /// Where the id names the debit, an optional text the order cannot
+    /// carry (a line break, a character outside ISO 8859-1, one longer than
+    /// the element), as a bank may list it, is left out: it must not keep
+    /// the user from the return. Without the id it is refused.
     fn plan(&self, cx: &PlanCx<'_>) -> Result<Plan, Error> {
         cx.version::<Hkdsw>()?;
         let debit = &self.debit;
@@ -496,7 +530,8 @@ impl Operation for ReturnDirectDebit {
         let data_required = cx.parameters::<HidswsV1>().is_none_or(|hidsws| hidsws.parameters.order_data_required);
         let missing = |field| Error::Invalid(EncodeError::Missing { field });
         let creditor_account = debit.creditor_account.as_ref().and_then(foreign_kti);
-        let creditor_name = text(debit.creditor_name.as_deref(), "creditor_name")?;
+        let optional = |value: Option<&str>, field| text(value, field, debit.order_id.is_some());
+        let creditor_name = text(debit.creditor_name.as_deref(), "creditor_name", !data_required)?;
         match (data_required, creditor_account.is_some(), creditor_name.is_some(), &debit.order_id) {
             (true, false, _, _) => return Err(missing("creditor_account")),
             (true, _, false, _) => return Err(missing("creditor_name")),
@@ -509,13 +544,13 @@ impl Operation for ReturnDirectDebit {
             amount: Some(btg(debit.amount)),
             creditor_account,
             creditor_name,
-            transaction_code: text(debit.transaction_code.as_deref(), "transaction_code")?,
-            end_to_end_id: text(debit.end_to_end_id.as_deref(), "end_to_end_id")?,
-            mandate_id: text(debit.mandate_id.as_deref(), "mandate_id")?,
-            creditor_id: text(debit.creditor_id.as_deref(), "creditor_id")?,
+            transaction_code: optional(debit.transaction_code.as_deref(), "transaction_code")?,
+            end_to_end_id: optional(debit.end_to_end_id.as_deref(), "end_to_end_id")?,
+            mandate_id: optional(debit.mandate_id.as_deref(), "mandate_id")?,
+            creditor_id: optional(debit.creditor_id.as_deref(), "creditor_id")?,
             reason: self.reason.map(ReturnReason::code),
-            purpose: text(debit.purpose.as_deref(), "purpose")?,
-            order_id: text(debit.order_id.as_ref().map(OrderId::as_str), "order_id")?,
+            purpose: text(debit.purpose.as_deref(), "purpose", debit.order_id.is_some())?,
+            order_id: text(debit.order_id.as_ref().map(OrderId::as_str), "order_id", false)?,
         };
         let plan = Plan::new(Hkdsw::ID).segment(request);
         Ok(match &debit.order_id {
@@ -531,9 +566,13 @@ impl Operation for ReturnDirectDebit {
     }
 }
 
-/// A text of the debit as an element; one the element cannot hold is
-/// refused before sending, never cut.
-fn text<const N: usize>(value: Option<&str>, field: &'static str) -> Result<Option<An<N>>, Error> {
-    let value = value.filter(|value| !value.is_empty());
-    value.map(An::new).transpose().map_err(|_| Error::Invalid(EncodeError::Invalid { field }))
+/// A text of the debit as an element, never cut: one the element cannot
+/// hold is left out where it is `dispensable`, and refused before sending
+/// otherwise.
+fn text<const N: usize>(value: Option<&str>, field: &'static str, dispensable: bool) -> Result<Option<An<N>>, Error> {
+    match value.filter(|value| !value.is_empty()).map(An::new).transpose() {
+        Ok(element) => Ok(element),
+        Err(_) if dispensable => Ok(None),
+        Err(_) => Err(Error::Invalid(EncodeError::Invalid { field })),
+    }
 }

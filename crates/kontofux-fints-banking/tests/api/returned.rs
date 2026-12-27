@@ -5,9 +5,9 @@
 use kontofux_fints_banking::ops::ReturnDirectDebit;
 use kontofux_fints_banking::{
     AccountRef, Bic, Error, Field, FieldProblem, OrderFate, OrderKind, Period, PreparedOrder, ReturnReason,
-    ReturnableDebit, Time,
+    ReturnableDebit, SegmentId, Time,
 };
-use kontofux_fints_testkit::bank::{At, Fault, MockReturnableDebit, Sca, Scenario, Transaction};
+use kontofux_fints_testkit::bank::{At, Fault, MockReturnableDebit, Reshape, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 
 use crate::support::flow::{self, finish, logged_in, messages};
@@ -19,6 +19,7 @@ both_facades!(
     a_debit_the_bank_cannot_identify_is_refused_by_field,
     a_debit_listed_as_returned_is_not_returned_again,
     a_lost_answer_is_in_doubt,
+    a_debit_listed_without_the_users_bic_is_returned_with_the_one_known,
 );
 
 fn mock_debit() -> MockReturnableDebit {
@@ -128,6 +129,29 @@ fn a_debit_listed_as_returned_is_not_returned_again<F: Flavour>() {
     let refused = bank.prepare_debit_return(&debit, None, None);
 
     assert!(matches!(refused, Err(Error::NotOffered(_))), "{refused:?}");
+}
+
+fn a_debit_listed_without_the_users_bic_is_returned_with_the_one_known<F: Flavour>() {
+    // "Nationale Kontoverbindung erlaubt" = N: only IBAN and BIC name an
+    // account, and the bank lists the debit without the BIC.
+    let edit = Reshape::Bytes {
+        segment: SegmentId::from_static("HIDSB"),
+        find: format!("{}:TESTDEFFXXX", fixtures::IBAN).into_bytes(),
+        replace: fixtures::IBAN.as_bytes().to_vec(),
+    };
+    let scenario = holding().national_accounts(false).reshape(At::Transaction(Transaction::ReturnableDebits), [edit]);
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let step = bank.accounts(&fixtures::credentials()).unwrap();
+    let account = finish(&mut bank, step).unwrap().into_value().remove(0);
+    let step = bank.returnable_debits(&fixtures::credentials(), &account, Period::all()).unwrap();
+    let debit = finish(&mut bank, step).unwrap().into_value().remove(0);
+    assert_eq!(debit.account(), account.reference());
+
+    let order = bank.prepare_debit_return(&debit, None, None).unwrap();
+    let step = bank.submit(&fixtures::credentials(), order).unwrap();
+    finish(&mut bank, step).unwrap();
+
+    assert_eq!(mock.ledger().executed().len(), 1);
 }
 
 fn a_lost_answer_is_in_doubt<F: Flavour>() {

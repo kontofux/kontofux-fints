@@ -2653,6 +2653,7 @@ pub fn kontofux_fints::op::ReturnableDebit::with_creditor(self, impl core::conve
 pub fn kontofux_fints::op::ReturnableDebit::with_creditor_account(self, kontofux_fints::types::AccountRef) -> Self
 pub fn kontofux_fints::op::ReturnableDebit::with_creditor_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn kontofux_fints::op::ReturnableDebit::with_end_to_end_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_known_account(self, &kontofux_fints::types::AccountRef) -> Self
 pub fn kontofux_fints::op::ReturnableDebit::with_mandate_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn kontofux_fints::op::ReturnableDebit::with_order_id(self, kontofux_fints::types::OrderId) -> Self
 pub fn kontofux_fints::op::ReturnableDebit::with_purpose(self, impl core::convert::Into<alloc::string::String>) -> Self
