@@ -401,6 +401,12 @@ mod tests {
     }
 
     #[test]
+    fn the_transactions_are_plain_data_with_the_state_of_the_list() {
+        fn plain<T: Clone + Eq + Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+        plain::<Transactions>();
+    }
+
+    #[test]
     fn only_an_answer_without_gaps_is_complete() {
         let gaps = || vec![Gap::CutWithoutContinuation];
         assert!(PendingList::InStatement.is_complete() && PendingList::Listed.is_complete());

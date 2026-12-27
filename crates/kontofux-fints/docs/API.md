@@ -235,6 +235,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | accounts | `accounts()` (HKSPA); `known_accounts()` from the UPD without I/O |
 | balances | `balance`; result in `Amount` of `-types` |
 | transactions booked/pending, paging | `transactions(account, Period)`, pages hidden; an incomplete result is `Err(Error::Incomplete(..))` with what was read inside (§3.7); `Period` clamped to the bank's retention period |
+| pending transactions a bank lists on request only | `transactions_with_pending(account, Period)`: as `transactions`, then the list (HKVMK) where the answer named none; never a TAN for it, never an error because of it (`Transactions::pending_list`, §3.7); `pending_transactions(account)`: the list alone, with its challenge |
 | statement overview | `statement_overview(account)` (HKKAU) |
 | electronic statements + acknowledgement | `statement_documents(account) -> Documents`; then `acknowledge_documents(&documents)` after the application stored them. Unacknowledged documents are delivered again by the bank: safe |
 | single / instant transfer | `prepare_transfer(account, &transfer, speed)` → `submit` |
@@ -435,6 +436,17 @@ The facade follows §3.1–§3.6 with these decisions:
   are recorded in the statement itself (`Statement::unreadable`), independent of the cap on
   diagnostics, and they are what makes a result incomplete. The record keeps the bank's text of
   the entry (`Unreadable::content`, bounded by `Limits::max_text_len`, not in `Debug`).
+- `transactions_with_pending` is a call of its own, not an option of `transactions`: an application
+  that does not use it sends and gets what it did. Its result is the same `Transactions`, its
+  challenge type the same `Statement`: what `transactions` returns and continues, with the list
+  added. What became of the list is `Transactions::pending_list() -> &PendingList`
+  (`#[non_exhaustive]`: `NotRequested`, `InStatement`, `Listed`, `Incomplete { gaps }`, `NotOffered`,
+  `NotPermitted`, `TanRequired`, `Failed(PendingFailure)`; `is_complete()`), also for
+  `transactions`. `PendingFailure` keeps the classification of the error (`dialog()`, `remedy()`,
+  its text) and not the error, so that `Transactions` stays `Clone`, `Eq` and `UnwindSafe`; the
+  codes are `Transactions::pending_feedback()`. The statement's pending transactions win over the
+  list, whole or empty, because no field tells two items of the two sources to be the same; a
+  field without any document in it does not count, nor an empty one for a period in the past.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
@@ -593,7 +605,7 @@ impl Capabilities<'_> {
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, Transfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

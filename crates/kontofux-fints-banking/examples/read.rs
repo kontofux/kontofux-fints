@@ -5,8 +5,8 @@
 mod support;
 
 use kontofux_fints_banking::blocking::{Bank, Store, Transport};
-use kontofux_fints_banking::{Credentials, Error, Period, Reply, Request, Step};
-use kontofux_fints_testkit::bank::{MockElectronicStatement, Scenario};
+use kontofux_fints_banking::{Credentials, Error, PendingList, Period, Reply, Request, Step};
+use kontofux_fints_testkit::bank::{MockElectronicStatement, MockPendingItems, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 use support::{AppError, Ui};
 
@@ -29,7 +29,10 @@ fn finish<T: Transport, S: Store, O: Request>(
 
 fn run(ui: &Ui) -> Result<(), AppError> {
     let statement = MockElectronicStatement::new(fixtures::iban(fixtures::IBAN), 1, fixtures::pdf_document(1));
-    let mock = support::demo_bank(Scenario::new().statement_receipts(true).electronic_statement(statement));
+    let pending = MockPendingItems::new(fixtures::iban(fixtures::IBAN), vec![fixtures::pending_items_document()]);
+    let scenario = Scenario::new().statement_receipts(true).electronic_statement(statement);
+    let scenario = scenario.pending_items(pending).sca(Transaction::PendingTransactions, Sca::Required);
+    let mock = support::demo_bank(scenario);
     let mut bank = Bank::builder(support::demo_setup(&mock), mock.clone()).clock(support::demo_clock()).build();
     let credentials = Credentials::from(ui.pin());
     // Once: synchronise (example `banking-setup`). Then the dialog; a
@@ -67,6 +70,23 @@ fn run(ui: &Ui) -> Result<(), AppError> {
         let purpose = transaction.remittance().unstructured().join(" ");
         let amount = transaction.amount().map_or_else(|| "?".to_owned(), |amount| amount.to_string());
         ui.show(&format!("{:?} {amount} {counterparty}: {purpose}", transaction.booking_date()));
+    }
+
+    // The transactions not booked yet, also where the bank names them only
+    // in a list of its own.
+    let current = bank.transactions_with_pending(&credentials, account, since)?;
+    let current = finish(&mut bank, &credentials, ui, current)?.into_value();
+    match current.pending_list() {
+        // All there are, also none: they replace what the application kept.
+        list if list.is_complete() => ui.show(&format!("{} pending", current.pending().count())),
+        // The bank may ask for a TAN: only with the user there to answer.
+        PendingList::TanRequired => {
+            let listed = bank.pending_transactions(&credentials, account)?;
+            let listed = finish(&mut bank, &credentials, ui, listed)?;
+            ui.show(&format!("{} pending", listed.value().pending().count()));
+        }
+        // Not all, or not known: what the application kept stays.
+        list => ui.show(&format!("pending transactions unknown: {list:?}")),
     }
 
     // Electronic statements: stored first, acknowledged afterwards.

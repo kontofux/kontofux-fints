@@ -165,6 +165,48 @@ let transactions = match bank.transactions(&credentials, account, since) {
 let transactions = finish(&mut bank, &credentials, ui, transactions)?;
 ```
 
+**Transactions not booked yet.** Some banks name them in the answer with the booked ones, some
+only in a list of their own (`HKVMK`), some both ways, some not at all.
+`transactions_with_pending` asks for the list where the answer carried none and the bank offers it
+for the account; `pending()` has them either way, never twice: what came with the statement wins,
+also a pending document without entries. `pending_list()` says what the application may conclude:
+
+| `PendingList` | Meaning | A pending transaction kept from before that is missing now |
+|---|---|---|
+| `InStatement`, `Listed` (`is_complete()`) | all the bank has; also "asked, none there" | is gone |
+| `NotOffered` | the bank has no list, and its answer named none | as with `transactions`: the application's own rule |
+| `NotRequested` | the call was `transactions`, and its answer named none | the same |
+| `NotPermitted` | the bank has the list, not for this account | stays |
+| `TanRequired` | the bank may ask for a TAN or an approval with it: it was not asked | stays; `pending_transactions` asks |
+| `Incomplete` | what could be read is there | stays |
+| `Failed` | refused, lost or unreadable | stays; look at `remedy()` and `dialog()` |
+
+No failure of the list is an error of the call: the transactions are there, and the bank's return
+codes on the list are in `pending_feedback()`, not among those of the reply. A failure can have
+ended the dialog all the same (`is_logged_in()`), and a PIN the bank refused with the list must
+not be sent again. The list is never asked for in a way that could make the bank ask the user:
+`HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too, so a bank that would have given it
+without a TAN is left out as well, until the application calls `pending_transactions`.
+
+```rust
+// The transactions not booked yet, also where the bank names them only
+// in a list of its own.
+let current = bank.transactions_with_pending(&credentials, account, since)?;
+let current = finish(&mut bank, &credentials, ui, current)?.into_value();
+match current.pending_list() {
+    // All there are, also none: they replace what the application kept.
+    list if list.is_complete() => ui.show(&format!("{} pending", current.pending().count())),
+    // The bank may ask for a TAN: only with the user there to answer.
+    PendingList::TanRequired => {
+        let listed = bank.pending_transactions(&credentials, account)?;
+        let listed = finish(&mut bank, &credentials, ui, listed)?;
+        ui.show(&format!("{} pending", listed.value().pending().count()));
+    }
+    // Not all, or not known: what the application kept stays.
+    list => ui.show(&format!("pending transactions unknown: {list:?}")),
+}
+```
+
 Each transaction says more than its amount, parties and purpose where the bank does; all of it is
 absent otherwise (`statement` in `kontofux-fints-banking`):
 
@@ -1245,7 +1287,7 @@ projects' issues and documentation, read for behaviour only; dates are those of 
 | Sparkassen | Decoupled approval: `HITANS` 7 allows 180 status requests 1 s apart; 3956 while pending; the approved answer carries no 0030. | Nothing: the `HITANS` values bound the polling, an answer without 3956 ends it. | phpFinTS #412 (2024-04), GiroCrab #1641 (2026-11-27) |
 | Sparkassen | VoP inline: 3091 with `HIVPP` holding the VoP-ID only, the push already started; one Sparkasse answers asynchronously (polling id, 3040 with touchdown, 3093). | 3091 or 0025 without a result is `PayeeStatus::NoDeviationReported` with the bank's text, not a verified match [Codes B.1, B.3]; the approval is polled; an asynchronous check is polled with polling id and touchdown. | GiroCrab #1120, #1507 (2026-11), python-fints #220 (2026-08), PR #223 (2026-12-06) |
 | Sparkassen | A transfer without `HKVPP` (parameter data from before `HIVPPS`) gets 9050, 9076 "Namensabgleich erforderlich". | The engine asks for fresh parameter data with the next login; `Error::remedy()` is `Resynchronize`. | phpFinTS #477 (2025-10-06), #510 (2025-11-03) |
-| Sparkassen | `HKKAZ` with more than 100 pending entries: two 3040 without touchdown ("zu viele vorgemerkte Umsätze"). | The reply carries `Diagnostic::Incomplete(CutWithoutContinuation)`; no paging. | phpFinTS #478 (2025-05) |
+| Sparkassen | `HKKAZ` with more than 100 pending entries: two 3040 without touchdown ("zu viele vorgemerkte Umsätze"). | The reply carries `Diagnostic::Incomplete(CutWithoutContinuation)`; no paging. The facade's `pending_list()` is `Incomplete` where the answer named some. | phpFinTS #478 (2025-05) |
 | Sparkassen | Statements reaching back beyond about 90 days need an approval (3955 on `HKKAZ`/`HKCAZ`, `HIPINS` J); `HICAZS` 1 keeps 450 days, `HIKAZS` 360. | Nothing: the read returns a challenge like an order. | phpFinTS #412 (2023, 2024-04), hbci4java `bpd-vop.txt` |
 | Sparkassen | A one-step dialog (999) is refused with 9075 "Banking-Programm nicht PSD2-fähig"; `HKTAB` in the synchronisation gets 9010. | Nothing: TAN media are listed in a dialog of their own with `HKTAN` process 4 for `HKTAB`. | kontor PR #11 (2026-11-08), lib-fints PR #55 (2026-12-05), haben PR #1583 |
 | Postbank, Deutsche Bank | No personalised dialog with function 999, so no 3920 before a method is chosen. | `AccessState::tan_methods()` lists the methods of the BPD, unconfirmed (`TanMethod::is_confirmed`); choose one, then synchronise. | hbci4java `AbstractPinTanPassport` |

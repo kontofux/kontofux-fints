@@ -17,8 +17,9 @@ Nothing has been released yet. The first release will contain:
   (including older segment versions that banks still offer): dialogs,
   synchronisation, one-step banks, strong customer authentication (TAN,
   decoupled approval, TAN media, photoTAN containers), Verification of
-  Payee, accounts, balances, statements with pages (MT940 and camt),
-  electronic statements, single, instant, scheduled and batch transfers,
+  Payee, accounts, balances, statements with pages (MT940 and camt), the
+  list of pending transactions some banks keep beside them (`HKVMK`,
+  `PendingTransactions`), electronic statements, single, instant, scheduled and batch transfers,
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
   business transactions need a TAN (`Capabilities::service`,
@@ -30,6 +31,11 @@ Nothing has been released yet. The first release will contain:
   application's registration number.
   RAH-10 key media behind the unstable feature `unstable-rah`.
 - `kontofux-fints-banking`: the stable application API in banking terms.
+  Pending transactions reach the application also where the bank names them
+  only in a list of its own: `transactions_with_pending` asks for it where
+  the statement carried none, never with a TAN and never at the cost of the
+  transactions; `Transactions::pending_list` says whether they are all, and
+  `pending_transactions` asks for the list alone.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The
