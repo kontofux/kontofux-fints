@@ -171,11 +171,15 @@ fn the_slot_gives_a_camt_entry_without_a_usable_status_its_own() {
     };
     for version in ["02", "08"] {
         let (unknown, information, future) = (sts(version, "XXXX"), sts(version, "INFO"), sts(version, "FUTR"));
-        for missing in ["", "<Sts/>", "<Sts> </Sts>", "<Sts><Cd/></Sts>"] {
+        for missing in ["", "<Sts/>", "<Sts> </Sts>", "<Sts><Cd/></Sts>", "<Sts><Prtry> </Prtry></Sts>"] {
             assert_eq!(read(version, missing, Slot::Pending, 0), (Pending, vec![MissingField, StatusFromSlot]));
         }
-        assert_eq!(read(version, &unknown, Slot::Pending, 0), (Pending, vec![UnknownCode, StatusFromSlot]));
-        assert_eq!(read(version, &unknown, Slot::Booked, 0), (Information, vec![UnknownCode]));
+        // A term of the bank's own is no code, also where it looks like one.
+        let own = ["VORGEMERKT", "BOOK"].map(|term| format!("<Sts><Prtry>{term}</Prtry></Sts>"));
+        for unknown in [&unknown, &own[0], &own[1]] {
+            assert_eq!(read(version, unknown, Slot::Pending, 0), (Pending, vec![UnknownCode, StatusFromSlot]));
+            assert_eq!(read(version, unknown, Slot::Booked, 0), (Information, vec![UnknownCode]));
+        }
         for slot in [Slot::Pending, Slot::Booked] {
             assert_eq!(read(version, &information, slot, 0), (Information, vec![]));
             assert_eq!(read(version, &future, slot, 0), (Future, vec![]));
