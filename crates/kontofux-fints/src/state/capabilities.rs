@@ -18,6 +18,10 @@ pub enum Service {
     Balance,
     /// The transactions of an account (`HKKAZ`, `HKCAZ`).
     Statement,
+    /// The transactions of an account not booked yet, asked for on their
+    /// own (`HKVMK`): banks offer it beside [`Service::Statement`], whose
+    /// answer may or may not carry them too.
+    PendingTransactions,
     /// A SEPA credit transfer (`HKCCS`).
     Transfer,
     /// An instant credit transfer (`HKIPZ`).
@@ -55,6 +59,7 @@ impl Service {
         let names: &[&'static str] = match self {
             Self::Balance => &["HKSAL"],
             Self::Statement => &["HKKAZ", "HKCAZ"],
+            Self::PendingTransactions => &["HKVMK"],
             Self::Transfer => &["HKCCS"],
             Self::InstantTransfer => &["HKIPZ"],
             Self::InstantStatus => &["HKIPS"],

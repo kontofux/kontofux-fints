@@ -77,6 +77,9 @@ pub struct Sent {
     pub(crate) hktan: Option<SentTan>,
     pub(crate) authorised: SegmentId,
     pub(crate) order: bool,
+    /// The request must not need the user
+    /// ([`super::plan::Plan::unattended`]).
+    pub(crate) unattended: bool,
     /// The request belongs to an anonymous dialog (Formals C.5).
     pub(crate) anonymous: bool,
     /// The application's reference of the order, for the challenge that may
@@ -301,6 +304,7 @@ fn sent(
         hktan,
         authorised,
         order: false,
+        unattended: false,
         anonymous: false,
         reference: None,
         acts_on: None,

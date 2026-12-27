@@ -61,13 +61,23 @@ pub struct Plan {
     /// cancellation), kept for the operation's result across a challenge
     /// ([`AnswerCx::acted_on`]).
     pub(crate) acts_on: Option<String>,
+    /// The request must not need the user ([`Plan::unattended`]).
+    pub(crate) unattended: bool,
 }
 
 impl Plan {
     /// A plan without segments yet, whose authentication refers to
     /// `authorised`.
     pub(crate) fn new(authorised: SegmentId) -> Self {
-        Self { parts: Vec::new(), authorised, order: false, payee_opt_out: false, vop: None, acts_on: None }
+        Self {
+            parts: Vec::new(),
+            authorised,
+            order: false,
+            payee_opt_out: false,
+            vop: None,
+            acts_on: None,
+            unattended: false,
+        }
     }
 
     /// Appends a segment.
@@ -92,6 +102,18 @@ impl Plan {
     #[must_use]
     pub(crate) fn acting_on(mut self, order_id: &str) -> Self {
         self.acts_on = Some(order_id.to_owned());
+        self
+    }
+
+    /// A request that must never make the bank ask the user for a TAN or an
+    /// approval. Only a request with `HKTAN` can (PINTAN B.4.2.1.1), so it
+    /// is refused before sending where it would carry one
+    /// ([`NotOffered::AuthenticationRequired`]), and not sent again with one
+    /// where the bank demands strong authentication against its `HIPINS`
+    /// (9075, [`super::again`]).
+    #[must_use]
+    pub(crate) fn unattended(mut self, unattended: bool) -> Self {
+        self.unattended = unattended;
         self
     }
 }

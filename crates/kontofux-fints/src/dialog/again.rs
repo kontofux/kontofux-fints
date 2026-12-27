@@ -9,7 +9,9 @@
 //! of the transaction carries `HKTAN`, and keeps the request on the dialog;
 //! the driver sends it once more. Never an order: 9075 declined it, the
 //! symptom makes the user's next attempt carry `HKTAN`, and an order is
-//! never sent twice on its own.
+//! never sent twice on its own. Nor a request that must not need the user
+//! ([`Plan::unattended`](super::plan::Plan::unattended)): with `HKTAN` the
+//! bank could ask for a TAN.
 
 use super::build::Sent;
 use super::handle::Again;
@@ -26,7 +28,9 @@ use crate::state::AccessState;
 pub(super) struct Untanned {
     again: Again,
     version: u16,
-    order: bool,
+    /// An order, or a request that must not need the user: never sent
+    /// again on its own.
+    once: bool,
 }
 
 impl Untanned {
@@ -35,19 +39,24 @@ impl Untanned {
     pub(super) fn of(sent: &mut Sent) -> Option<Self> {
         let segments = std::mem::take(&mut sent.untanned);
         let version = segments.first()?.head().version;
-        Some(Self { again: Again { authorised: sent.authorised, segments }, version, order: sent.order })
+        Some(Self {
+            again: Again { authorised: sent.authorised, segments },
+            version,
+            once: sent.order || sent.unattended,
+        })
     }
 
     /// Records a 9075 in `error` for the transaction, so that it carries
-    /// `HKTAN` from now on, and, for a request that is no order and while
-    /// the dialog stays open, keeps the request on it to be sent once more.
-    /// An order is never sent again on its own: 9075 declined it.
+    /// `HKTAN` from now on, and, for a request that may be sent again
+    /// and while the dialog stays open, keeps the request on it to be sent
+    /// once more. An order is never sent again on its own: 9075 declined
+    /// it.
     pub(super) fn settle(self, error: &Error, dialog: Option<&mut Dialog<Authenticated>>, state: &mut AccessState) {
         if !error.feedback().is_some_and(|feedback| feedback.contains(ReturnCode::SCA_MISSING)) {
             return;
         }
         state.observe(Symptom::new(self.again.authorised, self.version, ReturnCode::SCA_MISSING));
-        if let Some(dialog) = dialog.filter(|_| !self.order && error.dialog() == DialogFate::Alive) {
+        if let Some(dialog) = dialog.filter(|_| !self.once && error.dialog() == DialogFate::Alive) {
             dialog.again = Some(Box::new(self.again));
         }
     }

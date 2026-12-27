@@ -40,7 +40,11 @@ pub enum NotOffered {
     /// transaction runs in [PINTAN B.4.3.1] (`Access::manage`): it does not
     /// admit the transaction without one. The dialog was ended and the
     /// transaction not sent; run it in the ordinary dialog (`open`, which
-    /// answers the login's challenge, then `execute`).
+    /// answers the login's challenge, then `execute`). Or a request that
+    /// must not need the user would need `HKTAN`
+    /// ([`PendingTransactions::without_tan`](crate::op::PendingTransactions::without_tan)):
+    /// nothing was sent; without that restriction the bank may ask for a
+    /// TAN.
     AuthenticationRequired {
         /// The request segment of the transaction.
         segment: SegmentId,

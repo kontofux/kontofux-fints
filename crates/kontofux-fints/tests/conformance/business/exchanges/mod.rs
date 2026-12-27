@@ -18,6 +18,7 @@
 //! | Module | Scenarios |
 //! |---|---|
 //! | [`read`] | accounts after login (UPD + HKSPA), balance, statement MT940 and camt with two touchdown pages |
+//! | [`pending`] | the bank's own list of transactions not booked yet, in two pages (bank of BPD 22) |
 //! | [`payments`] | single transfer with two-step TAN, instant, scheduled and batch transfer |
 //! | [`debit`] | SEPA direct debits: CORE debit, B2B debit and batch with TAN, list of the pending debits, cancellation (bank of BPD 22) |
 //! | [`standing`] | standing order create, list and delete |
@@ -28,6 +29,7 @@
 
 mod debit;
 mod payments;
+mod pending;
 mod read;
 mod securities;
 mod services;

@@ -26,6 +26,7 @@
 //! | [`Accounts`] | `HKSPA` | the user's SEPA accounts |
 //! | [`Balance`] | `HKSAL` | [`Balances`] |
 //! | [`Statement`] | `HKKAZ`, `HKCAZ` | one [`StatementPage`] per page (collect with [`StatementCollector`], count with [`PageCursor`]) |
+//! | [`PendingTransactions`] | `HKVMK` | per page a fragment of an MT942 with the transactions not booked yet |
 //! | [`TanMedia`] | `HKTAB` | the user's TAN media |
 //! | [`CreditTransfer`] | `HKCCS`, instant: `HKIPZ` | [`OrderReceipt`] |
 //! | [`InstantStatus`] | `HKIPS` | [`InstantPaymentStatus`] |
@@ -107,6 +108,7 @@ mod electronic;
 mod instant;
 mod pages;
 mod payment;
+mod pending;
 mod pin;
 mod preflight;
 mod receipt;
@@ -139,6 +141,7 @@ pub use self::electronic::{
 };
 pub use self::instant::{InstantPaymentStatus, InstantStatus, PaymentStatus};
 pub use self::pages::PageCursor;
+pub use self::pending::{PendingTransactions, PendingTransactionsPage};
 pub use self::pin::{ChangePin, LockPin, UnlockPin};
 pub use self::preflight::preflight;
 pub use self::receipt::OrderReceipt;
