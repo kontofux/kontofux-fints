@@ -190,12 +190,20 @@ pub enum OperationKind {
     ChangeTrustedPayee,
     /// [`crate::op::RemoveTrustedPayee`].
     RemoveTrustedPayee,
+    /// [`crate::op::ExemptionOrders`].
+    ExemptionOrders,
+    /// [`crate::op::CreateExemptionOrder`].
+    CreateExemptionOrder,
+    /// [`crate::op::ChangeExemptionOrder`].
+    ChangeExemptionOrder,
+    /// [`crate::op::DeleteExemptionOrder`].
+    DeleteExemptionOrder,
 }
 
 impl OperationKind {
     /// Every kind with the number that stands for it in persisted values.
     /// Numbers are never reused.
-    pub(super) const CODES: [(Self, u8); 53] = [
+    pub(super) const CODES: [(Self, u8); 57] = [
         (Self::Login, 1),
         (Self::Synchronize, 2),
         (Self::Accounts, 3),
@@ -233,6 +241,11 @@ impl OperationKind {
         (Self::AddTrustedPayee, 33),
         (Self::ChangeTrustedPayee, 34),
         (Self::RemoveTrustedPayee, 35),
+        // The exemption orders take 36 to 39.
+        (Self::ExemptionOrders, 36),
+        (Self::CreateExemptionOrder, 37),
+        (Self::ChangeExemptionOrder, 38),
+        (Self::DeleteExemptionOrder, 39),
         // The account services take 40 to 52.
         (Self::ElectronicStatements, 40),
         (Self::AcknowledgeStatements, 41),
@@ -268,7 +281,8 @@ impl OperationKind {
 
     /// Whether a request of this kind submits an order: a transaction whose
     /// arrival can change something at the bank (a payment, a standing
-    /// order, a securities order, a change of the trusted payees, the PIN or
+    /// order, a securities order, a change of the trusted payees, the
+    /// exemption orders, the PIN or
     /// the TAN media).
     /// The one definition the engine (write-ahead intent of a request), the
     /// challenges (an order that is suspended) and the record (a damaged
@@ -296,6 +310,9 @@ impl OperationKind {
             | Self::AddTrustedPayee
             | Self::ChangeTrustedPayee
             | Self::RemoveTrustedPayee
+            | Self::CreateExemptionOrder
+            | Self::ChangeExemptionOrder
+            | Self::DeleteExemptionOrder
             | Self::ChangePin
             | Self::LockPin
             | Self::UnlockPin
@@ -323,6 +340,7 @@ impl OperationKind {
             | Self::DebitBatches
             | Self::ReturnableDebits
             | Self::TrustedPayees
+            | Self::ExemptionOrders
             | Self::ElectronicStatements
             | Self::AcknowledgeStatements
             | Self::StatementOverview

@@ -13,6 +13,7 @@ use kontofux_fints::types::{BankCode, SepaDescriptor, UserId};
 
 use super::account::{MockAccount, MockBalance, MockPendingItems, MockStatement};
 use super::debit::MockDebits;
+use super::exemption::MockExemptionOrder;
 use super::fault::{At, Fault};
 use super::instant::InstantOutcome;
 use super::internal::MockRecipientAccount;
@@ -82,6 +83,8 @@ pub struct Scenario {
     pub(crate) debits: MockDebits,
     pub(crate) returns: MockReturns,
     pub(crate) trust: MockTrust,
+    pub(crate) exemptions: Vec<MockExemptionOrder>,
+    pub(crate) institutions: Vec<(u8, String)>,
     pub(crate) user_permissions_apart: bool,
     pub(crate) securities: MockSecurities,
     pub(crate) services: MockServices,
@@ -152,6 +155,8 @@ impl Scenario {
             debits: MockDebits::default(),
             returns: MockReturns::default(),
             trust: MockTrust::default(),
+            exemptions: Vec::new(),
+            institutions: Vec::new(),
             user_permissions_apart: false,
             securities: MockSecurities::default(),
             services: MockServices::default(),

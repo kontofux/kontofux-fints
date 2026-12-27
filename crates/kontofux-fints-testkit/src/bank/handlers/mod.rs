@@ -12,6 +12,7 @@ mod balance;
 mod batch;
 pub(crate) mod common;
 mod debit;
+mod exemption;
 mod instant;
 mod internal;
 mod scheduled;
@@ -27,6 +28,7 @@ use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::wire::RawSegment;
 
 use super::debit::DebitBook;
+use super::exemption::MockExemptionOrder;
 use super::ledger::Ledger;
 use super::scenario::Scenario;
 use super::securities::book::SecuritiesBook;
@@ -51,6 +53,8 @@ pub(crate) struct Cx<'a> {
     pub(crate) standing_orders: &'a mut Vec<MockStandingOrder>,
     /// The user's trusted payees.
     pub(crate) trusted: &'a mut Vec<MockTrustedPayee>,
+    /// The user's exemption orders.
+    pub(crate) exemptions: &'a mut Vec<MockExemptionOrder>,
     /// The pending direct debits and batches the bank holds.
     pub(crate) debits: &'a mut DebitBook,
     /// The securities orders the bank holds.
@@ -131,6 +135,10 @@ static HANDLERS: &[&dyn Handler] = &[
     &trusted::Add,
     &trusted::Change,
     &trusted::Remove,
+    &exemption::List,
+    &exemption::Create,
+    &exemption::Change,
+    &exemption::Delete,
     &services::ElectronicStatement,
     &services::ElectronicStatementPdf,
     &services::ElectronicStatementCamt,

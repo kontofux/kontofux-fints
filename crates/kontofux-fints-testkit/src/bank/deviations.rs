@@ -78,7 +78,7 @@ impl Scenario {
     /// transactions (4, 5), TAN media (4, 5), standing-order list and
     /// deletion and suspension (1, 2), TAN generator activation and phone activation (1,
     /// 3), TAN medium removal (1, 2), the trusted payees except for
-    /// their removal (1, 2): Sparkassen offer the first versions
+    /// their removal (1, 2), the exemption orders' list (2 to 4): Sparkassen offer the first versions
     /// of the TAN media. A version the mock does not know is left out of
     /// the parameter data.
     #[must_use]

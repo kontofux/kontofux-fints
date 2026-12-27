@@ -29,6 +29,7 @@ mod dialogs;
 mod doubt;
 mod drivers;
 mod errors;
+mod exemption;
 mod fates;
 mod guide;
 mod held;

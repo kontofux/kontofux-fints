@@ -29,6 +29,7 @@
 //! | [Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3] SEPA-Lastschriften, CORE and B2B | HKDSE, HKBSE, HKDME, HKBME (1, 2), HKDBS, HKBBS (1, 2), HKDMB, HKBMB, HKDSA, HKBSA, HKDSL, HKBSL, HKDML, HKBML (1), their answers and parameters; coded lead times | [`debit`] |
 //! | [Messages C.10.2.3] SEPA-Daueraufträge | HKCDE, HICDE, HICDES, HKCDN, HICDN, HICDNS, HKCDB, HICDB, HICDBS, HKCDL, HICDLS (1) | [`standing`] |
 //! | [Messages C.4] Wertpapiere: Depotaufstellung, Depotumsätze, Wertpapierorder, Orderstatus, Orderänderung, Orderstreichung | HKWPD, HIWPD, HIWPDS (6), HKWDU, HIWDU, HIWDUS (5), HKWPO, HIWPO, HIWPOS (5), HKWSO, HIWSO, HIWSOS (5), HKWOA, HIWOA, HIWOAS (4), HKWPS, HIWPS, HIWPSS (3) | [`securities`] |
+//! | [Messages C.9.1] Freistellung von Zinserträgen: the user's exemption orders | HKFRD, HIFRD, HIFRDS (2, 3, 4), HKFRA, HIFRA, HIFRAS, HKFRN, HIFRNS, HKFRL, HIFRLS (1) | [`exemption`] |
 //! | [Messages C.11.4] PSD2 Whitelists: the user's trusted payees | HKPWB, HIPWB, HIPWBS, HKPWE, HIPWE, HIPWES, HKPWA, HIPWAS (1, 2), HKPWL, HIPWLS (1) | [`trusted`] |
 //! | [VOP C.10.7, D, E.8.1], [Codes] Verification of Payee | HKVPP, HIVPP, HIVPPS, HKVPA, HIVPAS, HKVOO, HIVOO, HIVOOS (1); result and return codes; flow rules | [`vop`] |
 //! | [Messages C.2.1.1.3, C.2.1.1.4, C.2.3.1.2.1, C.2.5, C.9.4] Elektronischer Kontoauszug, Übersicht, Empfangsquittung | HKEKA, HIEKA, HIEKAS (3 to 6), HKEKP, HIEKP, HIEKPS (1, 2), HKECA, HIECA, HIECAS (1), HKKAU, HIKAU, HIKAUS (1 to 3), HKQTG, HIQTGS (1) | [`electronic`] |
@@ -45,6 +46,7 @@ mod camt;
 mod debit;
 mod electronic;
 pub(crate) mod exchanges;
+mod exemption;
 mod instant;
 mod internal;
 mod older;

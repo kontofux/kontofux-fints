@@ -23,6 +23,7 @@
 //! | [`payments`] | single transfer with two-step TAN, instant, scheduled and batch transfer |
 //! | [`debit`] | SEPA direct debits: CORE debit, B2B debit and batch with TAN, list of the pending debits, cancellation (bank of BPD 22) |
 //! | [`returned`] | the debits the payer can return, for a period, and the return of one with a TAN (bank of BPD 22) |
+//! | [`exemption`] | the user's exemption orders: the list with a certificate, and an order submitted, one changed and one deleted, each with a TAN (bank of BPD 22) |
 //! | [`trusted`] | the user's trusted payees: the list, and an entry added, one changed and one removed, each with a TAN (bank of BPD 22) |
 //! | [`standing`] | standing order create, list and delete |
 //! | [`vop`] | Verification of Payee: match, close match, no match, not applicable, batch with pain.002 |
@@ -31,6 +32,7 @@
 //! | [`services`] | electronic statement (PDF) and its acknowledgement, statement overview, PIN change, mobile phone, TAN generator synchronisation in a dialog of its own (BPD 22) |
 
 mod debit;
+mod exemption;
 mod internal;
 mod payments;
 mod pending;

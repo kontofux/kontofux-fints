@@ -8,7 +8,8 @@ use super::business::debit as dd;
 use super::business::electronic as eks;
 use super::business::securities as wp;
 use super::business::{
-    accounts, balance, batch, camt, instant, internal, pending, scheduled, standing, statement, transfer, trusted, vop,
+    accounts, balance, batch, camt, exemption, instant, internal, pending, scheduled, standing, statement, transfer,
+    trusted, vop,
 };
 use super::{DecodeCx, EncodeError, Segment, SegmentError, admin, codec, parameters, pintan, security};
 use crate::compat::{Conformance, Deviations};
@@ -149,6 +150,10 @@ registry! {
     trusted::HkpwbV1, trusted::HkpwbV2, trusted::HipwbV1, trusted::HipwbV2, trusted::HipwbsV1, trusted::HipwbsV2,
     trusted::HkpweV1, trusted::HkpweV2, trusted::HipweV1, trusted::HipweV2, trusted::HipwesV1, trusted::HipwesV2,
     trusted::HkpwaV1, trusted::HkpwaV2, trusted::HipwasV1, trusted::HipwasV2, trusted::HkpwlV1, trusted::HipwlsV1,
+    exemption::HkfrdV2, exemption::HkfrdV3, exemption::HkfrdV4, exemption::HifrdV2, exemption::HifrdV3,
+    exemption::HifrdV4, exemption::HifrdsV2, exemption::HifrdsV3, exemption::HifrdsV4, exemption::HkfraV1,
+    exemption::HifraV1, exemption::HifrasV1, exemption::HkfrnV1, exemption::HifrnsV1, exemption::HkfrlV1,
+    exemption::HifrlsV1,
     wp::depot::HkwpdV5, wp::depot::HiwpdV5, wp::depot::HiwpdsV5, wp::depot::HkwpdV6, wp::depot::HiwpdV6, wp::depot::HiwpdsV6, wp::turnovers::HkwduV4, wp::turnovers::HiwduV4, wp::turnovers::HiwdusV4, wp::turnovers::HkwduV5, wp::turnovers::HiwduV5,
     wp::turnovers::HiwdusV5, wp::order::HkwpoV5, wp::order::HiwpoV5, wp::order::HiwposV5, wp::status::HkwsoV5,
     wp::status::HiwsoV5, wp::status::HiwsosV5, wp::change::HkwoaV4, wp::change::HiwoaV4, wp::change::HiwoasV4,

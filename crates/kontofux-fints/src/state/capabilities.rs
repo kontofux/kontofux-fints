@@ -65,6 +65,16 @@ pub enum Service {
     ChangeTrustedPayee,
     /// Removing a trusted payee (`HKPWL`).
     RemoveTrustedPayee,
+    /// The user's exemption orders for the tax on investment income
+    /// ("Freistellungsaufträge", `HKFRD`). This service and the next three
+    /// belong to the user, too.
+    ExemptionOrders,
+    /// Submitting an exemption order (`HKFRA`).
+    CreateExemptionOrder,
+    /// Changing an exemption order (`HKFRN`).
+    ChangeExemptionOrder,
+    /// Deleting an exemption order (`HKFRL`).
+    DeleteExemptionOrder,
     /// Electronic account statements (`HKEKA`, `HKEKP`).
     ElectronicStatements,
     /// The securities of a depot (`HKWPD`).
@@ -101,6 +111,10 @@ impl Service {
             Self::AddTrustedPayee => &["HKPWE"],
             Self::ChangeTrustedPayee => &["HKPWA"],
             Self::RemoveTrustedPayee => &["HKPWL"],
+            Self::ExemptionOrders => &["HKFRD"],
+            Self::CreateExemptionOrder => &["HKFRA"],
+            Self::ChangeExemptionOrder => &["HKFRN"],
+            Self::DeleteExemptionOrder => &["HKFRL"],
             Self::ElectronicStatements => &["HKEKA", "HKEKP"],
             Self::Securities => &["HKWPD"],
             Self::SecuritiesTransactions => &["HKWDU"],
@@ -111,11 +125,19 @@ impl Service {
     }
 
     /// Whether the service belongs to the user rather than to one account
-    /// ("Es besteht kein direkter Kontobezug" [Messages C.11.4]).
+    /// ("Es besteht kein direkter Kontobezug" [Messages C.11.4]; an
+    /// exemption order holds for all accounts of the user [Messages C.9.1.2]).
     fn of_the_user(self) -> bool {
         matches!(
             self,
-            Self::TrustedPayees | Self::AddTrustedPayee | Self::ChangeTrustedPayee | Self::RemoveTrustedPayee
+            Self::TrustedPayees
+                | Self::AddTrustedPayee
+                | Self::ChangeTrustedPayee
+                | Self::RemoveTrustedPayee
+                | Self::ExemptionOrders
+                | Self::CreateExemptionOrder
+                | Self::ChangeExemptionOrder
+                | Self::DeleteExemptionOrder
         )
     }
 
@@ -197,7 +219,8 @@ impl<'a> Capabilities<'a> {
 
 impl Capabilities<'_> {
     /// Whether `service` can be used, for `account` if given. For a service
-    /// of the user ([`Service::TrustedPayees`] and its siblings) the account
+    /// of the user ([`Service::TrustedPayees`], [`Service::ExemptionOrders`] and
+    /// their siblings) the account
     /// makes no difference.
     pub fn service(&self, service: Service, account: Option<&Account>) -> Availability {
         let offered: Vec<SegmentId> = service.segments().filter(|id| self.offers(*id)).collect();

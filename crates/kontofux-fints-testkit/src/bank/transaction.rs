@@ -99,6 +99,14 @@ pub enum Transaction {
     ChangeTrustedPayee,
     /// Removing a trusted payee, `HKPWL` [Messages C.11.4.4].
     RemoveTrustedPayee,
+    /// The user's exemption orders, `HKFRD` [Messages C.9.1.1].
+    ExemptionOrders,
+    /// Submitting an exemption order, `HKFRA` [Messages C.9.1.2].
+    CreateExemptionOrder,
+    /// Changing an exemption order, `HKFRN` [Messages C.9.1.3].
+    ChangeExemptionOrder,
+    /// Deleting an exemption order, `HKFRL` [Messages C.9.1.4].
+    DeleteExemptionOrder,
     /// Electronic statement, `HKEKA` [Messages C.2.1.1.3].
     ElectronicStatement,
     /// Electronic statement as PDF, `HKEKP` [Messages C.2.5].
@@ -149,7 +157,7 @@ pub enum Transaction {
 
 impl Transaction {
     /// Every transaction the mock bank knows.
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 69] = [
         Self::Accounts,
         Self::Balance,
         Self::StatementMt940,
@@ -193,6 +201,10 @@ impl Transaction {
         Self::AddTrustedPayee,
         Self::ChangeTrustedPayee,
         Self::RemoveTrustedPayee,
+        Self::ExemptionOrders,
+        Self::CreateExemptionOrder,
+        Self::ChangeExemptionOrder,
+        Self::DeleteExemptionOrder,
         Self::ElectronicStatement,
         Self::ElectronicStatementPdf,
         Self::ElectronicStatementCamt,
@@ -263,6 +275,10 @@ impl Transaction {
             Self::AddTrustedPayee => "HKPWE",
             Self::ChangeTrustedPayee => "HKPWA",
             Self::RemoveTrustedPayee => "HKPWL",
+            Self::ExemptionOrders => "HKFRD",
+            Self::CreateExemptionOrder => "HKFRA",
+            Self::ChangeExemptionOrder => "HKFRN",
+            Self::DeleteExemptionOrder => "HKFRL",
             Self::ElectronicStatement => "HKEKA",
             Self::ElectronicStatementPdf => "HKEKP",
             Self::ElectronicStatementCamt => "HKECA",
@@ -319,6 +335,9 @@ impl Transaction {
                 | Self::AddTrustedPayee
                 | Self::ChangeTrustedPayee
                 | Self::RemoveTrustedPayee
+                | Self::CreateExemptionOrder
+                | Self::ChangeExemptionOrder
+                | Self::DeleteExemptionOrder
                 | Self::SecuritiesOrder
                 | Self::ChangeSecuritiesOrder
                 | Self::CancelSecuritiesOrder
@@ -360,11 +379,19 @@ impl Transaction {
     }
 
     /// Whether the transaction belongs to the user and to no account ("Es
-    /// besteht kein direkter Kontobezug" [Messages C.11.4]).
+    /// besteht kein direkter Kontobezug" [Messages C.11.4]; an exemption
+    /// order holds for all accounts [Messages C.9.1.2]).
     pub const fn is_of_the_user(self) -> bool {
         matches!(
             self,
-            Self::TrustedPayees | Self::AddTrustedPayee | Self::ChangeTrustedPayee | Self::RemoveTrustedPayee
+            Self::TrustedPayees
+                | Self::AddTrustedPayee
+                | Self::ChangeTrustedPayee
+                | Self::RemoveTrustedPayee
+                | Self::ExemptionOrders
+                | Self::CreateExemptionOrder
+                | Self::ChangeExemptionOrder
+                | Self::DeleteExemptionOrder
         )
     }
 

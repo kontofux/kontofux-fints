@@ -94,7 +94,8 @@ fn national_elements(account: &AccountRef) -> Result<Option<(An<30>, Option<An<3
     Ok(Some((element(number)?, subaccount, kik(bank)?)))
 }
 
-fn kik(bank: &BankCode) -> Result<Kik, Error> {
+/// A bank as `kik`.
+pub(crate) fn kik(bank: &BankCode) -> Result<Kik, Error> {
     let country = Country::new(bank.country()).map_err(|_| invalid("bank"))?;
     Ok(Kik { country, code: Some(An::new(bank.code()).map_err(|_| invalid("bank"))?) })
 }

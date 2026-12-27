@@ -50,6 +50,8 @@
 //! | [`ReturnDirectDebit`] | `HKDSW` | [`OrderReceipt`] |
 //! | [`TrustedPayees`] | `HKPWB` | the [`TrustedPayee`]s of the user (PSD2 whitelist), per page |
 //! | [`AddTrustedPayee`], [`ChangeTrustedPayee`], [`RemoveTrustedPayee`] | `HKPWE`, `HKPWA`, `HKPWL` | [`OrderReceipt`] |
+//! | [`ExemptionOrders`] | `HKFRD` | the [`ExemptionOrder`]s of the user (tax on investment income), per page |
+//! | [`CreateExemptionOrder`], [`ChangeExemptionOrder`], [`DeleteExemptionOrder`] | `HKFRA`, `HKFRN`, `HKFRL` | [`OrderReceipt`] |
 //! | [`DepotStatement`], [`DepotTransactions`] | `HKWPD`, `HKWDU` | per page an MT 535 or MT 536 fragment |
 //! | [`SecuritiesOrder`], [`ChangeSecuritiesOrder`], [`CancelSecuritiesOrder`] | `HKWPO`, `HKWOA`, `HKWPS` | [`SecuritiesOrderReceipt`] |
 //! | [`SecuritiesOrders`] | `HKWSO` | [`SecuritiesOrderState`]s, per page |
@@ -111,6 +113,7 @@ mod batch;
 mod custom;
 mod debit;
 mod electronic;
+mod exemption;
 mod instant;
 mod internal;
 mod pages;
@@ -147,6 +150,10 @@ pub use self::debit::{
 pub use self::electronic::{
     AcknowledgeStatements, DocumentFormat, ElectronicStatement, ElectronicStatements, ReceiptStatus, StatementOverview,
     StatementReceipt, StatementSummary,
+};
+pub use self::exemption::{
+    ChangeExemptionOrder, CreateExemptionOrder, DeleteExemptionOrder, ExemptionAccounts, ExemptionKind, ExemptionOrder,
+    ExemptionOrderDetails, ExemptionOrders, MaritalStatus,
 };
 pub use self::instant::{InstantPaymentStatus, InstantStatus, PaymentStatus};
 pub use self::internal::{InternalTransfer, RecipientAccount, RecipientAccounts};

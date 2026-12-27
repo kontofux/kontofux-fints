@@ -30,6 +30,7 @@
 mod account;
 mod debit;
 mod deviations;
+mod exemption;
 mod fault;
 mod handlers;
 mod instant;
@@ -57,6 +58,7 @@ use kontofux_fints::{blocking, client};
 
 pub use self::account::{MockAccount, MockBalance, MockPendingItems, MockStatement, StatementFormat};
 pub use self::debit::{MockDebitBatch, MockDirectDebit};
+pub use self::exemption::MockExemptionOrder;
 pub use self::fault::{At, Fault};
 pub use self::instant::InstantOutcome;
 pub use self::internal::MockRecipientAccount;
@@ -95,6 +97,7 @@ pub(crate) struct Bank {
     /// by the orders executed since.
     pub(crate) standing_orders: Vec<MockStandingOrder>,
     pub(crate) trusted: Vec<MockTrustedPayee>,
+    pub(crate) exemptions: Vec<MockExemptionOrder>,
     /// The pending direct debits and batches the bank holds now: the
     /// scenario's, as changed by the orders executed since.
     pub(crate) debits: DebitBook,
@@ -116,6 +119,7 @@ impl MockBank {
     pub fn new(scenario: Scenario) -> Self {
         let standing_orders = scenario.standing_orders.clone();
         let trusted = scenario.trust.payees.clone();
+        let exemptions = scenario.exemptions.clone();
         let debits = DebitBook::of(&scenario);
         let securities = SecuritiesBook::of(&scenario);
         let services = ServicesState::of(&scenario);
@@ -126,6 +130,7 @@ impl MockBank {
             server: server::Server::default(),
             standing_orders,
             trusted,
+            exemptions,
             debits,
             securities,
             services,
