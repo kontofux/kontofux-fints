@@ -4,8 +4,8 @@ use kontofux_fints::client::{Store, Transport};
 use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{
     Accounts, AcknowledgeStatements, Balance, Balances, DepotStatement, DepotTransactions, ElectronicStatements,
-    InstantPaymentStatus, InstantStatus, SecuritiesOrderState, SecuritiesOrders, Statement, StatementOverview,
-    StatementSummary,
+    InstantPaymentStatus, InstantStatus, PendingTransactions, SecuritiesOrderState, SecuritiesOrders, Statement,
+    StatementOverview, StatementSummary,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
@@ -18,7 +18,7 @@ use crate::error::Error;
 use crate::period::Period;
 use crate::plan;
 use crate::transactions::Transactions;
-use crate::{calls, collect};
+use crate::{calls, collect, pending};
 
 impl<T: Transport, S: Store> Bank<T, S> {
     /// The async twin of [`blocking::Bank::accounts`](crate::blocking::Bank::accounts).
@@ -53,6 +53,36 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<Transactions, Statement> {
         let bounds = (self.facade.today(), self.max_pages(), &self.facade.limits);
         let start = collect::transactions(self.access.state(), bounds, account, period);
+        self.drive(credentials, start).await
+    }
+
+    /// The async twin of [`blocking::Bank::transactions_with_pending`](crate::blocking::Bank::transactions_with_pending).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn transactions_with_pending(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        period: Period,
+    ) -> Stepped<Transactions, Statement> {
+        let bounds = (self.facade.today(), self.max_pages(), &self.facade.limits);
+        let start = collect::transactions_with_pending(self.access.state(), bounds, account, period);
+        self.drive(credentials, start).await
+    }
+
+    /// The async twin of [`blocking::Bank::pending_transactions`](crate::blocking::Bank::pending_transactions).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn pending_transactions(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Stepped<Transactions, PendingTransactions> {
+        let start = pending::pending_transactions(account, &self.facade.limits, self.max_pages());
         self.drive(credentials, start).await
     }
 

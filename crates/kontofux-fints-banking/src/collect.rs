@@ -9,13 +9,15 @@ use kontofux_fints::state::{AccessState, Account};
 use kontofux_fints::types::{AccountRef, Date};
 use kontofux_fints_formats::{Limits, bridge};
 
-use crate::error::{Error, Gap};
+use crate::error::{Error, Gap, incomplete};
 use crate::pages::Pages;
+use crate::pending::{PendingList, WithPending};
 use crate::period::Period;
 use crate::plan::{Call, Need, Plan, Request, Start, Steps, Turn, sealed};
 use crate::transactions::Transactions;
 
-/// The plan of `transactions`.
+/// The plan of `transactions`, and the first part of
+/// `transactions_with_pending`.
 pub(crate) struct StatementSteps {
     pages: Option<Pages<Statement, StatementCollector>>,
     limits: Limits,
@@ -24,22 +26,47 @@ pub(crate) struct StatementSteps {
     shortened: bool,
 }
 
-/// `transactions` of `account` in `period`, today being `today`: within the
+/// The statement of `account` in `period`, today being `today`: within the
 /// bank's retention period, in the format the bank offers (camt preferred).
-pub(crate) fn transactions(
+pub(crate) fn statement(
     state: &AccessState,
     (today, max_pages, limits): (Date, u32, &Limits),
-    account: &Account,
+    account: AccountRef,
     period: Period,
-) -> Result<Start<Statement>, Error> {
+) -> Result<(StatementSteps, Statement), Error> {
     // Within the bank's retention period, open-ended.
     let asked = period.from();
     let period = period.within(today, retention_days(state));
     let shortened = asked.is_some_and(|asked| period.from().is_some_and(|from| from > asked));
-    let request = statement_request(account.reference().clone(), period);
+    let request = statement_request(account, period);
     let collector = StatementCollector::new(limits.max_len);
     let (pages, first) = Pages::start(request, max_pages, collector)?;
-    let plan = StatementSteps { pages: Some(pages), limits: limits.clone(), period, shortened };
+    Ok((StatementSteps { pages: Some(pages), limits: limits.clone(), period, shortened }, first))
+}
+
+/// `transactions` of `account` in `period`.
+pub(crate) fn transactions(
+    state: &AccessState,
+    bounds: (Date, u32, &Limits),
+    account: &Account,
+    period: Period,
+) -> Result<Start<Statement>, Error> {
+    let (plan, first) = statement(state, bounds, account.reference().clone(), period)?;
+    Ok(Start::new(Need::Open, plan, Call::Execute(first)))
+}
+
+/// `transactions_with_pending` of `account` in `period`: as
+/// [`transactions`], then the bank's list of pending transactions where the
+/// statement carried none.
+pub(crate) fn transactions_with_pending(
+    state: &AccessState,
+    bounds: (Date, u32, &Limits),
+    account: &Account,
+    period: Period,
+) -> Result<Start<Statement>, Error> {
+    let (plan, first) = statement(state, bounds, account.reference().clone(), period)?;
+    let (_, max_pages, limits) = bounds;
+    let plan = WithPending::new(plan, account.reference().clone(), limits.clone(), max_pages);
     Ok(Start::new(Need::Open, plan, Call::Execute(first)))
 }
 
@@ -54,6 +81,14 @@ impl Steps<Statement> for StatementSteps {
         }
         let (documents, said) = self.pages.take().ok_or(Error::Busy)?.finish();
         let mut transactions = Transactions::read(documents.finish(), &self.limits)?;
+        transactions.pending_list.cut_in_statement(incomplete::reported(said.diagnostics()));
+        // "Nicht gebuchte Umsätze können nicht auftreten, wenn der …
+        // Zeitraum in der Vergangenheit liegt" [Messages D]: that there are
+        // none in such an answer says nothing about today. (The period has
+        // an end only where it lies in the past, `Period::within`.)
+        if self.period.to().is_some() && transactions.pending_entries().next().is_none() {
+            transactions.pending_list = PendingList::NotRequested;
+        }
         transactions.period = self.period;
         transactions.shortened = self.shortened;
         Ok(Turn::Done(said.map(|()| transactions)))

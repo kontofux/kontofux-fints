@@ -135,6 +135,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
                 Fed::Synchronized(access.synchronize(credentials).map(|step| step.into_done().is_ok()))
             }
             Call::Execute(op) => Fed::Stepped(access.execute(credentials, op)),
+            Call::List(op) => Fed::Listed(access.execute(credentials, op)),
             Call::Manage(op) => Fed::Stepped(access.manage(credentials, op)),
             Call::Resume(resume) => Fed::Stepped(access.resume(credentials, resume)),
             Call::End(with) => Fed::Ended(access.end(with.as_ref().unwrap_or(credentials)), with),

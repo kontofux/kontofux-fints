@@ -9,10 +9,10 @@ use kontofux_fints_banking::ops::{
     Accounts, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit, ChangePin,
     CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
     DepotStatement, DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, InstantPaymentStatus,
-    InstantStatus, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation, PendingTransfer,
-    ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState,
-    SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
-    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia,
+    InstantStatus, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation, PendingTransactions,
+    PendingTransfer, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers,
+    SecuritiesOrderState, SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement,
+    StatementOverview, StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
@@ -36,6 +36,13 @@ pub trait Facade {
     fn accounts(&mut self, c: &Credentials) -> Stepped<Vec<Account>, Accounts>;
     fn balance(&mut self, c: &Credentials, account: &Account) -> Stepped<Balances, Balance>;
     fn transactions(&mut self, c: &Credentials, account: &Account, period: Period) -> Stepped<Transactions, Statement>;
+    fn transactions_with_pending(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+        p: Period,
+    ) -> Stepped<Transactions, Statement>;
+    fn pending_transactions(&mut self, c: &Credentials, a: &Account) -> Stepped<Transactions, PendingTransactions>;
     fn statement_overview(&mut self, c: &Credentials, a: &Account)
     -> Stepped<Vec<StatementSummary>, StatementOverview>;
     fn statement_documents(&mut self, c: &Credentials, account: &Account) -> Stepped<Documents, ElectronicStatements>;
@@ -202,6 +209,21 @@ macro_rules! facade {
             }
             fn transactions(&mut self, c: &Credentials, a: &Account, p: Period) -> Stepped<Transactions, Statement> {
                 $run(self.transactions(c, a, p))
+            }
+            fn transactions_with_pending(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+                p: Period,
+            ) -> Stepped<Transactions, Statement> {
+                $run(self.transactions_with_pending(c, a, p))
+            }
+            fn pending_transactions(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Stepped<Transactions, PendingTransactions> {
+                $run(self.pending_transactions(c, a))
             }
             fn statement_overview(
                 &mut self,

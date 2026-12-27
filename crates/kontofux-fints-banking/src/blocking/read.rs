@@ -5,8 +5,8 @@ use kontofux_fints::blocking::{Store, Transport};
 use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{
     Accounts, AcknowledgeStatements, Balance, Balances, DepotStatement, DepotTransactions, ElectronicStatements,
-    InstantPaymentStatus, InstantStatus, SecuritiesOrderState, SecuritiesOrders, Statement, StatementOverview,
-    StatementSummary,
+    InstantPaymentStatus, InstantStatus, PendingTransactions, SecuritiesOrderState, SecuritiesOrders, Statement,
+    StatementOverview, StatementSummary,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
@@ -19,7 +19,7 @@ use crate::error::Error;
 use crate::period::Period;
 use crate::plan;
 use crate::transactions::Transactions;
-use crate::{calls, collect};
+use crate::{calls, collect, pending};
 
 impl<T: Transport, S: Store> Bank<T, S> {
     /// The user's SEPA accounts with IBAN and BIC (`HKSPA`), all pages.
@@ -95,6 +95,9 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// it [`Error::Incomplete`], with what was read inside
     /// ([`Incomplete::into_partial`](crate::Incomplete::into_partial)).
     ///
+    /// Some banks name the transactions not booked yet only in a list of
+    /// their own: [`Bank::transactions_with_pending`] asks for it too.
+    ///
     /// # Errors
     ///
     /// [`Error::NotLoggedIn`], [`Error::Busy`], nothing sent;
@@ -132,6 +135,144 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<Transactions, Statement> {
         let bounds = (self.facade.today(), self.max_pages(), &self.facade.limits);
         let start = collect::transactions(self.access.state(), bounds, account, period);
+        self.drive(credentials, start)
+    }
+
+    /// As [`Bank::transactions`], and where the answer carries no pending
+    /// transactions, the bank's own list of them (`HKVMK`), if it offers one
+    /// for the account.
+    ///
+    /// [`Transactions::pending_list`] says where the pending transactions
+    /// come from and whether they are all; [`Transactions::pending`] has
+    /// them, whichever way they came:
+    ///
+    /// - **Never twice.** Pending transactions in the answer with the booked
+    ///   ones win, also a pending document without entries: the list is not
+    ///   asked for then ([`PendingList::InStatement`]).
+    /// - **Never at the cost of the transactions.** Once those are read,
+    ///   nothing about the list is an error of this call: a refusal, a lost
+    ///   connection, an answer that cannot be read is
+    ///   [`PendingList::Failed`], and the reply is the one
+    ///   [`Bank::transactions`] would give. The failure can have ended the
+    ///   dialog ([`PendingFailure::dialog`]).
+    /// - **Never a TAN for the list.** Where the bank may ask for one, the
+    ///   list is left out ([`PendingList::TanRequired`]);
+    ///   [`Bank::pending_transactions`] asks for it when the application
+    ///   wants to. A challenge of this call is always the statement's, as
+    ///   with [`Bank::transactions`].
+    ///
+    /// The list knows no period: it holds what is pending now, also where
+    /// `period` lies in the past. It is asked for after the statement and
+    /// not compared with it: a transaction the bank booked in between is in
+    /// neither until the next call, and one a bank still lists although it
+    /// booked it is in both [`Transactions::booked`] and
+    /// [`Transactions::pending`], as with a pending document of the
+    /// statement.
+    ///
+    /// # Errors
+    ///
+    /// As [`Bank::transactions`], for the statement only.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, MockPendingItems, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::{PendingList, Period, Step};
+    /// # let items = MockPendingItems::new(fixtures::iban(fixtures::IBAN), vec![fixtures::pending_items_document()]);
+    /// # let mock = MockBank::new(Scenario::new().pending_items(items));
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// # let (mut store_pending, mut offer_to_ask) = (|_| (), || ());
+    /// if let Step::Done(reply) = bank.transactions_with_pending(&credentials, &account, Period::all())? {
+    ///     let transactions = reply.value();
+    ///     match transactions.pending_list() {
+    ///         // All there are, also none: they replace what was stored.
+    ///         list if list.is_complete() => store_pending(transactions.pending().count()),
+    ///         PendingList::TanRequired => offer_to_ask(),
+    ///         // Not all: keep what was stored before.
+    ///         other => println!("pending transactions unknown: {other:?}"),
+    ///     }
+    /// }
+    /// # Ok::<(), kontofux_fints_banking::Error>(())
+    /// ```
+    ///
+    /// [`PendingList::InStatement`]: crate::PendingList::InStatement
+    /// [`PendingList::Failed`]: crate::PendingList::Failed
+    /// [`PendingList::TanRequired`]: crate::PendingList::TanRequired
+    /// [`PendingFailure::dialog`]: crate::PendingFailure::dialog
+    pub fn transactions_with_pending(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        period: Period,
+    ) -> Stepped<Transactions, Statement> {
+        let bounds = (self.facade.today(), self.max_pages(), &self.facade.limits);
+        let start = collect::transactions_with_pending(self.access.state(), bounds, account, period);
+        self.drive(credentials, start)
+    }
+
+    /// The bank's own list of the transactions of `account` it has not
+    /// booked yet (`HKVMK`), all pages: [`Transactions`] without booked ones.
+    ///
+    /// Unlike [`Bank::transactions_with_pending`] it asks also where the
+    /// bank may want a TAN, and hands the challenge out: call it for a user
+    /// who is there to answer. Whether the bank offers the list for the
+    /// account and what it says about a TAN:
+    /// [`Capabilities::service`](crate::Capabilities::service) with
+    /// [`Service::PendingTransactions`](crate::Service::PendingTransactions).
+    ///
+    /// The list is an MT942, read like the one of a statement: the format has
+    /// no status of its own, so that every entry is pending, whatever else
+    /// the bank put into the document; an amount has the currency of its
+    /// message, of which there can be several (after a change of the
+    /// account's currency). An MT940 in its place is read too, its entries
+    /// as pending.
+    ///
+    /// Do not add its transactions to those of a statement with
+    /// [`PendingList::InStatement`](crate::PendingList::InStatement): they
+    /// can be the same ones.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotLoggedIn`], [`Error::Busy`], [`Error::NotOffered`],
+    /// nothing sent; [`Error::Incomplete`], [`Error::Statement`] and
+    /// [`Error::Limit`] as [`Bank::transactions`]; the bank's refusals.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, MockPendingItems, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::{Availability, Service, Step};
+    /// # let items = MockPendingItems::new(fixtures::iban(fixtures::IBAN), vec![fixtures::pending_items_document()]);
+    /// # let mock = MockBank::new(Scenario::new().pending_items(items));
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// let offered = bank.capabilities().service(Service::PendingTransactions, Some(&account));
+    /// if offered != Availability::NotOffered {
+    ///     if let Step::Done(reply) = bank.pending_transactions(&credentials, &account)? {
+    ///         for transaction in reply.value().pending() {
+    ///             println!("{:?}", transaction.amount());
+    ///         }
+    ///     }
+    /// }
+    /// # Ok::<(), kontofux_fints_banking::Error>(())
+    /// ```
+    pub fn pending_transactions(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Stepped<Transactions, PendingTransactions> {
+        let start = pending::pending_transactions(account, &self.facade.limits, self.max_pages());
         self.drive(credentials, start)
     }
 
