@@ -10,6 +10,7 @@ mod document;
 mod held;
 mod prepared;
 mod recipe;
+mod returned;
 mod summary;
 mod transfer;
 
@@ -32,6 +33,8 @@ use self::prepared::Binding;
 pub(crate) use self::prepared::submit;
 pub use self::prepared::{FieldConversion, PreparedOrder};
 use self::recipe::{Inputs, Recipe};
+pub use self::returned::DebitReturnSummary;
+pub(crate) use self::returned::return_debit;
 pub use self::summary::{CollectionSummary, DebitMandate, OrderKind, OrderSummary, Payment};
 pub use self::transfer::{BatchOptions, Speed, Transfer};
 use crate::error::Error;

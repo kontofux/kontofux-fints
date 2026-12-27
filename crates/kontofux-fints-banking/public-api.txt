@@ -18,6 +18,7 @@ pub use kontofux_fints_banking::Credentials
 pub use kontofux_fints_banking::Currency
 pub use kontofux_fints_banking::CustomerId
 pub use kontofux_fints_banking::Date
+pub use kontofux_fints_banking::DebitReturns
 pub use kontofux_fints_banking::Decimal
 pub use kontofux_fints_banking::DecoupledChallenge
 pub use kontofux_fints_banking::DecoupledPrompt
@@ -70,6 +71,8 @@ pub use kontofux_fints_banking::Replacement
 pub use kontofux_fints_banking::Reply
 pub use kontofux_fints_banking::Resume
 pub use kontofux_fints_banking::ReturnCode
+pub use kontofux_fints_banking::ReturnReason
+pub use kontofux_fints_banking::ReturnableDebit
 pub use kontofux_fints_banking::SecurityMethod
 pub use kontofux_fints_banking::SegmentId
 pub use kontofux_fints_banking::SepaDescriptor
@@ -144,6 +147,7 @@ pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_scheduled_transfer(
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_standing_order(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints_banking::Transfer, kontofux_fints::op::schedule::StandingOrderSchedule) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::standing::create::CreateStandingOrder>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_transfer(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints_banking::Transfer, kontofux_fints_banking::Speed) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::transfer::CreditTransfer>, kontofux_fints_banking::Error>
 impl<T, S> kontofux_fints_banking::blocking::Bank<T, S>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_debit_return(&mut self, &kontofux_fints::op::debit::returned::ReturnableDebit, core::option::Option<kontofux_fints::op::debit::returned::ReturnReason>, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::debit::returned::ReturnDirectDebit>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_delete_scheduled(&mut self, &kontofux_fints::op::scheduled::list::PendingTransfer, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::scheduled::change::DeleteScheduledTransfer>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_delete_standing_order(&mut self, &kontofux_fints::op::standing::StandingOrder, kontofux_fints_banking::Effective, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::standing::delete::DeleteStandingOrder>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_suspend_standing_order(&mut self, &kontofux_fints::op::standing::StandingOrder, kontofux_fints::op::standing::Suspension, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::standing::suspend::SuspendStandingOrder>, kontofux_fints_banking::Error>
@@ -170,6 +174,7 @@ impl<T: kontofux_fints::blocking::Transport, S: kontofux_fints::blocking::Store>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::cancel_debit(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::op::debit::listed::ScheduledDebit) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints::op::receipt::OrderReceipt, kontofux_fints::op::debit::cancel::CancelDirectDebit>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::cancel_debit_batch(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::op::debit::listed::ScheduledDebitBatch) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints::op::receipt::OrderReceipt, kontofux_fints::op::debit::cancel::CancelDebitBatch>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::debit_batches(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints::payload::DebitScheme, kontofux_fints_banking::Period) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::op::debit::listed::ScheduledDebitBatch>, kontofux_fints::op::debit::list::DebitBatches>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::returnable_debits(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::op::debit::returned::ReturnableDebit>, kontofux_fints::op::debit::returned::ReturnableDebits>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::scheduled_debits(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints::payload::DebitScheme, kontofux_fints_banking::Period) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::op::debit::listed::ScheduledDebit>, kontofux_fints::op::debit::list::ScheduledDebits>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::scheduled_transfers(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints_banking::Listed<kontofux_fints::op::scheduled::list::PendingTransfer>>, kontofux_fints::op::scheduled::list::ScheduledTransfers>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::standing_orders(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints_banking::Listed<kontofux_fints::op::standing::StandingOrder>>, kontofux_fints::op::standing::list::StandingOrders>
@@ -248,6 +253,7 @@ pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_scheduled_transfer(&m
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_standing_order(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints_banking::Transfer, kontofux_fints::op::schedule::StandingOrderSchedule) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::standing::create::CreateStandingOrder>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_transfer(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints_banking::Transfer, kontofux_fints_banking::Speed) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::transfer::CreditTransfer>, kontofux_fints_banking::Error>
 impl<T, S> kontofux_fints_banking::client::Bank<T, S>
+pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_debit_return(&mut self, &kontofux_fints::op::debit::returned::ReturnableDebit, core::option::Option<kontofux_fints::op::debit::returned::ReturnReason>, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::debit::returned::ReturnDirectDebit>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_delete_scheduled(&mut self, &kontofux_fints::op::scheduled::list::PendingTransfer, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::scheduled::change::DeleteScheduledTransfer>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_delete_standing_order(&mut self, &kontofux_fints::op::standing::StandingOrder, kontofux_fints_banking::Effective, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::standing::delete::DeleteStandingOrder>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_suspend_standing_order(&mut self, &kontofux_fints::op::standing::StandingOrder, kontofux_fints::op::standing::Suspension, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::standing::suspend::SuspendStandingOrder>, kontofux_fints_banking::Error>
@@ -274,6 +280,7 @@ impl<T: kontofux_fints::client::Transport, S: kontofux_fints::client::Store> kon
 pub async fn kontofux_fints_banking::client::Bank<T, S>::cancel_debit(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::op::debit::listed::ScheduledDebit) -> kontofux_fints_banking::client::Stepped<kontofux_fints::op::receipt::OrderReceipt, kontofux_fints::op::debit::cancel::CancelDirectDebit>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::cancel_debit_batch(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::op::debit::listed::ScheduledDebitBatch) -> kontofux_fints_banking::client::Stepped<kontofux_fints::op::receipt::OrderReceipt, kontofux_fints::op::debit::cancel::CancelDebitBatch>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::debit_batches(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints::payload::DebitScheme, kontofux_fints_banking::Period) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::op::debit::listed::ScheduledDebitBatch>, kontofux_fints::op::debit::list::DebitBatches>
+pub async fn kontofux_fints_banking::client::Bank<T, S>::returnable_debits(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::op::debit::returned::ReturnableDebit>, kontofux_fints::op::debit::returned::ReturnableDebits>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::scheduled_debits(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints::payload::DebitScheme, kontofux_fints_banking::Period) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::op::debit::listed::ScheduledDebit>, kontofux_fints::op::debit::list::ScheduledDebits>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::scheduled_transfers(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints_banking::Listed<kontofux_fints::op::scheduled::list::PendingTransfer>>, kontofux_fints::op::scheduled::list::ScheduledTransfers>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::standing_orders(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints_banking::Listed<kontofux_fints::op::standing::StandingOrder>>, kontofux_fints::op::standing::list::StandingOrders>
@@ -398,6 +405,8 @@ pub use kontofux_fints_banking::ops::RegisterMobile
 pub use kontofux_fints_banking::ops::Removal
 pub use kontofux_fints_banking::ops::RemoveTanMedium
 pub use kontofux_fints_banking::ops::RequestedExecution
+pub use kontofux_fints_banking::ops::ReturnDirectDebit
+pub use kontofux_fints_banking::ops::ReturnableDebits
 pub use kontofux_fints_banking::ops::ScheduleUnit
 pub use kontofux_fints_banking::ops::ScheduledDebit
 pub use kontofux_fints_banking::ops::ScheduledDebitBatch
@@ -585,8 +594,11 @@ pub fn kontofux_fints_banking::Error::fmt(&self, &mut core::fmt::Formatter<'_>) 
 #[non_exhaustive] pub enum kontofux_fints_banking::Field
 pub kontofux_fints_banking::Field::AccountIban
 pub kontofux_fints_banking::Field::Amount
+pub kontofux_fints_banking::Field::CreditorBic
+pub kontofux_fints_banking::Field::CreditorIban
 pub kontofux_fints_banking::Field::CreditorId
 pub kontofux_fints_banking::Field::CreditorName
+pub kontofux_fints_banking::Field::DebitId
 pub kontofux_fints_banking::Field::DebtorBic
 pub kontofux_fints_banking::Field::DebtorIban
 pub kontofux_fints_banking::Field::DebtorName
@@ -660,6 +672,7 @@ pub kontofux_fints_banking::OrderKind::DirectDebit
 pub kontofux_fints_banking::OrderKind::InstantBatchTransfer
 pub kontofux_fints_banking::OrderKind::InstantTransfer
 pub kontofux_fints_banking::OrderKind::InternalTransfer
+pub kontofux_fints_banking::OrderKind::ReturnDirectDebit
 pub kontofux_fints_banking::OrderKind::ScheduledTransfer
 pub kontofux_fints_banking::OrderKind::StandingOrder
 pub kontofux_fints_banking::OrderKind::SuspendStandingOrder
@@ -772,6 +785,19 @@ pub fn kontofux_fints_banking::DebitMandate::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_banking::DebitMandate
 pub fn kontofux_fints_banking::DebitMandate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_banking::DebitMandate
+pub struct kontofux_fints_banking::DebitReturnSummary
+impl kontofux_fints_banking::DebitReturnSummary
+pub fn kontofux_fints_banking::DebitReturnSummary::debit(&self) -> &kontofux_fints::op::debit::returned::ReturnableDebit
+pub fn kontofux_fints_banking::DebitReturnSummary::price(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_banking::DebitReturnSummary::reason(&self) -> core::option::Option<kontofux_fints::op::debit::returned::ReturnReason>
+impl core::clone::Clone for kontofux_fints_banking::DebitReturnSummary
+pub fn kontofux_fints_banking::DebitReturnSummary::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banking::DebitReturnSummary
+impl core::cmp::PartialEq for kontofux_fints_banking::DebitReturnSummary
+pub fn kontofux_fints_banking::DebitReturnSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banking::DebitReturnSummary
+pub fn kontofux_fints_banking::DebitReturnSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banking::DebitReturnSummary
 pub struct kontofux_fints_banking::DepotActivity
 impl kontofux_fints_banking::DepotActivity
 pub fn kontofux_fints_banking::DepotActivity::diagnostics(&self) -> &[kontofux_fints_formats::diag::Diagnostic]
@@ -892,6 +918,7 @@ pub struct kontofux_fints_banking::OrderSummary
 impl kontofux_fints_banking::OrderSummary
 pub fn kontofux_fints_banking::OrderSummary::account(&self) -> &kontofux_fints::types::account::AccountRef
 pub fn kontofux_fints_banking::OrderSummary::collection(&self) -> core::option::Option<&kontofux_fints_banking::CollectionSummary>
+pub fn kontofux_fints_banking::OrderSummary::debit_return(&self) -> core::option::Option<&kontofux_fints_banking::DebitReturnSummary>
 pub fn kontofux_fints_banking::OrderSummary::effective_date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
 pub fn kontofux_fints_banking::OrderSummary::execution_date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
 pub fn kontofux_fints_banking::OrderSummary::held_order_id(&self) -> core::option::Option<&kontofux_fints::types::OrderId>
@@ -1077,6 +1104,10 @@ impl kontofux_fints_banking::Request for kontofux_fints::op::debit::list::DebitB
 pub type kontofux_fints::op::debit::list::DebitBatches::Value = <kontofux_fints::op::debit::list::DebitBatches as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::debit::list::ScheduledDebits
 pub type kontofux_fints::op::debit::list::ScheduledDebits::Value = <kontofux_fints::op::debit::list::ScheduledDebits as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::debit::returned::ReturnDirectDebit
+pub type kontofux_fints::op::debit::returned::ReturnDirectDebit::Value = <kontofux_fints::op::debit::returned::ReturnDirectDebit as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::debit::returned::ReturnableDebits
+pub type kontofux_fints::op::debit::returned::ReturnableDebits::Value = <kontofux_fints::op::debit::returned::ReturnableDebits as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::debit::single::DirectDebit
 pub type kontofux_fints::op::debit::single::DirectDebit::Value = <kontofux_fints::op::debit::single::DirectDebit as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::electronic::ElectronicStatements

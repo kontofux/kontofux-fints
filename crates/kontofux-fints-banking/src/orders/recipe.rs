@@ -12,16 +12,17 @@ use std::any::Any;
 use kontofux_fints::op::{
     BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DeleteScheduledTransfer, DeleteStandingOrder,
     DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, Payload,
-    ScheduledTransfer, StandingOrderSchedule, SuspendStandingOrder, Suspension,
+    ReturnDirectDebit, ReturnReason, ReturnableDebit, ScheduledTransfer, StandingOrderSchedule, SuspendStandingOrder,
+    Suspension,
 };
 use kontofux_fints::state::StateError;
-use kontofux_fints::types::{AccountRef, Date, OrderId, OrderRef, SepaDescriptor, Time};
+use kontofux_fints::types::{AccountRef, Amount, Date, OrderId, OrderRef, SepaDescriptor, Time};
 
 use super::checks::DocumentId;
 use super::prepared::{Binding, FieldConversion};
 use super::summary::OrderSummary;
 use super::transfer::{BatchOptions, Speed, Transfer};
-use super::{DebitCollection, DirectDebit, credit, debit, held};
+use super::{DebitCollection, DirectDebit, credit, debit, held, returned};
 use crate::error::Error;
 
 /// A prepared order before it is written. No `Debug`: it holds the user's
@@ -77,6 +78,13 @@ pub(crate) enum Inputs {
     Debit(DebitCollection, DirectDebit),
     /// `prepare_debits`.
     Debits(DebitCollection, Vec<DirectDebit>),
+    /// `prepare_debit_return`, with the bank's price at that time.
+    ReturnDebit {
+        debit: Box<ReturnableDebit>,
+        reason: Option<ReturnReason>,
+        price: Option<Amount>,
+        reference: Option<OrderRef>,
+    },
 }
 
 /// A held order as an order on it names it: the bank's id, and what the
@@ -104,6 +112,7 @@ pub(crate) enum AnyOrder {
     DeleteScheduled(DeleteScheduledTransfer),
     DeleteStanding(DeleteStandingOrder),
     SuspendStanding(SuspendStandingOrder),
+    ReturnDebit(ReturnDirectDebit),
 }
 
 impl AnyOrder {
@@ -122,6 +131,7 @@ impl AnyOrder {
             Self::DeleteScheduled(order) => Box::new(order),
             Self::DeleteStanding(order) => Box::new(order),
             Self::SuspendStanding(order) => Box::new(order),
+            Self::ReturnDebit(order) => Box::new(order),
         };
         order.downcast().ok().map(|order| *order)
     }
@@ -165,6 +175,9 @@ impl Recipe {
             }
             Inputs::SuspendStanding { held, suspension, reference } => {
                 held::write_suspend_standing(self, held, suspension, reference)
+            }
+            Inputs::ReturnDebit { debit, reason, price, reference } => {
+                returned::write_return_debit(self, debit, (*reason, *price), reference)
             }
         }
     }

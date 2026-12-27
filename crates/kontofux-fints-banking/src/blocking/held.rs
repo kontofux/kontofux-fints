@@ -6,8 +6,9 @@
 use kontofux_fints::blocking::{Store, Transport};
 use kontofux_fints::op::{
     CancelDebitBatch, CancelDirectDebit, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
-    OrderReceipt, PendingTransfer, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfers,
-    StandingOrder, StandingOrders, SuspendStandingOrder, Suspension,
+    OrderReceipt, PendingTransfer, ReturnDirectDebit, ReturnReason, ReturnableDebit, ReturnableDebits, ScheduledDebit,
+    ScheduledDebitBatch, ScheduledDebits, ScheduledTransfers, StandingOrder, StandingOrders, SuspendStandingOrder,
+    Suspension,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
@@ -256,9 +257,116 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<OrderReceipt, CancelDebitBatch> {
         self.drive(credentials, calls::one(CancelDebitBatch::new(batch)))
     }
+
+    /// The direct debits of `account` that its holder can return
+    /// ("rückgabefähige Lastschriften", `HKDSB`), all pages, also those the
+    /// bank announces before it books them: to return one with
+    /// [`Bank::prepare_debit_return`]. A returned debit may stay in the list
+    /// ([`ReturnableDebit::is_returned`]).
+    ///
+    /// `period` limits the booking dates where the bank allows it; how many
+    /// days the list goes back is in
+    /// [`Capabilities::debit_returns`](crate::Capabilities::debit_returns).
+    /// [`Period::all`] is always possible.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotLoggedIn`], [`Error::Busy`], [`Error::NotOffered`] (also
+    /// for a period the bank does not allow), nothing sent;
+    /// [`Error::Incomplete`]; the bank's refusals.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::{Period, Step};
+    /// # let mock = MockBank::new(Scenario::new());
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// if let Step::Done(reply) = bank.returnable_debits(&credentials, &account, Period::all())? {
+    ///     for debit in reply.value() {
+    ///         println!("{} {} {:?}", debit.booked(), debit.amount(), debit.creditor_name());
+    ///     }
+    /// }
+    /// # Ok::<(), kontofux_fints_banking::Error>(())
+    /// ```
+    pub fn returnable_debits(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        period: Period,
+    ) -> Stepped<Vec<ReturnableDebit>, ReturnableDebits> {
+        let start = calls::returnable_debits(account, period, self.max_pages());
+        self.drive(credentials, start)
+    }
 }
 
 impl<T, S> Bank<T, S> {
+    /// Prepares the return of a direct debit booked, or about to be booked,
+    /// on the user's account ("Lastschriftwiderspruch", `HKDSW`): the amount
+    /// comes back to the account.
+    ///
+    /// `debit` is one the bank listed ([`Bank::returnable_debits`]) or, where
+    /// the bank identifies debits by their data
+    /// ([`DebitReturns::order_data_required`](crate::DebitReturns::order_data_required)),
+    /// one put together from a statement ([`ReturnableDebit::new`]). The
+    /// `reason` is optional. The summary
+    /// ([`OrderSummary::debit_return`](crate::OrderSummary::debit_return))
+    /// shows the debit, the reason and the bank's price, if it names one;
+    /// tell the user that the creditor usually pays a fee for a return.
+    ///
+    /// B2B debits cannot be returned, and the SEPA scheme ends the right to
+    /// return a debit after a while. The parameter data name no such period:
+    /// the bank refuses what is too late or cannot be returned
+    /// ([`Error::Rejected`] of [`Bank::submit`], with its text).
+    ///
+    /// # Errors
+    ///
+    /// Nothing is sent: [`Error::Setup`], [`Error::OrdersUnsettled`];
+    /// [`Error::NotOffered`] where the bank does not take back debits, or
+    /// for a debit it lists as returned; [`Error::Field`] for an account
+    /// without IBAN, and for a debit that lacks what the bank identifies it
+    /// by: the creditor's name, IBAN or BIC, or the bank's id
+    /// ([`Field::DebitId`](crate::Field::DebitId)); [`Error::Other`] for a
+    /// text the order has no room for (purpose 140 characters, name 70,
+    /// references 35), which is never cut.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, MockReturnableDebit, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::{Period, ReturnReason, Step};
+    /// # let (own, creditor) = (fixtures::iban(fixtures::IBAN), fixtures::iban(fixtures::PAYEE_IBAN));
+    /// # let debit = MockReturnableDebit::new(own, "D-1", fixtures::date(1, 2), fixtures::euros(4_990), "Verein", creditor);
+    /// # let mock = MockBank::new(Scenario::new().returnable_debit(debit));
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// if let Step::Done(reply) = bank.returnable_debits(&credentials, &account, Period::all())? {
+    ///     let debit = &reply.value()[0];
+    ///     let order = bank.prepare_debit_return(debit, Some(ReturnReason::Disputed), None)?;
+    ///     let step = bank.submit(&credentials, order)?;
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn prepare_debit_return(
+        &mut self,
+        debit: &ReturnableDebit,
+        reason: Option<ReturnReason>,
+        reference: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ReturnDirectDebit>, Error> {
+        orders::return_debit(&self.ready()?, debit, reason, reference)
+    }
+
     /// Prepares the deletion of a scheduled transfer (`HKCSL`
     /// [Messages C.10.2.2.4]): one the bank listed
     /// ([`Bank::scheduled_transfers`]), or one known by its id

@@ -62,6 +62,10 @@ name = "banking-internal"
 path = "examples/internal.rs"
 
 [[example]]
+name = "banking-returned"
+path = "examples/returned.rs"
+
+[[example]]
 name = "banking-services"
 path = "examples/services.rs"
 

@@ -3,8 +3,9 @@
 use kontofux_fints::client::{Store, Transport};
 use kontofux_fints::op::{
     CancelDebitBatch, CancelDirectDebit, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
-    OrderReceipt, PendingTransfer, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfers,
-    StandingOrder, StandingOrders, SuspendStandingOrder, Suspension,
+    OrderReceipt, PendingTransfer, ReturnDirectDebit, ReturnReason, ReturnableDebit, ReturnableDebits, ScheduledDebit,
+    ScheduledDebitBatch, ScheduledDebits, ScheduledTransfers, StandingOrder, StandingOrders, SuspendStandingOrder,
+    Suspension,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
@@ -103,9 +104,38 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<OrderReceipt, CancelDebitBatch> {
         self.drive(credentials, calls::one(CancelDebitBatch::new(batch))).await
     }
+
+    /// The async twin of [`blocking::Bank::returnable_debits`](crate::blocking::Bank::returnable_debits).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn returnable_debits(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        period: Period,
+    ) -> Stepped<Vec<ReturnableDebit>, ReturnableDebits> {
+        let start = calls::returnable_debits(account, period, self.max_pages());
+        self.drive(credentials, start).await
+    }
 }
 
 impl<T, S> Bank<T, S> {
+    /// The async twin of [`blocking::Bank::prepare_debit_return`](crate::blocking::Bank::prepare_debit_return).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub fn prepare_debit_return(
+        &mut self,
+        debit: &ReturnableDebit,
+        reason: Option<ReturnReason>,
+        reference: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ReturnDirectDebit>, Error> {
+        orders::return_debit(&self.ready()?, debit, reason, reference)
+    }
+
     /// The async twin of [`blocking::Bank::prepare_delete_scheduled`](crate::blocking::Bank::prepare_delete_scheduled).
     ///
     /// # Errors

@@ -6,6 +6,7 @@
 //! |---|---|
 //! | [`blocking::Bank`], [`client::Bank`] | the bank access: setup, dialog, reading, orders, the record |
 //! | [`Transfer`], [`DirectDebit`], [`DebitCollection`], [`BatchOptions`] | orders in plain fields |
+//! | [`RecipientAccount`], [`ReturnableDebit`] | what the bank lists for an order: accounts for internal transfers, debits to return |
 //! | [`PreparedOrder`], [`OrderSummary`], [`FieldConversion`] | what will be sent, before it is |
 //! | [`Transactions`], [`Documents`], [`Holdings`], [`DepotActivity`] | what the bank sent, read |
 //! | [`PendingList`] | where the pending transactions come from, and whether they are all |
@@ -54,7 +55,9 @@ pub use kontofux_fints::error::{
 };
 pub use kontofux_fints::feedback::{BankMessage, Diagnostic, Feedback, FeedbackSet, Rejection, Reply, ReturnCode};
 pub use kontofux_fints::limits::{LimitExceeded, LimitKind, Limits};
-pub use kontofux_fints::op::{OrderReceipt, PaymentStatus, RecipientAccount, SyncSummary, TanMedium};
+pub use kontofux_fints::op::{
+    OrderReceipt, PaymentStatus, RecipientAccount, ReturnReason, ReturnableDebit, SyncSummary, TanMedium,
+};
 pub use kontofux_fints::outcome::{
     DoubtReason, InDoubt, Intent, IntentId, OrderFate, OrderIntent, OrderStage, Unsettled,
 };
@@ -65,9 +68,9 @@ pub use kontofux_fints::sca::{
 pub use kontofux_fints::sca::{Credentials, SecurityMethod};
 pub use kontofux_fints::setup::{AccessId, Product, Setup, SetupBuilder, SetupIncomplete};
 pub use kontofux_fints::state::{
-    Account, AccountLimit, AccountLimitKind, Availability, Capabilities, ParametersAge, Permission, SepaOrder, Service,
-    SetupError, StandingOrderChanges, StandingOrderDeletion, StateError, StatementFormat, TanMethod, TanNeed,
-    TanPresentation,
+    Account, AccountLimit, AccountLimitKind, Availability, Capabilities, DebitReturns, ParametersAge, Permission,
+    SepaOrder, Service, SetupError, StandingOrderChanges, StandingOrderDeletion, StateError, StatementFormat,
+    TanMethod, TanNeed, TanPresentation,
 };
 pub use kontofux_fints::types::{
     AccountRef, Amount, BankCode, Bic, Currency, CustomerId, Date, Decimal, DialogId, DocumentId, ElementRef, Iban,
@@ -82,8 +85,8 @@ pub use crate::documents::Documents;
 pub use crate::error::{Error, Field, FieldError, FieldProblem, Gap, Incomplete, OtherError};
 pub use crate::listed::{DocumentProblem, Listed};
 pub use crate::orders::{
-    BatchOptions, CollectionSummary, DebitCollection, DebitMandate, DirectDebit, Effective, FieldConversion, OrderKind,
-    OrderSummary, Payment, PreparedOrder, Speed, Transfer,
+    BatchOptions, CollectionSummary, DebitCollection, DebitMandate, DebitReturnSummary, DirectDebit, Effective,
+    FieldConversion, OrderKind, OrderSummary, Payment, PreparedOrder, Speed, Transfer,
 };
 pub use crate::payee::{PayeeReport, PayeeResult};
 pub use crate::pending::{PendingFailure, PendingList};
@@ -109,12 +112,12 @@ pub mod ops {
         InstantStatus, InternalTransfer, LockPin, Login, MobileRegistration, ModifyDirectDebit,
         ModifyScheduledTransfer, ModifyStandingOrder, Operation, OperationKind, Paged, Payload, PayloadFormat,
         PendingTransactions, PendingTransactionsPage, PendingTransfer, PriceQuality, ReceiptStatus, RecipientAccounts,
-        ReferenceKind, RegisterMobile, Removal, RemoveTanMedium, ScheduleUnit, ScheduledDebit, ScheduledDebitBatch,
-        ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrder, SecuritiesOrderReceipt,
-        SecuritiesOrderRef, SecuritiesOrderState, SecuritiesOrderStatus, SecuritiesOrders, SecurityRef, SepaDocument,
-        StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview, StatementPage,
-        StatementReceipt, StatementSummary, SuspendStandingOrder, Suspension, Synchronize, SynchronizeTanGenerator,
-        TanMedia, TargetMarketCriterion, UnlockPin,
+        ReferenceKind, RegisterMobile, Removal, RemoveTanMedium, ReturnDirectDebit, ReturnableDebits, ScheduleUnit,
+        ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrder,
+        SecuritiesOrderReceipt, SecuritiesOrderRef, SecuritiesOrderState, SecuritiesOrderStatus, SecuritiesOrders,
+        SecurityRef, SepaDocument, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
+        StatementPage, StatementReceipt, StatementSummary, SuspendStandingOrder, Suspension, Synchronize,
+        SynchronizeTanGenerator, TanMedia, TargetMarketCriterion, UnlockPin,
     };
     pub use kontofux_fints::payload::RequestedExecution;
 }

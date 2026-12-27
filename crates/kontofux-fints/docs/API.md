@@ -246,6 +246,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | instant payment status | `instant_status(&receipt)` (HKIPS); `OrderReceipt::status()` says final or pending |
 | standing orders | `standing_orders(account)` (each a `Listed`), `prepare_standing_order(account, &transfer, Schedule)`, `prepare_change_standing_order(&standing, &transfer, schedule, Effective)`, `prepare_suspend_standing_order`, `prepare_delete_standing_order(&standing, Effective, reference)` → `submit` |
 | direct debits | `prepare_debit`, `prepare_debits`; `scheduled_debits(account, Period)`, `debit_batches(account, Period)` (date filter), `cancel_debit(&debit)`, `cancel_debit_batch(&batch)` |
+| returning a debit as its payer | `returnable_debits(account, Period)` (HKDSB), `prepare_debit_return(&debit, reason, reference)` → `submit` (HKDSW); `Capabilities::debit_returns() -> DebitReturns { order_data_required, price, period_allowed, retention_days }`; `Service::ReturnableDebits`, `Service::DebitReturn` |
 | securities | `depots`, `holdings`, `depot_transactions`, `securities_orders`; placing, changing and cancelling orders through `execute` (tier-1 core operations) |
 | TAN methods / media | `tan_methods`, `select_tan_method`, `tan_media`, `select_tan_medium`; media management (activate, remove) through `execute` |
 | PIN change, lock | `change_pin`, `lock_pin` |
@@ -464,6 +465,12 @@ The facade follows §3.1–§3.6 with these decisions:
   before the transfer is sent. The payee's name comes from the bank and is converted to the DK set
   where it is outside it, listed like every conversion. Prepared orders of the kind are kept in
   format 3 as well: an older version refuses them (`StateError::Corrupt`), it never misreads them.
+- **A returned debit** is a value of its own (`ReturnableDebit`), not a transaction of a statement: the
+  bank lists it, or the application puts it together from a statement where the bank identifies debits
+  by their data. What is missing for that is `Error::Field` when the return is prepared
+  (`Field::{CreditorName, CreditorIban, CreditorBic, DebitId}`). The summary shows it with the reason
+  and the bank's price (`OrderSummary::debit_return`), and its payment is what comes back. A debit the
+  bank lists as returned is refused.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
@@ -622,7 +629,7 @@ impl Capabilities<'_> {
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

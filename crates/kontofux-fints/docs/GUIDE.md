@@ -676,6 +676,35 @@ order is `Error::NotOffered` before the user reviews it). A Verification of Paye
 payment status report (Atruvia, Commerzbank; every bank for batches) is read with
 `PayeeReport::read`: the worst result wins.
 
+### Returning a direct debit
+
+`kontofux-fints-banking/examples/returned.rs`. The payer can return a SEPA core debit
+("Lastschriftwiderspruch", `HKDSB` and `HKDSW` [Messages C.10.2.5.2, C.10.2.5.3]). The bank lists what
+it takes back, also debits it only announces so far; the return is an order like any other.
+
+```rust
+// The user picks one that was not returned yet.
+let debit = debits.iter().find(|debit| !debit.is_returned()).ok_or("nothing to return")?;
+
+let order = bank.prepare_debit_return(debit, Some(ReturnReason::Disputed), None)?;
+if let Some(returned) = order.summary().debit_return() {
+    let (debit, price) = (returned.debit(), returned.price());
+    ui.show(&format!("{} to {:?} on {}", debit.amount(), debit.creditor_name(), debit.booked()));
+    ui.show(&format!("the bank charges {price:?}; the creditor usually pays a fee"));
+}
+```
+
+`capabilities().debit_returns()` says what the bank wants. Where `order_data_required` is set, it
+identifies a debit by its data, and one known only from a statement can be returned too: put it
+together with `ReturnableDebit::new` and everything the statement says; the creditor's name, IBAN and
+BIC are needed. Otherwise only its list gives the id it wants. `retention_days` is how far back the
+list goes, not a deadline: the parameters name none. A debit covered by a mandate can be returned for
+eight weeks, one without a mandate for thirteen months (SEPA core rulebook, EPC016-06); whether a return is
+still possible is the bank's to say, as `Error::Rejected` with its text. B2B debits cannot be returned.
+
+A return in doubt (`Error::InDoubt`) may have reached the bank: let the user look at the account and
+read the list again, where `is_returned()` tells. Never submit it again on your own.
+
 ### With the core
 
 `kontofux-fints/examples/transfer.rs`. The application supplies the pain.001 document (from `kontofux-fints-formats`

@@ -59,4 +59,5 @@ single!(
     kontofux_fints::op::BatchDirectDebit,
     kontofux_fints::op::CancelDirectDebit,
     kontofux_fints::op::CancelDebitBatch,
+    kontofux_fints::op::ReturnDirectDebit,
 );

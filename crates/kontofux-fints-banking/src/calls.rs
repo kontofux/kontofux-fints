@@ -2,8 +2,8 @@
 //! across its pages, in the open dialog. Both `Bank`s use them.
 
 use kontofux_fints::op::{
-    Accounts, Balance, DebitBatches, DebitScheme, InstantStatus, ScheduledDebits, ScheduledTransfers, StandingOrders,
-    StatementOverview,
+    Accounts, Balance, DebitBatches, DebitScheme, InstantStatus, ReturnableDebits, ScheduledDebits, ScheduledTransfers,
+    StandingOrders, StatementOverview,
 };
 use kontofux_fints::state::Account;
 use kontofux_fints::types::OrderId;
@@ -82,6 +82,23 @@ pub(crate) fn debit_batches(
     if scheme == DebitScheme::B2b {
         request = request.b2b();
     }
+    if let Some(from) = period.from() {
+        request = request.since(from);
+    }
+    if let Some(to) = period.to() {
+        request = request.until(to);
+    }
+    List::start(request, max_pages)
+}
+
+/// The direct debits of `account` that can be returned, booked in `period`
+/// (`HKDSB`).
+pub(crate) fn returnable_debits(
+    account: &Account,
+    period: Period,
+    max_pages: u32,
+) -> Result<Start<ReturnableDebits>, Error> {
+    let mut request = ReturnableDebits::of(account);
     if let Some(from) = period.from() {
         request = request.since(from);
     }

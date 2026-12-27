@@ -5,7 +5,8 @@ use std::sync::OnceLock;
 
 use kontofux_fints::dialog::{Authenticated, Dialog, Exec, Login, Operation, Paged, Transmit};
 use kontofux_fints::op::{
-    CreditTransfer, PendingTransactions, RecipientAccounts, StandingOrderSchedule, Statement, StatementFormat,
+    CreditTransfer, PendingTransactions, RecipientAccounts, ReturnableDebits, StandingOrderSchedule, Statement,
+    StatementFormat,
 };
 use kontofux_fints::sca::Challenge;
 use kontofux_fints::state::AccessState;
@@ -108,6 +109,15 @@ pub(super) fn recipient_list(answer: &[u8]) -> bool {
     let bpd = vector!("business/internal-bank/01-bpd.response.fints");
     let login = vector!("business/internal-bank/03-login.response.fints");
     listing(&BANK, bpd, login, RecipientAccounts::of(account()), answer)
+}
+
+/// The direct debits that can be returned, likewise
+/// (`vectors/business/return-bank`).
+pub(super) fn returnable_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/return-bank/01-bpd.response.fints");
+    let login = vector!("business/return-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, ReturnableDebits::of(account()), answer)
 }
 
 /// The answer to `request` at a bank with parameter data of its own,

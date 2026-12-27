@@ -25,6 +25,7 @@ const SOURCES: &[&str] = &[
     "../kontofux-fints-banking/examples/transfer.rs",
     "../kontofux-fints-banking/examples/scheduled.rs",
     "../kontofux-fints-banking/examples/internal.rs",
+    "../kontofux-fints-banking/examples/returned.rs",
     "../kontofux-fints-banking/examples/services.rs",
     "../kontofux-fints-keys/examples/keyfile.rs",
     // Its crate documentation holds a compiled (`no_run`) example.

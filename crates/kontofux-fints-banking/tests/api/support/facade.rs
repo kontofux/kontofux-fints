@@ -10,16 +10,16 @@ use kontofux_fints_banking::ops::{
     CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
     DepotStatement, DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, InstantPaymentStatus,
     InstantStatus, InternalTransfer, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation,
-    PendingTransactions, PendingTransfer, RecipientAccounts, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits,
-    ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState, SecuritiesOrders, StandingOrder,
-    StandingOrderSchedule, StandingOrders, Statement, StatementOverview, StatementSummary, SuspendStandingOrder,
-    Suspension, Synchronize, TanMedia,
+    PendingTransactions, PendingTransfer, RecipientAccounts, ReturnDirectDebit, ReturnableDebits, ScheduledDebit,
+    ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState,
+    SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
+    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
     Documents, Effective, Error, Holdings, Intent, IntentId, Listed, OrderId, OrderReceipt, OrderRef, Period, Pin,
-    PreparedOrder, RecipientAccount, Reply, Request, Resume, Speed, Step, SyncSummary, TanMedium, TanMethod,
-    TanMethodId, Transactions, Transfer,
+    PreparedOrder, RecipientAccount, Reply, Request, Resume, ReturnReason, ReturnableDebit, Speed, Step, SyncSummary,
+    TanMedium, TanMethod, TanMethodId, Transactions, Transfer,
 };
 use kontofux_fints_testkit::executor::block_on;
 
@@ -94,6 +94,18 @@ pub trait Facade {
         c: &Credentials,
         b: &ScheduledDebitBatch,
     ) -> Stepped<OrderReceipt, CancelDebitBatch>;
+    fn returnable_debits(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+        p: Period,
+    ) -> Stepped<Vec<ReturnableDebit>, ReturnableDebits>;
+    fn prepare_debit_return(
+        &mut self,
+        d: &ReturnableDebit,
+        why: Option<ReturnReason>,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ReturnDirectDebit>, Error>;
     fn prepare_transfer(&mut self, a: &Account, t: &Transfer, s: Speed)
     -> Result<PreparedOrder<CreditTransfer>, Error>;
     fn prepare_internal_transfer(
@@ -328,6 +340,22 @@ macro_rules! facade {
                 b: &ScheduledDebitBatch,
             ) -> Stepped<OrderReceipt, CancelDebitBatch> {
                 $run(self.cancel_debit_batch(c, b))
+            }
+            fn returnable_debits(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+                p: Period,
+            ) -> Stepped<Vec<ReturnableDebit>, ReturnableDebits> {
+                $run(self.returnable_debits(c, a, p))
+            }
+            fn prepare_debit_return(
+                &mut self,
+                d: &ReturnableDebit,
+                why: Option<ReturnReason>,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<ReturnDirectDebit>, Error> {
+                self.prepare_debit_return(d, why, r)
             }
             fn prepare_transfer(
                 &mut self,

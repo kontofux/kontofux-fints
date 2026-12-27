@@ -46,6 +46,7 @@ mod parity;
 mod payee;
 mod pending;
 mod reach;
+mod returned;
 mod securities;
 mod services;
 mod setup;

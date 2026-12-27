@@ -20,8 +20,15 @@ pub enum Field {
     PayeeIban,
     /// The BIC of the payee's bank.
     PayeeBic,
-    /// The name of the creditor of a direct debit: the user.
+    /// The name of the creditor of a direct debit: the user, or for a debit
+    /// that is returned the one who collected it.
     CreditorName,
+    /// The IBAN of the creditor of a direct debit that is returned.
+    CreditorIban,
+    /// The BIC of that creditor's bank.
+    CreditorBic,
+    /// The bank's id of a direct debit that is returned.
+    DebitId,
     /// The creditor identifier ("Gläubiger-Identifikationsnummer").
     CreditorId,
     /// The name of the debtor of a direct debit.
@@ -51,6 +58,9 @@ impl Field {
             Self::PayeeIban => "the payee's IBAN",
             Self::PayeeBic => "the payee's BIC",
             Self::CreditorName => "the creditor's name",
+            Self::CreditorIban => "the creditor's IBAN",
+            Self::CreditorBic => "the creditor's BIC",
+            Self::DebitId => "the bank's id of the direct debit",
             Self::CreditorId => "the creditor identifier",
             Self::DebtorName => "the debtor's name",
             Self::DebtorIban => "the debtor's IBAN",
