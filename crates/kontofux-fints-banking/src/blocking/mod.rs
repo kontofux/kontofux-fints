@@ -3,6 +3,7 @@
 //! `async`; both run the same sans-IO plans (docs/API.md §7).
 
 mod builder;
+mod exemption;
 mod held;
 mod orders;
 mod read;

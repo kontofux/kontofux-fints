@@ -8,6 +8,7 @@
 //! | [`Transfer`], [`DirectDebit`], [`DebitCollection`], [`BatchOptions`] | orders in plain fields |
 //! | [`RecipientAccount`], [`ReturnableDebit`] | what the bank lists for an order: accounts for internal transfers, debits to return |
 //! | [`TrustedPayee`], [`TrustedPayeeDetails`] | the payees the bank may pay without a TAN |
+//! | [`ExemptionOrder`], [`ExemptionOrderDetails`] | the user's exemption orders ("Freistellungsaufträge") |
 //! | [`PreparedOrder`], [`OrderSummary`], [`FieldConversion`] | what will be sent, before it is |
 //! | [`Transactions`], [`Documents`], [`Holdings`], [`DepotActivity`] | what the bank sent, read |
 //! | [`PendingList`] | where the pending transactions come from, and whether they are all |
@@ -58,7 +59,8 @@ pub use kontofux_fints::error::{
 pub use kontofux_fints::feedback::{BankMessage, Diagnostic, Feedback, FeedbackSet, Rejection, Reply, ReturnCode};
 pub use kontofux_fints::limits::{LimitExceeded, LimitKind, Limits};
 pub use kontofux_fints::op::{
-    OrderReceipt, PaymentStatus, RecipientAccount, ReturnReason, ReturnableDebit, SyncSummary, TanMedium, TrustedPayee,
+    ExemptionAccounts, ExemptionKind, ExemptionOrder, ExemptionOrderDetails, MaritalStatus, OrderReceipt,
+    PaymentStatus, RecipientAccount, ReturnReason, ReturnableDebit, SyncSummary, TanMedium, TrustedPayee,
     TrustedPayeeDetails,
 };
 pub use kontofux_fints::outcome::{
@@ -89,7 +91,8 @@ pub use crate::error::{Error, Field, FieldError, FieldProblem, Gap, Incomplete, 
 pub use crate::listed::{DocumentProblem, Listed};
 pub use crate::orders::{
     BatchOptions, CollectionSummary, DebitCollection, DebitMandate, DebitReturnSummary, DirectDebit, Effective,
-    FieldConversion, OrderKind, OrderSummary, Payment, PreparedOrder, Speed, Transfer, TrustedPayeeSummary,
+    ExemptionOrderSummary, FieldConversion, OrderKind, OrderSummary, Payment, PreparedOrder, Speed, Transfer,
+    TrustedPayeeSummary,
 };
 pub use crate::payee::{PayeeReport, PayeeResult};
 pub use crate::pending::{PendingFailure, PendingList};
@@ -108,10 +111,11 @@ pub mod ops {
     pub use kontofux_fints::op::{
         Accounts, AcknowledgeStatements, ActivateMobile, ActivateTanGenerator, AddTrustedPayee, Balance, BalanceEntry,
         Balances, BatchDirectDebit, BatchTransfer, Booked, CancelDebitBatch, CancelDirectDebit, CancelSecuritiesOrder,
-        Cancellation, ChangeMobile, ChangePin, ChangeSecuritiesOrder, ChangeTrustedPayee, CodeValue,
-        CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
-        DepotStatement, DepotStatementPage, DepotTransactions, DepotTransactionsPage, DirectDebit, DocumentFormat,
-        ElectronicStatement, ElectronicStatements, ImportantInformation, InformationKind, InformationRef,
+        Cancellation, ChangeExemptionOrder, ChangeMobile, ChangePin, ChangeSecuritiesOrder, ChangeTrustedPayee,
+        CodeValue, CreateExemptionOrder, CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme,
+        DeleteExemptionOrder, DeleteScheduledTransfer, DeleteStandingOrder, DepotStatement, DepotStatementPage,
+        DepotTransactions, DepotTransactionsPage, DirectDebit, DocumentFormat, ElectronicStatement,
+        ElectronicStatements, ExemptionOrders, ImportantInformation, InformationKind, InformationRef,
         InstantPaymentStatus, InstantStatus, InternalTransfer, LockPin, Login, MobileRegistration, ModifyDirectDebit,
         ModifyScheduledTransfer, ModifyStandingOrder, Operation, OperationKind, Paged, Payload, PayloadFormat,
         PendingTransactions, PendingTransactionsPage, PendingTransfer, PriceQuality, ReceiptStatus, RecipientAccounts,

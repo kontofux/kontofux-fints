@@ -2,8 +2,8 @@
 //! across its pages, in the open dialog. Both `Bank`s use them.
 
 use kontofux_fints::op::{
-    Accounts, Balance, DebitBatches, DebitScheme, InstantStatus, ReturnableDebit, ReturnableDebits, ScheduledDebits,
-    ScheduledTransfers, StandingOrders, StatementOverview, TrustedPayees,
+    Accounts, Balance, DebitBatches, DebitScheme, ExemptionOrders, InstantStatus, ReturnableDebit, ReturnableDebits,
+    ScheduledDebits, ScheduledTransfers, StandingOrders, StatementOverview, TrustedPayees,
 };
 use kontofux_fints::state::Account;
 use kontofux_fints::types::OrderId;
@@ -116,6 +116,11 @@ pub(crate) fn returnable_debits(
 /// The user's trusted payees (`HKPWB`).
 pub(crate) fn trusted_payees(account: &Account, max_pages: u32) -> Result<Start<TrustedPayees>, Error> {
     entries::trusted_payees(TrustedPayees::of(account), max_pages)
+}
+
+/// The user's exemption orders valid in `years` (`HKFRD`).
+pub(crate) fn exemption_orders(years: &[u16], max_pages: u32) -> Result<Start<ExemptionOrders>, Error> {
+    entries::exemption_orders(ExemptionOrders::all().in_years(years.iter().copied()), max_pages)
 }
 
 /// `op` alone in the open dialog: a request, a deletion, a cancellation.

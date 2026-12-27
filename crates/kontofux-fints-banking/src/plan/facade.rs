@@ -9,13 +9,14 @@ use std::sync::Arc;
 use kontofux_fints::client::DialogState;
 use kontofux_fints::env::{Clock, SystemClock};
 use kontofux_fints::feedback::Reply;
+use kontofux_fints::op::{ExemptionOrder, TrustedPayee};
 use kontofux_fints::sca::Step;
 use kontofux_fints::state::AccessState;
 use kontofux_fints::types::Timestamp;
 use kontofux_fints_formats::Limits;
 
 use super::{Need, Plan, Request};
-use crate::entries::TrustedEntries;
+use crate::entries::Entries;
 use crate::error::Error;
 use crate::internal::Recipients;
 
@@ -57,7 +58,9 @@ pub struct Facade {
     /// The recipient accounts the bank listed in the open dialog.
     pub(crate) recipients: Recipients,
     /// The trusted payees the bank listed in the open dialog.
-    pub(crate) trusted: TrustedEntries,
+    pub(crate) trusted: Entries<TrustedPayee>,
+    /// The exemption orders the bank listed in the open dialog.
+    pub(crate) exemptions: Entries<ExemptionOrder>,
     suspended: Option<Suspended>,
     exchanges: u64,
     saved: Option<u64>,
@@ -69,7 +72,8 @@ impl Facade {
             clock,
             limits,
             recipients: Recipients::default(),
-            trusted: TrustedEntries::default(),
+            trusted: Entries::default(),
+            exemptions: Entries::default(),
             suspended: None,
             exchanges: 0,
             saved: None,
@@ -103,6 +107,7 @@ impl Facade {
         if dialog == DialogState::Closed {
             self.recipients.clear();
             self.trusted.clear();
+            self.exemptions.clear();
         }
         if dialog != DialogState::Suspended {
             self.suspended = None;

@@ -7,20 +7,21 @@
 
 use kontofux_fints_banking::ops::{
     Accounts, AddTrustedPayee, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit,
-    ChangePin, ChangeTrustedPayee, CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme,
-    DeleteScheduledTransfer, DeleteStandingOrder, DepotStatement, DepotTransactions, DirectDebit as DebitOrder,
-    ElectronicStatements, InstantPaymentStatus, InstantStatus, InternalTransfer, LockPin, Login,
-    ModifyScheduledTransfer, ModifyStandingOrder, Operation, PendingTransactions, PendingTransfer, RecipientAccounts,
-    RemoveTrustedPayee, ReturnDirectDebit, ReturnableDebits, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits,
-    ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState, SecuritiesOrders, StandingOrder,
-    StandingOrderSchedule, StandingOrders, Statement, StatementOverview, StatementSummary, SuspendStandingOrder,
-    Suspension, Synchronize, TanMedia, TrustedPayees,
+    ChangeExemptionOrder, ChangePin, ChangeTrustedPayee, CreateExemptionOrder, CreateStandingOrder, CreditTransfer,
+    DebitBatches, DebitScheme, DeleteExemptionOrder, DeleteScheduledTransfer, DeleteStandingOrder, DepotStatement,
+    DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, ExemptionOrders, InstantPaymentStatus,
+    InstantStatus, InternalTransfer, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation,
+    PendingTransactions, PendingTransfer, RecipientAccounts, RemoveTrustedPayee, ReturnDirectDebit, ReturnableDebits,
+    ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState,
+    SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
+    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia, TrustedPayees,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
-    Documents, Effective, Error, Holdings, Intent, IntentId, Listed, OrderId, OrderReceipt, OrderRef, Period, Pin,
-    PreparedOrder, RecipientAccount, Reply, Request, Resume, ReturnReason, ReturnableDebit, Speed, Step, SyncSummary,
-    TanMedium, TanMethod, TanMethodId, Transactions, Transfer, TrustedPayee, TrustedPayeeDetails,
+    Documents, Effective, Error, ExemptionOrder, ExemptionOrderDetails, Holdings, Intent, IntentId, Listed, OrderId,
+    OrderReceipt, OrderRef, Period, Pin, PreparedOrder, RecipientAccount, Reply, Request, Resume, ReturnReason,
+    ReturnableDebit, Speed, Step, SyncSummary, TanMedium, TanMethod, TanMethodId, Transactions, Transfer, TrustedPayee,
+    TrustedPayeeDetails,
 };
 use kontofux_fints_testkit::executor::block_on;
 
@@ -127,6 +128,27 @@ pub trait Facade {
         e: &TrustedPayee,
         r: Option<OrderRef>,
     ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error>;
+    fn exemption_orders(&mut self, c: &Credentials, years: &[u16]) -> Stepped<Vec<ExemptionOrder>, ExemptionOrders>;
+    fn prepare_exemption_order(
+        &mut self,
+        a: &Account,
+        d: &ExemptionOrderDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<CreateExemptionOrder>, Error>;
+    fn prepare_change_exemption_order(
+        &mut self,
+        a: &Account,
+        o: &ExemptionOrder,
+        d: &ExemptionOrderDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ChangeExemptionOrder>, Error>;
+    fn prepare_delete_exemption_order(
+        &mut self,
+        a: &Account,
+        o: &ExemptionOrder,
+        partner: bool,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<DeleteExemptionOrder>, Error>;
     fn prepare_transfer(&mut self, a: &Account, t: &Transfer, s: Speed)
     -> Result<PreparedOrder<CreditTransfer>, Error>;
     fn prepare_internal_transfer(
@@ -405,6 +427,39 @@ macro_rules! facade {
                 r: Option<OrderRef>,
             ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error> {
                 self.prepare_remove_trusted_payee(a, e, r)
+            }
+            fn exemption_orders(
+                &mut self,
+                c: &Credentials,
+                years: &[u16],
+            ) -> Stepped<Vec<ExemptionOrder>, ExemptionOrders> {
+                $run(self.exemption_orders(c, years))
+            }
+            fn prepare_exemption_order(
+                &mut self,
+                a: &Account,
+                d: &ExemptionOrderDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<CreateExemptionOrder>, Error> {
+                self.prepare_exemption_order(a, d, r)
+            }
+            fn prepare_change_exemption_order(
+                &mut self,
+                a: &Account,
+                o: &ExemptionOrder,
+                d: &ExemptionOrderDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<ChangeExemptionOrder>, Error> {
+                self.prepare_change_exemption_order(a, o, d, r)
+            }
+            fn prepare_delete_exemption_order(
+                &mut self,
+                a: &Account,
+                o: &ExemptionOrder,
+                partner: bool,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<DeleteExemptionOrder>, Error> {
+                self.prepare_delete_exemption_order(a, o, partner, r)
             }
             fn prepare_transfer(
                 &mut self,

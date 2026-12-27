@@ -248,6 +248,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | direct debits | `prepare_debit`, `prepare_debits`; `scheduled_debits(account, Period)`, `debit_batches(account, Period)` (date filter), `cancel_debit(&debit)`, `cancel_debit_batch(&batch)` |
 | returning a debit as its payer | `returnable_debits(account, Period)` (HKDSB), `prepare_debit_return(&debit, reason, reference)` → `submit` (HKDSW); `Capabilities::debit_returns() -> DebitReturns { order_data_required, price, period_allowed, retention_days }`; `Service::ReturnableDebits`, `Service::DebitReturn` |
 | trusted payees ("PSD2 Whitelist") | `trusted_payees(account)` (HKPWB), `prepare_add_trusted_payee(account, &details, reference)`, `prepare_change_trusted_payee(account, &entry, &details, reference)`, `prepare_remove_trusted_payee(account, &entry, reference)` → `submit` (HKPWE, HKPWA, HKPWL); `Capabilities::trusted_payee_changes() -> TrustedPayeeChanges { entry_name, name, account }`; `Service::{TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee}` |
+| exemption orders ("Freistellungsaufträge") | `exemption_orders(&[year])` (HKFRD), `prepare_exemption_order(account, &details, reference)`, `prepare_change_exemption_order(account, &order, &details, reference)`, `prepare_delete_exemption_order(account, &order, partner_consent, reference)` → `submit` (HKFRA, HKFRN, HKFRL); `Service::{ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder}` |
 | securities | `depots`, `holdings`, `depot_transactions`, `securities_orders`; placing, changing and cancelling orders through `execute` (tier-1 core operations) |
 | TAN methods / media | `tan_methods`, `select_tan_method`, `tan_media`, `select_tan_medium`; media management (activate, remove) through `execute` |
 | PIN change, lock | `change_pin`, `lock_pin` |
@@ -481,6 +482,16 @@ The facade follows §3.1–§3.6 with these decisions:
   submitting an order on an entry the last one does not have unchanged is refused
   (`Field::TrustedPayee`). `OrderSummary::trusted_payee` shows the entry and what it becomes; the
   documentation of the calls says that payments may then need no TAN.
+- **Exemption orders** belong to the user, too. An entry counts for the login that listed it and is
+  checked at `submit` as for trusted payees (`Field::ExemptionOrder`), so the list read last should
+  have the years the order is valid in. A list the bank cut in a version of the request that cannot
+  continue it is `Error::NotOffered`, never read in part. Certificates of the tax office are listed
+  (`ExemptionKind::Certificate`), but neither changed nor deleted. A change replaces everything the
+  user declares; a deletion repeats what the bank listed, because the bank compares it. A joint order
+  without the partner's agreement is refused (`Field::PartnerConsent`), and one that is none never
+  mentions a partner, so the summary shows exactly what is sent. Legal limits are not checked: they
+  change, and the allowance counts for all banks together. All of it is tax data and in no `Debug`
+  output, trace or error.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
@@ -639,7 +650,7 @@ impl Capabilities<'_> {
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

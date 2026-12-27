@@ -5,8 +5,8 @@ use std::sync::OnceLock;
 
 use kontofux_fints::dialog::{Authenticated, Dialog, Exec, Login, Operation, Paged, Transmit};
 use kontofux_fints::op::{
-    CreditTransfer, PendingTransactions, RecipientAccounts, ReturnableDebits, StandingOrderSchedule, Statement,
-    StatementFormat, TrustedPayees,
+    CreditTransfer, ExemptionOrders, PendingTransactions, RecipientAccounts, ReturnableDebits, StandingOrderSchedule,
+    Statement, StatementFormat, TrustedPayees,
 };
 use kontofux_fints::sca::Challenge;
 use kontofux_fints::state::AccessState;
@@ -126,6 +126,14 @@ pub(super) fn trusted_list(answer: &[u8]) -> bool {
     let bpd = vector!("business/trust-bank/01-bpd.response.fints");
     let login = vector!("business/trust-bank/03-login.response.fints");
     listing(&BANK, bpd, login, TrustedPayees::of(account()), answer)
+}
+
+/// The user's exemption orders, likewise (`vectors/business/exempt-bank`).
+pub(super) fn exemption_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/exempt-bank/01-bpd.response.fints");
+    let login = vector!("business/exempt-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, ExemptionOrders::all(), answer)
 }
 
 /// The answer to `request` at a bank with parameter data of its own,

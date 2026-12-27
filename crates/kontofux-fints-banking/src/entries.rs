@@ -1,5 +1,5 @@
 //! The entries the bank listed in the open dialog that an order may name
-//! by the bank's id (the trusted payees).
+//! by the bank's id: the trusted payees and the exemption orders.
 //!
 //! An id counts only for the login that listed it, and a short one (`1`,
 //! `2`) means another entry with another login. Where the application read
@@ -7,11 +7,14 @@
 //! is refused before it is sent.
 
 use kontofux_fints::feedback::{Diagnostic, Reply};
-use kontofux_fints::op::{ChangeTrustedPayee, OrderReceipt, Paged, RemoveTrustedPayee, TrustedPayee, TrustedPayees};
+use kontofux_fints::op::{
+    ChangeExemptionOrder, ChangeTrustedPayee, DeleteExemptionOrder, ExemptionOrders, OrderReceipt, Paged,
+    RemoveTrustedPayee, TrustedPayees,
+};
 
 use crate::error::incomplete::reported;
 use crate::error::{Error, Field, FieldError, FieldProblem};
-use crate::orders::{PreparedOrder, listed_payee};
+use crate::orders::{PreparedOrder, is_listed_exemption, is_listed_payee};
 use crate::pages::List;
 use crate::plan::{Call, Facade, Need, Plan, Request, Single, Start, Steps, Turn, sealed};
 
@@ -93,11 +96,16 @@ pub(crate) fn trusted_payees(request: TrustedPayees, max_pages: u32) -> Result<S
     list(request, max_pages, |facade| &mut facade.trusted)
 }
 
+/// `exemption_orders`.
+pub(crate) fn exemption_orders(request: ExemptionOrders, max_pages: u32) -> Result<Start<ExemptionOrders>, Error> {
+    list(request, max_pages, |facade| &mut facade.exemptions)
+}
+
 /// Declares orders on an entry of a list that is kept in `$kept`: refused
-/// where the list does not have the entry of the order (`$entry`) as shown,
-/// a listed one read as an order keeps it (`$listed`).
+/// where the list does not have the entry of the order (`$entry`) as shown
+/// (`$is_listed`).
 macro_rules! on_entries {
-    ($($op:ty: $kept:ident, $field:expr, $entry:ident as $listed:path;)+) => {
+    ($($op:ty: $kept:ident, $field:expr, $entry:ident, $is_listed:path;)+) => {
         $(
             impl sealed::Sealed for $op {
                 fn alone() -> Option<Plan<Self>> {
@@ -106,7 +114,7 @@ macro_rules! on_entries {
 
                 fn submission(order: PreparedOrder<Self>, facade: &Facade, _: u32) -> Result<Start<Self>, Error> {
                     let shown = order.order.$entry();
-                    facade.$kept.check($field, |listed| $listed(listed) == *shown)?;
+                    facade.$kept.check($field, |listed| $is_listed(listed, shown))?;
                     Ok(Start::new(Need::Open, Single::new(), Call::Execute(order.order)))
                 }
             }
@@ -119,9 +127,8 @@ macro_rules! on_entries {
 }
 
 on_entries! {
-    ChangeTrustedPayee: trusted, Field::TrustedPayee, entry as listed_payee;
-    RemoveTrustedPayee: trusted, Field::TrustedPayee, entry as listed_payee;
+    ChangeTrustedPayee: trusted, Field::TrustedPayee, entry, is_listed_payee;
+    RemoveTrustedPayee: trusted, Field::TrustedPayee, entry, is_listed_payee;
+    ChangeExemptionOrder: exemptions, Field::ExemptionOrder, order, is_listed_exemption;
+    DeleteExemptionOrder: exemptions, Field::ExemptionOrder, order, is_listed_exemption;
 }
-
-/// The trusted payees of the last list read in the dialog.
-pub(crate) type TrustedEntries = Entries<TrustedPayee>;

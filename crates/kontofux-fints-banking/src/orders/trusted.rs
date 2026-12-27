@@ -108,7 +108,7 @@ fn named(details: &TrustedPayeeDetails) -> TrustedPayeeDetails {
 
 /// The entry as an order on it names and shows it: of its account IBAN and
 /// BIC.
-pub(crate) fn listed_payee(entry: &TrustedPayee) -> TrustedPayee {
+fn listed_payee(entry: &TrustedPayee) -> TrustedPayee {
     let mut kept = TrustedPayee::from_id(entry.id().clone());
     if let Some(entry_name) = entry.entry_name() {
         kept = kept.with_entry_name(entry_name);
@@ -120,6 +120,11 @@ pub(crate) fn listed_payee(entry: &TrustedPayee) -> TrustedPayee {
         kept = kept.with_account(AccountRef::sepa(iban.clone(), account.bic().cloned()));
     }
     kept
+}
+
+/// Whether `shown`, the entry an order changes or removes, is `listed`.
+pub(crate) fn is_listed_payee(listed: &TrustedPayee, shown: &TrustedPayee) -> bool {
+    listed_payee(listed) == *shown
 }
 
 /// The order on the trusted payees. It pays nothing, so the summary has no

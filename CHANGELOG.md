@@ -24,7 +24,9 @@ Nothing has been released yet. The first release will contain:
   `InternalTransfer`), the return of a direct debit by its payer (`HKDSB`, `HKDSW`:
   `ReturnableDebits`, `ReturnDirectDebit`), the user's trusted payees ("PSD2 Whitelist", `HKPWB`,
   `HKPWE`, `HKPWA`, `HKPWL`: `TrustedPayees`, `AddTrustedPayee`, `ChangeTrustedPayee`,
-  `RemoveTrustedPayee`),
+  `RemoveTrustedPayee`), the user's exemption orders ("Freistellungsaufträge", `HKFRD`, `HKFRA`,
+  `HKFRN`, `HKFRL`: `ExemptionOrders`, `CreateExemptionOrder`, `ChangeExemptionOrder`,
+  `DeleteExemptionOrder`),
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
   business transactions need a TAN (`Capabilities::service`,
@@ -59,6 +61,11 @@ Nothing has been released yet. The first release will contain:
   and `prepare_remove_trusted_payee` change the list. It belongs to the
   user: `UserParameters::permission` and `Capabilities::service` count what
   the user parameter data permit without naming an account.
+  Exemption orders for investment income: `exemption_orders` lists them with
+  their periods and what was used, `prepare_exemption_order`,
+  `prepare_change_exemption_order` and `prepare_delete_exemption_order`
+  submit, change and delete one. A joint order needs the partner's agreement,
+  stated by the user.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The

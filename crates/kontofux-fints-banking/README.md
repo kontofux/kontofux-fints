@@ -49,7 +49,7 @@ bank.logout(&credentials)?;
 The examples in `examples/` run complete flows against the mock bank and
 print what happens: `banking-setup` (feature `directory`), `banking-read`,
 `banking-transfer` (async), `banking-scheduled`, `banking-internal`,
-`banking-returned`, `banking-trusted`,
+`banking-returned`, `banking-trusted`, `banking-exemption`,
 `banking-services`. The developer guide is `../kontofux-fints/docs/GUIDE.md`.
 
 ## What it takes off the application
@@ -74,7 +74,7 @@ print what happens: `banking-setup` (feature `directory`), `banking-read`,
   purpose conversion replaced. `submit` sends exactly that. Transfers
   (standard, instant, scheduled, batch), transfers to the accounts the
   bank keeps as recipients (often without a TAN), standing orders, direct debits
-  (single and batch, CORE and B2B), the return of a debit as its payer, the user's trusted payees, and the changes and deletions of what
+  (single and batch, CORE and B2B), the return of a debit as its payer, the user's trusted payees, the exemption orders for investment income, and the changes and deletions of what
   the bank lists or the application knows by its order id. A prepared
   order can be kept as bytes and submitted later or from another process
   (`to_bytes`, `from_bytes`), exactly as it was shown.

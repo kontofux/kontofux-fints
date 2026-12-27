@@ -742,6 +742,46 @@ entry be changed (`capabilities().trusted_payee_changes()`); removing it and add
 After `Error::InDoubt` a list that shows the change settles the doubt; an unchanged one proves nothing,
 because the bank may carry the order out later. Never submit it again on your own.
 
+### Exemption orders
+
+`kontofux-fints-banking/examples/exemption.rs`. With an exemption order ("Freistellungsauftrag",
+`HKFRD`, `HKFRA`, `HKFRN`, `HKFRL` [Messages C.9.1]) the bank pays investment income up to an amount per
+year without withholding tax. The application can list the orders and submit, change or delete one; each
+of these is an order like any other.
+
+```rust
+let mut details = ExemptionOrderDetails::new(amount, order.valid_from(), status);
+if status.is_joint() && ui.confirm("do you act with your partner's agreement?") {
+    details = details.with_partner_consent();
+}
+let order = bank.prepare_change_exemption_order(&account, order, &details, None)?;
+if let Some(declared) = order.summary().exemption_order().and_then(|shown| shown.details()) {
+    let end = declared.valid_to().map_or("revoked".to_owned(), |date| date.to_string());
+    ui.show(&format!("{:?} a year, from {} until {end}", declared.amount(), declared.valid_from()));
+    ui.show("all exemption orders at all banks together must keep to your allowance");
+}
+```
+
+It is a declaration to the tax office, so the user must see and confirm all of it: the amount, the
+period, the marital status and, for a joint order of a married couple, that the user acts with the
+partner's agreement. That agreement comes only from a control the user actively sets, never from a
+default (`Field::PartnerConsent` otherwise). The library checks no legal limit. Tell the user that the
+orders at all banks together must keep to the allowance, and compare a new amount with what was already
+used (`used()`): the bank refuses less.
+
+The orders hold for all accounts of the user at the bank; the account passed only says which bank. One
+that holds for several years is listed once for each, and a certificate of the tax office
+(`ExemptionKind::Certificate`) is in the list, too, but cannot be changed or deleted. Where the bank
+listed no marital status, ask the user and add it with `with_marital_status(..)` before a deletion.
+`ExemptionAccounts` says for which accounts an order holds or, with other banks, for which it does
+**not**: never show one as the other.
+
+As for trusted payees, an entry counts only for the login that listed it, a change replaces the whole
+order, and `submit` refuses a change or deletion of an order the last list read in the dialog does not
+have unchanged (`Field::ExemptionOrder`): read the years it is valid in last. After `Error::InDoubt` a
+list that shows the change settles the doubt; an unchanged one proves nothing. Never submit it again on
+your own. All of this is tax data: keep it out of logs, as the library does.
+
 ### With the core
 
 `kontofux-fints/examples/transfer.rs`. The application supplies the pain.001 document (from `kontofux-fints-formats`

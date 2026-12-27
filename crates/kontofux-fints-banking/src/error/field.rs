@@ -49,6 +49,14 @@ pub enum Field {
     EndToEndId,
     /// The amount.
     Amount,
+    /// The exemption order an order changes or deletes.
+    ExemptionOrder,
+    /// The last day of an exemption order.
+    ValidTo,
+    /// The marital status an exemption order is given for.
+    MaritalStatus,
+    /// The partner's agreement to a joint exemption order.
+    PartnerConsent,
     /// The transactions of a batch.
     Transactions,
 }
@@ -75,6 +83,10 @@ impl Field {
             Self::Purpose => "the purpose",
             Self::EndToEndId => "the end-to-end identification",
             Self::Amount => "the amount",
+            Self::ExemptionOrder => "the exemption order",
+            Self::ValidTo => "the last day",
+            Self::MaritalStatus => "the marital status",
+            Self::PartnerConsent => "the partner's agreement",
             Self::Transactions => "the transactions",
         }
     }
@@ -125,7 +137,9 @@ pub enum FieldProblem {
     /// may be one of them.
     ListIncomplete,
     /// Not allowed here (an ordering name of its own for one transfer of a
-    /// batch: the batch has one; the user's own account as payee).
+    /// batch: the batch has one; the user's own account as payee;
+    /// a last day before the first; an exemption order over a negative
+    /// amount or a fraction of a cent).
     NotAllowed,
 }
 

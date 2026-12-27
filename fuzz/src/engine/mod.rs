@@ -22,8 +22,8 @@ use kontofux_fints::types::TanMethodId;
 mod business;
 
 use self::business::{
-    batch_total, business, business_login, monthly, november, payee_check, pending_list, recipient_list,
-    returnable_list, statement_next_page, transfer_tan, trusted_list,
+    batch_total, business, business_login, exemption_list, monthly, november, payee_check, pending_list,
+    recipient_list, returnable_list, statement_next_page, transfer_tan, trusted_list,
 };
 pub(crate) use self::business::{business_state, login_challenge, transfer_challenge};
 use crate::world::{SequenceEntropy, account, credentials, document, env, setup, tan};
@@ -89,11 +89,13 @@ pub enum Stage {
     ReturnableList,
     /// HKPWB at the bank that keeps trusted payees [Messages C.11.4.3].
     TrustedList,
+    /// HKFRD at the bank that keeps exemption orders [Messages C.9.1.1].
+    ExemptionList,
 }
 
 impl Stage {
     /// Every stage.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::AnonymousInit,
         Self::AnonymousEnd,
         Self::Sync,
@@ -121,6 +123,7 @@ impl Stage {
         Self::RecipientList,
         Self::ReturnableList,
         Self::TrustedList,
+        Self::ExemptionList,
     ];
 
     /// The stage of a selector.
@@ -159,6 +162,7 @@ impl Stage {
             Self::RecipientList => vector!("business/internal-list/02-page.response.fints"),
             Self::ReturnableList => vector!("business/return-list/02-list.response.fints"),
             Self::TrustedList => vector!("business/trust-list/02-list.response.fints"),
+            Self::ExemptionList => vector!("business/exempt-list/02-list.response.fints"),
         }
     }
 
@@ -194,6 +198,7 @@ impl Stage {
             Self::RecipientList => recipient_list(answer),
             Self::ReturnableList => returnable_list(answer),
             Self::TrustedList => trusted_list(answer),
+            Self::ExemptionList => exemption_list(answer),
         }
     }
 }

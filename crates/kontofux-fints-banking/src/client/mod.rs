@@ -3,6 +3,7 @@
 //! plans (docs/API.md §7); its methods are documented on the blocking twin.
 
 mod builder;
+mod exemption;
 mod held;
 mod orders;
 mod read;

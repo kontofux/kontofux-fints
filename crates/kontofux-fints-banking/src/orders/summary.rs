@@ -10,6 +10,7 @@ use kontofux_fints::types::{AccountRef, Amount, Bic, Date, Iban, OrderId};
 use kontofux_fints_formats::pain008::SequenceType;
 
 use super::checks;
+use super::exemption::ExemptionOrderSummary;
 use super::recipe::Recipe;
 use super::returned::DebitReturnSummary;
 use super::trusted::TrustedPayeeSummary;
@@ -55,6 +56,13 @@ pub enum OrderKind {
     ChangeTrustedPayee,
     /// The removal of an entry of the trusted payees.
     RemoveTrustedPayee,
+    /// A new exemption order for investment income
+    /// ("Freistellungsauftrag").
+    CreateExemptionOrder,
+    /// A change of an exemption order.
+    ChangeExemptionOrder,
+    /// The deletion of an exemption order.
+    DeleteExemptionOrder,
 }
 
 impl OrderKind {
@@ -210,6 +218,7 @@ pub struct OrderSummary {
     pub(crate) collection: Option<CollectionSummary>,
     pub(crate) debit_return: Option<DebitReturnSummary>,
     pub(crate) trusted_payee: Option<TrustedPayeeSummary>,
+    pub(crate) exemption_order: Option<ExemptionOrderSummary>,
 }
 
 impl OrderSummary {
@@ -232,6 +241,7 @@ impl OrderSummary {
             collection: None,
             debit_return: None,
             trusted_payee: None,
+            exemption_order: None,
         }
     }
 
@@ -270,7 +280,8 @@ impl OrderSummary {
     /// listed it (empty where its document is not known or not readable);
     /// for the return of a direct debit what comes back, with the creditor
     /// as the other party (empty where the creditor's IBAN is not known).
-    /// Empty for an order on the trusted payees, which pays nothing.
+    /// Empty for an order on the trusted payees or the exemption orders,
+    /// which pays nothing.
     pub fn payments(&self) -> &[Payment] {
         &self.payments
     }
@@ -302,7 +313,8 @@ impl OrderSummary {
 
     /// The bank's id of the held order a change replaces, a suspension
     /// suspends or a deletion deletes, or of the direct debit a return
-    /// returns, or of the trusted payee's entry an order changes or removes.
+    /// returns, or of the trusted payee's entry or the exemption order an
+    /// order changes, removes or deletes.
     pub fn held_order_id(&self) -> Option<&OrderId> {
         self.held_order.as_ref()
     }
@@ -346,6 +358,12 @@ impl OrderSummary {
     pub fn trusted_payee(&self) -> Option<&TrustedPayeeSummary> {
         self.trusted_payee.as_ref()
     }
+
+    /// The exemption order that is submitted, changed or deleted; `None` for
+    /// every other order.
+    pub fn exemption_order(&self) -> Option<&ExemptionOrderSummary> {
+        self.exemption_order.as_ref()
+    }
 }
 
 impl fmt::Debug for OrderSummary {
@@ -360,6 +378,7 @@ impl fmt::Debug for OrderSummary {
             .field("collection", &self.collection)
             .field("debit_return", &self.debit_return)
             .field("trusted_payee", &self.trusted_payee)
+            .field("exemption_order", &self.exemption_order)
             .finish_non_exhaustive()
     }
 }

@@ -7,6 +7,7 @@ pub(crate) mod checks;
 mod credit;
 mod debit;
 mod document;
+mod exemption;
 mod held;
 mod prepared;
 mod recipe;
@@ -28,6 +29,10 @@ pub(crate) use self::credit::{
 };
 pub use self::debit::{DebitCollection, DirectDebit};
 pub(crate) use self::debit::{debit, debits};
+pub use self::exemption::ExemptionOrderSummary;
+pub(crate) use self::exemption::{
+    change_exemption_order, create_exemption_order, delete_exemption_order, is_listed_exemption,
+};
 pub use self::held::Effective;
 pub(crate) use self::held::{delete_scheduled, delete_standing_order, suspend_standing_order};
 use self::prepared::Binding;
@@ -39,7 +44,7 @@ pub(crate) use self::returned::return_debit;
 pub use self::summary::{CollectionSummary, DebitMandate, OrderKind, OrderSummary, Payment};
 pub use self::transfer::{BatchOptions, Speed, Transfer};
 pub use self::trusted::TrustedPayeeSummary;
-pub(crate) use self::trusted::{add_trusted_payee, change_trusted_payee, listed_payee, remove_trusted_payee};
+pub(crate) use self::trusted::{add_trusted_payee, change_trusted_payee, is_listed_payee, remove_trusted_payee};
 use crate::error::Error;
 use crate::plan::Request;
 

@@ -33,6 +33,7 @@ mod dialog;
 #[cfg(feature = "directory")]
 mod directory;
 mod errors;
+mod exemption;
 mod held;
 mod held_orders;
 mod incomplete;

@@ -10,15 +10,17 @@
 use std::any::Any;
 
 use kontofux_fints::op::{
-    AddTrustedPayee, BatchDirectDebit, BatchTransfer, ChangeTrustedPayee, CreateStandingOrder, CreditTransfer,
-    DeleteScheduledTransfer, DeleteStandingOrder, DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer,
-    ModifyStandingOrder, Payload, RemoveTrustedPayee, ReturnDirectDebit, ReturnReason, ReturnableDebit,
-    ScheduledTransfer, StandingOrderSchedule, SuspendStandingOrder, Suspension,
+    AddTrustedPayee, BatchDirectDebit, BatchTransfer, ChangeExemptionOrder, ChangeTrustedPayee, CreateExemptionOrder,
+    CreateStandingOrder, CreditTransfer, DeleteExemptionOrder, DeleteScheduledTransfer, DeleteStandingOrder,
+    DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, Payload,
+    RemoveTrustedPayee, ReturnDirectDebit, ReturnReason, ReturnableDebit, ScheduledTransfer, StandingOrderSchedule,
+    SuspendStandingOrder, Suspension,
 };
 use kontofux_fints::state::StateError;
 use kontofux_fints::types::{AccountRef, Amount, Date, OrderId, OrderRef, SepaDescriptor, Time};
 
 use super::checks::DocumentId;
+use super::exemption::{self, ExemptionChange};
 use super::prepared::{Binding, FieldConversion};
 use super::summary::OrderSummary;
 use super::transfer::{BatchOptions, Speed, Transfer};
@@ -89,6 +91,9 @@ pub(crate) enum Inputs {
     /// `prepare_add_trusted_payee`, `prepare_change_trusted_payee`,
     /// `prepare_remove_trusted_payee`.
     Trusted { order: Box<TrustedOrder>, reference: Option<OrderRef> },
+    /// `prepare_exemption_order`, `prepare_change_exemption_order`,
+    /// `prepare_delete_exemption_order`.
+    Exemption { order: Box<ExemptionChange>, reference: Option<OrderRef> },
 }
 
 /// A held order as an order on it names it: the bank's id, and what the
@@ -120,6 +125,9 @@ pub(crate) enum AnyOrder {
     AddTrusted(AddTrustedPayee),
     ChangeTrusted(ChangeTrustedPayee),
     RemoveTrusted(RemoveTrustedPayee),
+    CreateExemption(CreateExemptionOrder),
+    ChangeExemption(ChangeExemptionOrder),
+    DeleteExemption(DeleteExemptionOrder),
 }
 
 impl AnyOrder {
@@ -142,6 +150,9 @@ impl AnyOrder {
             Self::AddTrusted(order) => Box::new(order),
             Self::ChangeTrusted(order) => Box::new(order),
             Self::RemoveTrusted(order) => Box::new(order),
+            Self::CreateExemption(order) => Box::new(order),
+            Self::ChangeExemption(order) => Box::new(order),
+            Self::DeleteExemption(order) => Box::new(order),
         };
         order.downcast().ok().map(|order| *order)
     }
@@ -190,6 +201,7 @@ impl Recipe {
                 returned::write_return_debit(self, debit, (*reason, *price), reference)
             }
             Inputs::Trusted { order, reference } => trusted::write(self, order, reference),
+            Inputs::Exemption { order, reference } => exemption::write(self, order, reference),
         }
     }
 
