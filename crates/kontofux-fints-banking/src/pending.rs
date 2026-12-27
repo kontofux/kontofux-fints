@@ -48,6 +48,10 @@ pub enum PendingList {
     /// The bank was not asked for its own list then: what both name would
     /// be here twice. A document without entries does not count where the
     /// period asked for ends in the past: such an answer has none.
+    ///
+    /// An entry of a camt document that has another status than pending, or
+    /// none, is not among [`Transactions::pending`] but in
+    /// [`Transactions::information`] or [`Transactions::future`].
     InStatement,
     /// The bank was asked for its list and answered: these are all, also
     /// where there are none.

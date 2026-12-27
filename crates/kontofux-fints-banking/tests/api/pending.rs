@@ -6,6 +6,7 @@
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::limits::Limits as AccessLimits;
 use kontofux_fints::setup::Setup;
+use kontofux_fints::state::AccessState;
 use kontofux_fints::transport::Delivery;
 use kontofux_fints::types::SegmentId;
 use kontofux_fints_banking::statement::{EntryStatus, Limits};
@@ -90,6 +91,7 @@ both_facades!(
     an_account_without_the_right_is_not_asked_for,
     a_list_that_may_need_a_tan_is_left_out_and_can_be_asked_for,
     a_tan_demanded_against_hipins_is_not_triggered,
+    a_bank_with_the_pin_alone_gives_its_list,
     a_challenge_of_the_statement_goes_on_to_the_list,
     a_refused_list_keeps_the_transactions,
     a_refused_pin_with_the_list_says_so,
@@ -230,7 +232,7 @@ fn pending_transactions_of_a_statement_with_gaps_are_not_complete<F: Flavour>() 
         let error = bank.transactions_with_pending(&fixtures::credentials(), &account, Period::all()).unwrap_err();
 
         let Error::Incomplete(incomplete) = error else { panic!("{error:?}") };
-        assert_eq!(incomplete.gaps(), [gap.clone()]);
+        assert_eq!(incomplete.gaps(), std::slice::from_ref(&gap));
         let partial = incomplete.into_partial::<Transactions>().unwrap().into_value();
         assert_eq!(partial.pending_list(), &PendingList::Incomplete { gaps: vec![gap] });
         assert_eq!(pending(&partial), [Some(-3500)]);
@@ -307,6 +309,19 @@ fn a_tan_demanded_against_hipins_is_not_triggered<F: Flavour>() {
     let again = done(bank.transactions_with_pending(&fixtures::credentials(), &account, Period::all()));
     assert_eq!(again.value().pending_list(), &PendingList::TanRequired);
     assert_eq!(mock.ledger().submissions(VMK), 1, "learned: not asked again");
+}
+
+fn a_bank_with_the_pin_alone_gives_its_list<F: Flavour>() {
+    // Without HKTAN in any message the bank cannot ask for a TAN.
+    let mock = MockBank::new(separate().without_strong_authentication());
+    let mut bank = F::bank(&mock, AccessState::new());
+    done(bank.synchronize(&fixtures::credentials()));
+    flow::login(&mut bank);
+    let account = flow::first_account(&mut bank);
+
+    let reply = done(bank.transactions_with_pending(&fixtures::credentials(), &account, Period::all()));
+
+    assert_eq!((pending(reply.value()).len(), reply.value().pending_list()), (2, &PendingList::Listed));
 }
 
 fn a_challenge_of_the_statement_goes_on_to_the_list<F: Flavour>() {
