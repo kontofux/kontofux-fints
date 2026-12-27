@@ -19,6 +19,7 @@ use super::internal::MockRecipientAccount;
 use super::payee::PayeeOutcome;
 use super::rah::RahBank;
 use super::reshape::Reshape;
+use super::returned::MockReturns;
 use super::securities::MockSecurities;
 use super::services::MockServices;
 use super::standing::MockStandingOrder;
@@ -78,6 +79,7 @@ pub struct Scenario {
     pub(crate) continue_across_dialogs: bool,
     pub(crate) warnings: Vec<Refusal>,
     pub(crate) debits: MockDebits,
+    pub(crate) returns: MockReturns,
     pub(crate) securities: MockSecurities,
     pub(crate) services: MockServices,
     pub(crate) rah: Option<RahBank>,
@@ -145,6 +147,7 @@ impl Scenario {
             continue_across_dialogs: false,
             warnings: Vec::new(),
             debits: MockDebits::default(),
+            returns: MockReturns::default(),
             securities: MockSecurities::default(),
             services: MockServices::default(),
             rah: None,

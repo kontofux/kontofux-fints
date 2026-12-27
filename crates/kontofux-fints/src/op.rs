@@ -46,6 +46,8 @@
 //! | [`DirectDebit`], [`BatchDirectDebit`] | `HKDSE`, `HKDME`; B2B `HKBSE`, `HKBME` | [`OrderReceipt`] |
 //! | [`ScheduledDebits`], [`DebitBatches`] | `HKDBS`, `HKDMB`; B2B `HKBBS`, `HKBMB` | the pending [`ScheduledDebit`]s, [`ScheduledDebitBatch`]es, per page |
 //! | [`ModifyDirectDebit`], [`CancelDirectDebit`], [`CancelDebitBatch`] | `HKDSA`, `HKDSL`, `HKDML`; B2B `HKBSA`, `HKBSL`, `HKBML` | [`OrderReceipt`] |
+//! | [`ReturnableDebits`] | `HKDSB` | the [`ReturnableDebit`]s of the user's account, per page |
+//! | [`ReturnDirectDebit`] | `HKDSW` | [`OrderReceipt`] |
 //! | [`DepotStatement`], [`DepotTransactions`] | `HKWPD`, `HKWDU` | per page an MT 535 or MT 536 fragment |
 //! | [`SecuritiesOrder`], [`ChangeSecuritiesOrder`], [`CancelSecuritiesOrder`] | `HKWPO`, `HKWOA`, `HKWPS` | [`SecuritiesOrderReceipt`] |
 //! | [`SecuritiesOrders`] | `HKWSO` | [`SecuritiesOrderState`]s, per page |
@@ -136,7 +138,8 @@ pub use self::batch::BatchTransfer;
 pub use self::custom::{Custom, RawReply};
 pub use self::debit::{
     BatchDirectDebit, CancelDebitBatch, CancelDirectDebit, Cancellation, DebitBatches, DebitScheme, DirectDebit,
-    ModifyDirectDebit, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits,
+    ModifyDirectDebit, ReturnDirectDebit, ReturnReason, ReturnableDebit, ReturnableDebits, ScheduledDebit,
+    ScheduledDebitBatch, ScheduledDebits,
 };
 pub use self::electronic::{
     AcknowledgeStatements, DocumentFormat, ElectronicStatement, ElectronicStatements, ReceiptStatus, StatementOverview,

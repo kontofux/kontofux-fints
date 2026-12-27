@@ -13,7 +13,7 @@ the TAN media dialog and every business transaction of the library
 instant, scheduled and batch transfers, transfers to the accounts it
 keeps as recipients, standing orders, Verification of
 Payee, SEPA direct debits CORE and B2B with the pending debits it holds, lists with pages, changes and
-cancels, and the securities business: depots with paged holdings and
+cancels, debits the payer returns, and the securities business: depots with paged holdings and
 transactions, orders it holds back for its important information until
 they are confirmed, order states with copies, changes and cancellations;
 the account services: electronic statements with pages and receipts that

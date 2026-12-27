@@ -2,7 +2,9 @@
 //! batch (`HKDME`, `HKBME`), list the pending ones (`HKDBS`, `HKBBS`,
 //! `HKDMB`, `HKBMB`), change a pending single debit (`HKDSA`, `HKBSA`) and
 //! cancel a pending debit or batch (`HKDSL`, `HKBSL`, `HKDML`, `HKBML`)
-//! [Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3].
+//! [Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3]; and the payer's side,
+//! the debits that can be returned (`HKDSB`) and the return of one
+//! (`HKDSW`) [Messages C.10.2.5.2, C.10.2.5.3].
 //!
 //! As with transfers, the operations carry the pain.008 document from the
 //! application or a companion crate (`kontofux-fints-formats`) and never
@@ -15,7 +17,7 @@
 //! credit transfers there, and debit files are "grundsätzlich nicht
 //! VOP-pflichtig" [VOP E.8.3.3], so a direct debit normally goes without.
 //!
-//! Debits are collected for the account holder as creditor, which needs a
+//! The creditor's debits are collected for the account holder as creditor, which needs a
 //! collection agreement with the bank; without one the UPD do not permit
 //! the transactions ([Messages C.10.2.5]: "Sofern diese Voraussetzung
 //! nicht gegeben ist, ist dem Kunden in den UPD die Ausführung dieses
@@ -31,6 +33,7 @@ mod cancel;
 mod list;
 mod listed;
 mod modify;
+mod returned;
 mod single;
 
 pub use self::batch::BatchDirectDebit;
@@ -38,6 +41,7 @@ pub use self::cancel::{CancelDebitBatch, CancelDirectDebit};
 pub use self::list::{DebitBatches, ScheduledDebits};
 pub use self::listed::{Cancellation, ScheduledDebit, ScheduledDebitBatch};
 pub use self::modify::ModifyDirectDebit;
+pub use self::returned::{ReturnDirectDebit, ReturnReason, ReturnableDebit, ReturnableDebits};
 pub use self::single::DirectDebit;
 pub use crate::payload::DebitScheme;
 

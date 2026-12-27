@@ -144,6 +144,8 @@ registry! {
     dd::modify::HibsasV1,
     dd::cancel::HkdslV1, dd::cancel::HidslsV1, dd::cancel::HkbslV1, dd::cancel::HibslsV1, dd::cancel::HkdmlV1,
     dd::cancel::HidmlsV1, dd::cancel::HkbmlV1, dd::cancel::HibmlsV1,
+    dd::returned::HkdsbV1, dd::returned::HidsbV1, dd::returned::HidsbsV1, dd::returned::HkdswV1,
+    dd::returned::HidswsV1,
     wp::depot::HkwpdV5, wp::depot::HiwpdV5, wp::depot::HiwpdsV5, wp::depot::HkwpdV6, wp::depot::HiwpdV6, wp::depot::HiwpdsV6, wp::turnovers::HkwduV4, wp::turnovers::HiwduV4, wp::turnovers::HiwdusV4, wp::turnovers::HkwduV5, wp::turnovers::HiwduV5,
     wp::turnovers::HiwdusV5, wp::order::HkwpoV5, wp::order::HiwpoV5, wp::order::HiwposV5, wp::status::HkwsoV5,
     wp::status::HiwsoV5, wp::status::HiwsosV5, wp::change::HkwoaV4, wp::change::HiwoaV4, wp::change::HiwoasV4,

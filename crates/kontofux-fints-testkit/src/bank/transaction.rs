@@ -87,6 +87,10 @@ pub enum Transaction {
     CancelDebitBatch,
     /// Cancellation of a pending batch of SEPA B2B direct debits, `HKBML` [Messages C.10.3.3.2.4].
     CancelB2bDebitBatch,
+    /// The direct debits the payer can return, `HKDSB` [Messages C.10.2.5.3].
+    ReturnableDebits,
+    /// Return of a direct debit by its payer, `HKDSW` [Messages C.10.2.5.2].
+    ReturnDirectDebit,
     /// Electronic statement, `HKEKA` [Messages C.2.1.1.3].
     ElectronicStatement,
     /// Electronic statement as PDF, `HKEKP` [Messages C.2.5].
@@ -137,7 +141,7 @@ pub enum Transaction {
 
 impl Transaction {
     /// Every transaction the mock bank knows.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 61] = [
         Self::Accounts,
         Self::Balance,
         Self::StatementMt940,
@@ -175,6 +179,8 @@ impl Transaction {
         Self::CancelB2bDirectDebit,
         Self::CancelDebitBatch,
         Self::CancelB2bDebitBatch,
+        Self::ReturnableDebits,
+        Self::ReturnDirectDebit,
         Self::ElectronicStatement,
         Self::ElectronicStatementPdf,
         Self::ElectronicStatementCamt,
@@ -239,6 +245,8 @@ impl Transaction {
             Self::CancelB2bDirectDebit => "HKBSL",
             Self::CancelDebitBatch => "HKDML",
             Self::CancelB2bDebitBatch => "HKBML",
+            Self::ReturnableDebits => "HKDSB",
+            Self::ReturnDirectDebit => "HKDSW",
             Self::ElectronicStatement => "HKEKA",
             Self::ElectronicStatementPdf => "HKEKP",
             Self::ElectronicStatementCamt => "HKECA",
@@ -291,6 +299,7 @@ impl Transaction {
                 | Self::CancelB2bDirectDebit
                 | Self::CancelDebitBatch
                 | Self::CancelB2bDebitBatch
+                | Self::ReturnDirectDebit
                 | Self::SecuritiesOrder
                 | Self::ChangeSecuritiesOrder
                 | Self::CancelSecuritiesOrder

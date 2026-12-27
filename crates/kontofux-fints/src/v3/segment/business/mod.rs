@@ -9,7 +9,7 @@
 //! | [`statement`] | Kontoumsätze (MT940) | HKKAZ, HIKAZ, HIKAZS | Messages C.2.1.1.1 |
 //! | [`camt`] | Kontoumsätze camt | HKCAZ, HICAZ, HICAZS | Messages C.2.3.1.1 |
 //! | [`pending`] | Vormerkposten anfordern (MT942) | HKVMK, HIVMK, HIVMKS | Messages C.2.1.1.5 |
-//! | [`debit`] | SEPA-Lastschriften, CORE and B2B, single and batch: submit, list, change, cancel | HKDSE, HKBSE, HKDME, HKBME, HKDBS, HKBBS, HKDMB, HKBMB, HKDSA, HKBSA, HKDSL, HKBSL, HKDML, HKBML and their answers and parameters | Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3 |
+//! | [`debit`] | SEPA-Lastschriften, CORE and B2B, single and batch: submit, list, change, cancel; the debtor's side: list, return | HKDSE, HKBSE, HKDME, HKBME, HKDBS, HKBBS, HKDMB, HKBMB, HKDSA, HKBSA, HKDSL, HKBSL, HKDML, HKBML, HKDSB, HKDSW and their answers and parameters | Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3 |
 //! | [`transfer`] | SEPA-Einzelüberweisung | HKCCS, HICCSS | Messages C.10.2.1 |
 //! | [`instant`] | SEPA Instant Payment, single and batch | HKIPZ, HIIPZ, HIIPZS, HKIPM, HIIPM, HIIPMS, status HKIPS, HIIPS, HIIPSS | Messages C.10.2.9, C.10.3.5 |
 //! | [`internal`] | SEPA-Übertrag: Empfängerkonten, Überweisung auf ein Empfängerkonto | HKCUB, HICUB, HICUBS, HKCUM, HICUMS | Messages C.10.2.8.2 |

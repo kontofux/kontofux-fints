@@ -22,6 +22,7 @@
 //! | [`internal`] | the recipient accounts in two pages, a transfer to one of them without a TAN (bank of BPD 22) |
 //! | [`payments`] | single transfer with two-step TAN, instant, scheduled and batch transfer |
 //! | [`debit`] | SEPA direct debits: CORE debit, B2B debit and batch with TAN, list of the pending debits, cancellation (bank of BPD 22) |
+//! | [`returned`] | the debits the payer can return, for a period, and the return of one with a TAN (bank of BPD 22) |
 //! | [`standing`] | standing order create, list and delete |
 //! | [`vop`] | Verification of Payee: match, close match, no match, not applicable, batch with pain.002 |
 //! | [`securities`] | the securities bank: depot statement in two pages, turnovers, order with TAN, order status, cancellation |
@@ -33,6 +34,7 @@ mod internal;
 mod payments;
 mod pending;
 mod read;
+mod returned;
 mod securities;
 mod services;
 mod standing;

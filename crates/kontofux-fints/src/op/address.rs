@@ -53,6 +53,13 @@ pub(crate) fn kti(account: &AccountRef, cx: &PlanCx<'_>) -> Result<Kti, Error> {
     })
 }
 
+/// Another party's account as `kti`: IBAN and BIC, which go together
+/// [Messages B.3.2]; `None` where one of them is not known.
+pub(crate) fn foreign_kti(account: &AccountRef) -> Option<Kti> {
+    let (iban, bic) = account.iban().cloned().zip(account.bic().cloned())?;
+    Some(Kti { iban: Some(iban), bic: Some(bic), number: None, subaccount: None, bank: None })
+}
+
 /// The account with its national elements, from the user parameter data
 /// where the application named it by IBAN only; IBAN and BIC stay those
 /// the application named (the UPD name no BIC).

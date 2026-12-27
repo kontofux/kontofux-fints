@@ -46,6 +46,13 @@ pub enum Service {
     DirectDebitCore,
     /// SEPA business-to-business direct debits (`HKBSE`, `HKBME`).
     DirectDebitB2b,
+    /// The direct debits of an account the payer can return (`HKDSB`).
+    ReturnableDebits,
+    /// Returning a direct debit as its payer ("Lastschriftwiderspruch",
+    /// `HKDSW`): banks may offer it without [`Service::ReturnableDebits`],
+    /// for debits the user knows from a statement
+    /// ([`Capabilities::debit_returns`]).
+    DebitReturn,
     /// Electronic account statements (`HKEKA`, `HKEKP`).
     ElectronicStatements,
     /// The securities of a depot (`HKWPD`).
@@ -76,6 +83,8 @@ impl Service {
             Self::StandingOrders => &["HKCDB", "HKCDE"],
             Self::DirectDebitCore => &["HKDSE", "HKDME"],
             Self::DirectDebitB2b => &["HKBSE", "HKBME"],
+            Self::ReturnableDebits => &["HKDSB"],
+            Self::DebitReturn => &["HKDSW"],
             Self::ElectronicStatements => &["HKEKA", "HKEKP"],
             Self::Securities => &["HKWPD"],
             Self::SecuritiesTransactions => &["HKWDU"],

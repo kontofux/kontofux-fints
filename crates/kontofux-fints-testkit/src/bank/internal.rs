@@ -77,7 +77,8 @@ impl Scenario {
 
     /// The bank lists at most `entries` entries of `transaction` per answer
     /// and continues with a touchdown point (default: all at once) [Formals
-    /// B.6.3]. For the recipient accounts (`HKCUB`).
+    /// B.6.3]. For the recipient accounts (`HKCUB`) and the
+    /// returnable debits (`HKDSB`).
     #[must_use]
     pub fn entries_per_page(mut self, transaction: Transaction, entries: usize) -> Self {
         self.per_page.retain(|(listed, _)| *listed != transaction);

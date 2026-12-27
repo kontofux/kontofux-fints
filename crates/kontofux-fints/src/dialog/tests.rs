@@ -245,6 +245,7 @@ fn exactly_the_kinds_that_change_something_at_the_bank_are_orders() {
         K::ModifyDirectDebit,
         K::CancelDirectDebit,
         K::CancelDebitBatch,
+        K::ReturnDirectDebit,
         K::ChangePin,
         K::LockPin,
         K::UnlockPin,

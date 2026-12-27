@@ -178,12 +178,16 @@ pub enum OperationKind {
     RecipientAccounts,
     /// [`crate::op::InternalTransfer`].
     InternalTransfer,
+    /// [`crate::op::ReturnableDebits`].
+    ReturnableDebits,
+    /// [`crate::op::ReturnDirectDebit`].
+    ReturnDirectDebit,
 }
 
 impl OperationKind {
     /// Every kind with the number that stands for it in persisted values.
     /// Numbers are never reused.
-    pub(super) const CODES: [(Self, u8); 47] = [
+    pub(super) const CODES: [(Self, u8); 49] = [
         (Self::Login, 1),
         (Self::Synchronize, 2),
         (Self::Accounts, 3),
@@ -211,6 +215,8 @@ impl OperationKind {
         (Self::ModifyDirectDebit, 24),
         (Self::CancelDirectDebit, 25),
         (Self::CancelDebitBatch, 26),
+        (Self::ReturnableDebits, 27),
+        (Self::ReturnDirectDebit, 28),
         // Transfers between the user's own accounts take 30 and 31.
         (Self::RecipientAccounts, 30),
         (Self::InternalTransfer, 31),
@@ -272,6 +278,7 @@ impl OperationKind {
             | Self::ModifyDirectDebit
             | Self::CancelDirectDebit
             | Self::CancelDebitBatch
+            | Self::ReturnDirectDebit
             | Self::ChangePin
             | Self::LockPin
             | Self::UnlockPin
@@ -297,6 +304,7 @@ impl OperationKind {
             | Self::ScheduledTransfers
             | Self::ScheduledDebits
             | Self::DebitBatches
+            | Self::ReturnableDebits
             | Self::ElectronicStatements
             | Self::AcknowledgeStatements
             | Self::StatementOverview

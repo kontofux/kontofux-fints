@@ -1511,6 +1511,8 @@ pub kontofux_fints::op::OperationKind::PendingTransactions
 pub kontofux_fints::op::OperationKind::RecipientAccounts
 pub kontofux_fints::op::OperationKind::RegisterMobile
 pub kontofux_fints::op::OperationKind::RemoveTanMedium
+pub kontofux_fints::op::OperationKind::ReturnDirectDebit
+pub kontofux_fints::op::OperationKind::ReturnableDebits
 pub kontofux_fints::op::OperationKind::ScheduledDebits
 pub kontofux_fints::op::OperationKind::ScheduledTransfer
 pub kontofux_fints::op::OperationKind::ScheduledTransfers
@@ -1657,6 +1659,20 @@ impl core::fmt::Debug for kontofux_fints::payload::RequestedExecution
 pub fn kontofux_fints::payload::RequestedExecution::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for kontofux_fints::payload::RequestedExecution
 impl core::marker::StructuralPartialEq for kontofux_fints::payload::RequestedExecution
+#[non_exhaustive] pub enum kontofux_fints::op::ReturnReason
+pub kontofux_fints::op::ReturnReason::Disputed
+pub kontofux_fints::op::ReturnReason::NoMandate
+impl core::clone::Clone for kontofux_fints::op::ReturnReason
+pub fn kontofux_fints::op::ReturnReason::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::op::ReturnReason
+impl core::cmp::PartialEq for kontofux_fints::op::ReturnReason
+pub fn kontofux_fints::op::ReturnReason::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::op::ReturnReason
+pub fn kontofux_fints::op::ReturnReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for kontofux_fints::op::ReturnReason
+pub fn kontofux_fints::op::ReturnReason::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for kontofux_fints::op::ReturnReason
+impl core::marker::StructuralPartialEq for kontofux_fints::op::ReturnReason
 #[non_exhaustive] pub enum kontofux_fints::op::ScheduleUnit
 pub kontofux_fints::op::ScheduleUnit::Monthly
 pub kontofux_fints::op::ScheduleUnit::Weekly
@@ -2595,6 +2611,83 @@ impl kontofux_fints::op::Operation for kontofux_fints::op::RemoveTanMedium
 pub type kontofux_fints::op::RemoveTanMedium::Output = ()
 pub const kontofux_fints::op::RemoveTanMedium::KIND: kontofux_fints::op::OperationKind
 pub fn kontofux_fints::op::RemoveTanMedium::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+pub struct kontofux_fints::op::ReturnDirectDebit
+impl kontofux_fints::op::ReturnDirectDebit
+pub fn kontofux_fints::op::ReturnDirectDebit::because(self, kontofux_fints::op::ReturnReason) -> Self
+pub fn kontofux_fints::op::ReturnDirectDebit::debit(&self) -> &kontofux_fints::op::ReturnableDebit
+pub fn kontofux_fints::op::ReturnDirectDebit::new(&kontofux_fints::op::ReturnableDebit) -> Self
+pub fn kontofux_fints::op::ReturnDirectDebit::reason(&self) -> core::option::Option<kontofux_fints::op::ReturnReason>
+pub fn kontofux_fints::op::ReturnDirectDebit::with_reference(self, kontofux_fints::types::OrderRef) -> Self
+impl core::clone::Clone for kontofux_fints::op::ReturnDirectDebit
+pub fn kontofux_fints::op::ReturnDirectDebit::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::op::ReturnDirectDebit
+impl core::cmp::PartialEq for kontofux_fints::op::ReturnDirectDebit
+pub fn kontofux_fints::op::ReturnDirectDebit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::op::ReturnDirectDebit
+pub fn kontofux_fints::op::ReturnDirectDebit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints::op::ReturnDirectDebit
+impl kontofux_fints::op::Operation for kontofux_fints::op::ReturnDirectDebit
+pub type kontofux_fints::op::ReturnDirectDebit::Output = kontofux_fints::op::OrderReceipt
+pub const kontofux_fints::op::ReturnDirectDebit::KIND: kontofux_fints::op::OperationKind
+pub fn kontofux_fints::op::ReturnDirectDebit::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+pub struct kontofux_fints::op::ReturnableDebit
+impl kontofux_fints::op::ReturnableDebit
+pub fn kontofux_fints::op::ReturnableDebit::account(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::op::ReturnableDebit::amount(&self) -> kontofux_fints_types::amount::Amount
+pub fn kontofux_fints::op::ReturnableDebit::booked(&self) -> kontofux_fints_types::date::Date
+pub fn kontofux_fints::op::ReturnableDebit::booked_time(&self) -> core::option::Option<kontofux_fints_types::date::Time>
+pub fn kontofux_fints::op::ReturnableDebit::creditor_account(&self) -> core::option::Option<&kontofux_fints::types::AccountRef>
+pub fn kontofux_fints::op::ReturnableDebit::creditor_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints::op::ReturnableDebit::creditor_name(&self) -> core::option::Option<&str>
+pub fn kontofux_fints::op::ReturnableDebit::end_to_end_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints::op::ReturnableDebit::is_returned(&self) -> bool
+pub fn kontofux_fints::op::ReturnableDebit::mandate_id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints::op::ReturnableDebit::new(impl core::convert::Into<kontofux_fints::types::AccountRef>, kontofux_fints_types::date::Date, kontofux_fints_types::amount::Amount) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::order_id(&self) -> core::option::Option<&kontofux_fints::types::OrderId>
+pub fn kontofux_fints::op::ReturnableDebit::purpose(&self) -> core::option::Option<&str>
+pub fn kontofux_fints::op::ReturnableDebit::returned_on(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints::op::ReturnableDebit::transaction_code(&self) -> core::option::Option<&str>
+pub fn kontofux_fints::op::ReturnableDebit::value_date(&self) -> core::option::Option<kontofux_fints_types::date::Date>
+pub fn kontofux_fints::op::ReturnableDebit::with_booked_time(self, kontofux_fints_types::date::Time) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_creditor(self, impl core::convert::Into<alloc::string::String>, core::option::Option<kontofux_fints::types::AccountRef>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_creditor_account(self, kontofux_fints::types::AccountRef) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_creditor_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_end_to_end_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_mandate_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_order_id(self, kontofux_fints::types::OrderId) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_purpose(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_transaction_code(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn kontofux_fints::op::ReturnableDebit::with_value_date(self, kontofux_fints_types::date::Date) -> Self
+impl core::clone::Clone for kontofux_fints::op::ReturnableDebit
+pub fn kontofux_fints::op::ReturnableDebit::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::op::ReturnableDebit
+impl core::cmp::PartialEq for kontofux_fints::op::ReturnableDebit
+pub fn kontofux_fints::op::ReturnableDebit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::op::ReturnableDebit
+pub fn kontofux_fints::op::ReturnableDebit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints::op::ReturnableDebit
+pub struct kontofux_fints::op::ReturnableDebits
+impl kontofux_fints::op::ReturnableDebits
+pub fn kontofux_fints::op::ReturnableDebits::account(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::op::ReturnableDebits::of(impl core::convert::Into<kontofux_fints::types::AccountRef>) -> Self
+pub fn kontofux_fints::op::ReturnableDebits::period(&self) -> (core::option::Option<kontofux_fints_types::date::Date>, core::option::Option<kontofux_fints_types::date::Date>)
+pub fn kontofux_fints::op::ReturnableDebits::since(self, kontofux_fints_types::date::Date) -> Self
+pub fn kontofux_fints::op::ReturnableDebits::touchdown(&self) -> core::option::Option<&kontofux_fints::types::Touchdown>
+pub fn kontofux_fints::op::ReturnableDebits::until(self, kontofux_fints_types::date::Date) -> Self
+impl core::clone::Clone for kontofux_fints::op::ReturnableDebits
+pub fn kontofux_fints::op::ReturnableDebits::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::op::ReturnableDebits
+impl core::cmp::PartialEq for kontofux_fints::op::ReturnableDebits
+pub fn kontofux_fints::op::ReturnableDebits::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::op::ReturnableDebits
+pub fn kontofux_fints::op::ReturnableDebits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints::op::ReturnableDebits
+impl kontofux_fints::op::Operation for kontofux_fints::op::ReturnableDebits
+pub type kontofux_fints::op::ReturnableDebits::Output = alloc::vec::Vec<kontofux_fints::op::ReturnableDebit>
+pub const kontofux_fints::op::ReturnableDebits::KIND: kontofux_fints::op::OperationKind
+pub fn kontofux_fints::op::ReturnableDebits::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+impl kontofux_fints::op::Paged for kontofux_fints::op::ReturnableDebits
+pub fn kontofux_fints::op::ReturnableDebits::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 pub struct kontofux_fints::op::ScheduledDebit
 impl kontofux_fints::op::ScheduledDebit
 pub fn kontofux_fints::op::ScheduledDebit::account(&self) -> &kontofux_fints::types::AccountRef
@@ -3278,6 +3371,14 @@ impl kontofux_fints::op::Operation for kontofux_fints::op::RemoveTanMedium
 pub type kontofux_fints::op::RemoveTanMedium::Output = ()
 pub const kontofux_fints::op::RemoveTanMedium::KIND: kontofux_fints::op::OperationKind
 pub fn kontofux_fints::op::RemoveTanMedium::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+impl kontofux_fints::op::Operation for kontofux_fints::op::ReturnDirectDebit
+pub type kontofux_fints::op::ReturnDirectDebit::Output = kontofux_fints::op::OrderReceipt
+pub const kontofux_fints::op::ReturnDirectDebit::KIND: kontofux_fints::op::OperationKind
+pub fn kontofux_fints::op::ReturnDirectDebit::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+impl kontofux_fints::op::Operation for kontofux_fints::op::ReturnableDebits
+pub type kontofux_fints::op::ReturnableDebits::Output = alloc::vec::Vec<kontofux_fints::op::ReturnableDebit>
+pub const kontofux_fints::op::ReturnableDebits::KIND: kontofux_fints::op::OperationKind
+pub fn kontofux_fints::op::ReturnableDebits::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
 impl kontofux_fints::op::Operation for kontofux_fints::op::ScheduledDebits
 pub type kontofux_fints::op::ScheduledDebits::Output = alloc::vec::Vec<kontofux_fints::op::ScheduledDebit>
 pub const kontofux_fints::op::ScheduledDebits::KIND: kontofux_fints::op::OperationKind
@@ -3346,6 +3447,8 @@ impl kontofux_fints::op::Paged for kontofux_fints::op::PendingTransactions
 pub fn kontofux_fints::op::PendingTransactions::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 impl kontofux_fints::op::Paged for kontofux_fints::op::RecipientAccounts
 pub fn kontofux_fints::op::RecipientAccounts::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
+impl kontofux_fints::op::Paged for kontofux_fints::op::ReturnableDebits
+pub fn kontofux_fints::op::ReturnableDebits::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 impl kontofux_fints::op::Paged for kontofux_fints::op::ScheduledDebits
 pub fn kontofux_fints::op::ScheduledDebits::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 impl kontofux_fints::op::Paged for kontofux_fints::op::ScheduledTransfers
@@ -3965,6 +4068,7 @@ impl core::marker::StructuralPartialEq for kontofux_fints::state::SepaOrder
 #[non_exhaustive] pub enum kontofux_fints::state::Service
 pub kontofux_fints::state::Service::Balance
 pub kontofux_fints::state::Service::BatchTransfer
+pub kontofux_fints::state::Service::DebitReturn
 pub kontofux_fints::state::Service::DirectDebitB2b
 pub kontofux_fints::state::Service::DirectDebitCore
 pub kontofux_fints::state::Service::ElectronicStatements
@@ -3974,6 +4078,7 @@ pub kontofux_fints::state::Service::InstantTransfer
 pub kontofux_fints::state::Service::InternalTransfer
 pub kontofux_fints::state::Service::PendingTransactions
 pub kontofux_fints::state::Service::PinChange
+pub kontofux_fints::state::Service::ReturnableDebits
 pub kontofux_fints::state::Service::ScheduledTransfer
 pub kontofux_fints::state::Service::Securities
 pub kontofux_fints::state::Service::SecuritiesTransactions
@@ -4171,6 +4276,7 @@ impl core::marker::StructuralPartialEq for kontofux_fints::state::BankParameters
 pub struct kontofux_fints::state::Capabilities<'a>
 impl kontofux_fints::state::Capabilities<'_>
 pub fn kontofux_fints::state::Capabilities<'_>::camt_versions(&self) -> alloc::vec::Vec<kontofux_fints::types::SepaDescriptor>
+pub fn kontofux_fints::state::Capabilities<'_>::debit_returns(&self) -> core::option::Option<kontofux_fints::state::DebitReturns>
 pub fn kontofux_fints::state::Capabilities<'_>::lead_days(&self, kontofux_fints::state::Service) -> core::option::Option<core::ops::range::RangeInclusive<u16>>
 pub fn kontofux_fints::state::Capabilities<'_>::max_batch_transactions(&self, kontofux_fints::state::Service) -> core::option::Option<u32>
 pub fn kontofux_fints::state::Capabilities<'_>::securities_order_copies(&self) -> bool
@@ -4189,6 +4295,20 @@ pub fn kontofux_fints::state::Capabilities<'a>::clone(&self) -> Self
 impl<'a> core::fmt::Debug for kontofux_fints::state::Capabilities<'a>
 pub fn kontofux_fints::state::Capabilities<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for kontofux_fints::state::Capabilities<'a>
+#[non_exhaustive] pub struct kontofux_fints::state::DebitReturns
+pub kontofux_fints::state::DebitReturns::order_data_required: bool
+pub kontofux_fints::state::DebitReturns::period_allowed: bool
+pub kontofux_fints::state::DebitReturns::price: core::option::Option<kontofux_fints_types::amount::Amount>
+pub kontofux_fints::state::DebitReturns::retention_days: core::option::Option<u16>
+impl core::clone::Clone for kontofux_fints::state::DebitReturns
+pub fn kontofux_fints::state::DebitReturns::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::state::DebitReturns
+impl core::cmp::PartialEq for kontofux_fints::state::DebitReturns
+pub fn kontofux_fints::state::DebitReturns::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::state::DebitReturns
+pub fn kontofux_fints::state::DebitReturns::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints::state::DebitReturns
+impl core::marker::StructuralPartialEq for kontofux_fints::state::DebitReturns
 pub struct kontofux_fints::state::ParametersAge
 impl kontofux_fints::state::ParametersAge
 pub fn kontofux_fints::state::ParametersAge::bank_received(&self) -> core::option::Option<kontofux_fints_types::date::Date>

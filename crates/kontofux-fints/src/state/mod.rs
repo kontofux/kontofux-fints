@@ -59,7 +59,7 @@ pub(crate) use self::learn::{Changes, Learned};
 pub use self::limit::{AccountLimit, AccountLimitKind};
 pub(crate) use self::methods::MethodParameters;
 pub use self::methods::TanMethod;
-pub use self::offers::{StandingOrderChanges, StandingOrderDeletion};
+pub use self::offers::{DebitReturns, StandingOrderChanges, StandingOrderDeletion};
 pub use self::presentation::TanPresentation;
 pub use self::schemas::SepaOrder;
 pub(crate) use self::schemas::accepted as accepted_schemas;

@@ -121,6 +121,8 @@ static HANDLERS: &[&dyn Handler] = &[
     &debit::CancelB2bDirectDebit,
     &debit::CancelDebitBatch,
     &debit::CancelB2bDebitBatch,
+    &debit::returned::ReturnableDebits,
+    &debit::returned::Return,
     &services::ElectronicStatement,
     &services::ElectronicStatementPdf,
     &services::ElectronicStatementCamt,
