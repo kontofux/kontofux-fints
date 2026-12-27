@@ -838,7 +838,7 @@ rustdoc documents every call with a runnable example):
 - **Reading** follows touchdown points, joins and reads the documents, and is complete or
   `Error::Incomplete` carrying what was read. `transactions_with_pending` is two requests in one
   plan: the statement, then the bank's own list of pending transactions where the statement named
-  none. Once the statement is read, no way out of the plan loses it: what became of the list is a
+  none (also in a pending document of its own). Once the statement is read, no way out of the plan loses it: what became of the list is a
   value beside the transactions (`PendingList`), so that an application never takes "could not ask"
   for "none there" and drops what it kept.
 - **Orders in two steps** (§21 item 22): `prepare_*` checks everything that needs

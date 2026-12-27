@@ -11,7 +11,7 @@ use kontofux_fints::transport::Delivery;
 use kontofux_fints::types::SegmentId;
 use kontofux_fints_banking::statement::{DiagnosticKind, EntryStatus, Limits};
 use kontofux_fints_banking::{
-    DialogFate, Error, Gap, NotOffered, PendingFailure, PendingList, Period, Remedy, Step, Transactions,
+    Amount, DialogFate, Error, Gap, NotOffered, PendingFailure, PendingList, Period, Remedy, Step, Transactions,
 };
 use kontofux_fints_testkit::bank::{
     At, Fault, MockAccount, MockBank, MockPendingItems, MockStatement, Reshape, Sca, Scenario, Target, Transaction,
@@ -69,7 +69,7 @@ fn failure(transactions: &Transactions) -> &PendingFailure {
 /// The transactions are those of the statement, and nothing pending.
 fn assert_statement_kept(transactions: &Transactions) {
     assert_eq!(transactions.booked().count(), 3, "the transactions read are all there");
-    assert!(transactions.pending_statements().is_empty() && !transactions.pending_list().is_complete());
+    assert!(transactions.pending_statements().is_empty() && !transactions.pending_is_complete());
 }
 
 /// An MT942 without entries: the bank's word that there are none.
@@ -81,7 +81,11 @@ both_facades!(
     a_list_in_pages_is_whole_again,
     transactions_alone_never_asks_for_the_list,
     a_pending_document_of_the_statement_wins,
-    a_pending_document_without_entries_wins_too,
+    a_pending_document_without_entries_does_not_suppress_the_list,
+    the_banks_none_stands_where_the_list_cannot_be_asked_for,
+    a_list_that_failed_is_said_also_where_the_statement_named_none,
+    entries_for_information_stay_beside_the_list,
+    documents_joined_without_a_line_end_keep_their_currency,
     a_pending_entry_in_a_booked_document_wins_too,
     a_pending_camt_entry_without_a_usable_status_is_pending,
     a_booked_camt_entry_without_a_usable_status_is_as_before,
@@ -127,7 +131,7 @@ fn a_list_in_pages_is_whole_again<F: Flavour>() {
 
     let (mock, _bank, transactions) = fetch::<F>(scenario);
 
-    assert_eq!((pending(&transactions).len(), transactions.pending_list().is_complete()), (2, true));
+    assert_eq!((pending(&transactions).len(), transactions.pending_is_complete()), (2, true));
     assert_eq!(mock.ledger().submissions(VMK), 4);
 }
 
@@ -158,15 +162,109 @@ fn a_pending_document_of_the_statement_wins<F: Flavour>() {
     }
 }
 
-fn a_pending_document_without_entries_wins_too<F: Flavour>() {
+/// A bank whose statement says in a pending document that there are none,
+/// and whose list has two.
+fn says_none() -> Scenario {
     let statement = mt940(1).pending(NO_ENTRIES.to_vec());
-    let scenario = Scenario::new().not_offered(Transaction::StatementCamt).statement(statement).pending_items(items(1));
+    Scenario::new().not_offered(Transaction::StatementCamt).statement(statement).pending_items(items(1))
+}
+
+fn a_pending_document_without_entries_does_not_suppress_the_list<F: Flavour>() {
+    // A bank may send the document always and name them in its list only.
+    let (mock, _bank, transactions) = fetch::<F>(says_none());
+
+    assert_eq!((pending(&transactions).len(), transactions.pending_list()), (2, &PendingList::Listed));
+    assert!(transactions.pending_is_complete());
+    assert_eq!(mock.ledger().submissions(VMK), 1);
+}
+
+fn the_banks_none_stands_where_the_list_cannot_be_asked_for<F: Flavour>() {
+    // Such a bank answers so every time: an application that kept what it
+    // has would keep it for ever.
+    let account = MockAccount::new(fixtures::iban(fixtures::IBAN), fixtures::HOLDER).forbid(VMK);
+    let banks = [
+        says_none().not_offered(VMK),
+        says_none().accounts(vec![account]),
+        says_none().sca(VMK, Sca::Required),
+        says_none().sca(VMK, Sca::Required).hipins_without_tan(VMK),
+    ];
+    for scenario in banks {
+        let (_mock, _bank, transactions) = fetch::<F>(scenario);
+
+        assert_eq!((pending(&transactions), transactions.pending_list()), (vec![], &PendingList::InStatement));
+        assert!(transactions.pending_is_complete());
+    }
+}
+
+fn a_list_that_failed_is_said_also_where_the_statement_named_none<F: Flavour>() {
+    let refused = ReturnCode::new(9210).unwrap();
+    let lost = Fault::ConnectionLost(Delivery::Unknown);
+    let banks = [says_none().reject(VMK, refused, "Abgelehnt"), says_none().fault(At::Transaction(VMK), lost)];
+    for scenario in banks {
+        let (_mock, _bank, transactions) = fetch::<F>(scenario);
+
+        failure(&transactions);
+        assert!(!transactions.pending_is_complete());
+        assert_eq!(transactions.booked().count(), 3);
+    }
+}
+
+fn entries_for_information_stay_beside_the_list<F: Flavour>() {
+    // They are not pending: the list is asked for, and nothing the
+    // statement said is lost.
+    let scenario = camt_bank("08", camt("08", &[Some("BOOK")]), camt("08", &[Some("INFO"), Some("FUTR")]));
 
     let (mock, _bank, transactions) = fetch::<F>(scenario);
 
-    assert_eq!((pending(&transactions), transactions.pending_list()), (vec![], &PendingList::InStatement));
-    assert!(transactions.pending_list().is_complete());
-    assert_eq!(mock.ledger().submissions(VMK), 0);
+    assert_eq!((pending(&transactions).len(), transactions.pending_list()), (2, &PendingList::Listed));
+    assert_eq!((transactions.information().count(), transactions.future().count()), (1, 1));
+    assert_eq!((transactions.pending_statements().len(), mock.ledger().submissions(VMK)), (2, 1));
+}
+
+fn documents_joined_without_a_line_end_keep_their_currency<F: Flavour>() {
+    // [DK 8.1] rule 6: a document begins with CR LF. Where a bank leaves it
+    // out, the second one must not become a part of the first, with its
+    // currency: after a change of the account's currency the answer holds
+    // both. No sums (`:90a:`), which would have shown it.
+    let interim = |currency: &str, amount: &str| {
+        format!(
+            ":20:VMK{currency}\r\n:25:00000000/0532013000\r\n:28C:0\r\n:34F:{currency}0,\r\n\
+             :13D:2601021000+0100\r\n:61:2601030103D{amount}NTRFNONREF\r\n:86:116?20Bis {currency}\r\n-"
+        )
+        .into_bytes()
+    };
+    let (euros, dollars) = (interim("EUR", "35,00"), interim("USD", "12,00"));
+    let expected = [(Some(-3500), "EUR".to_owned()), (Some(-1200), "USD".to_owned())];
+    let amounts = |lines: Vec<Option<Amount>>| -> Vec<_> {
+        let amounts = lines.into_iter().flatten();
+        amounts.map(|money| (money.value.to_minor_units(2), money.currency.as_str().to_owned())).collect()
+    };
+    let iban = || fixtures::iban(fixtures::IBAN);
+    let joined = [euros.clone(), dollars.clone()].concat();
+    let in_one_answer = MockPendingItems::segments(iban(), vec![vec![euros.clone(), dollars.clone()]]);
+    let lists = [in_one_answer, listed(vec![euros.clone(), dollars.clone()]), listed(vec![joined.clone()])];
+    for list in lists {
+        let scenario = Scenario::new().not_offered(Transaction::StatementCamt).statement(mt940(1));
+        let (_mock, _bank, transactions) = fetch::<F>(scenario.pending_items(list));
+
+        assert_eq!(amounts(transactions.pending().map(|line| line.amount()).collect()), expected);
+        assert_eq!(transactions.pending_statements().len(), 2);
+    }
+
+    // The same in both parts of the statement's answer, across its pages.
+    let day = |currency: &str, amount: &str, closing: &str| {
+        format!(
+            ":20:KAZ{currency}\r\n:25:00000000/0532013000\r\n:28C:0\r\n:60F:C260101{currency}100,00\r\n\
+             :61:2601020102D{amount}NTRFNONREF\r\n:86:116?20Bis {currency}\r\n:62F:C260102{currency}{closing}\r\n-"
+        )
+        .into_bytes()
+    };
+    let pages = vec![day("EUR", "35,00", "65,00"), day("USD", "12,00", "88,00")];
+    let statement = MockStatement::mt940(iban(), pages).pending(joined);
+    let (_mock, _bank, transactions) =
+        fetch::<F>(Scenario::new().not_offered(Transaction::StatementCamt).statement(statement));
+    assert_eq!(amounts(transactions.booked().map(|line| line.amount()).collect()), expected);
+    assert_eq!(amounts(transactions.pending().map(|line| line.amount()).collect()), expected);
 }
 
 fn a_pending_entry_in_a_booked_document_wins_too<F: Flavour>() {
@@ -200,7 +298,8 @@ fn camt(version: &str, statuses: &[Option<&str>]) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Missing, empty, unknown, for information, for a future date.
+/// Missing, empty, unknown, for information, for a future date. ([`camt`]
+/// writes codes; a status of the bank's own is tested with the reader.)
 const ODD_STATUSES: [Option<&str>; 5] = [None, Some(""), Some("XXXX"), Some("INFO"), Some("FUTR")];
 
 /// A bank that delivers `booked` and `pending` in camt.052 of `version`, and
@@ -268,6 +367,8 @@ fn an_empty_pending_document_for_a_past_period_says_nothing_about_now<F: Flavour
 
     assert_eq!(plain.value().pending_list(), &PendingList::NotRequested);
     assert_eq!((pending(with.value()).len(), with.value().pending_list()), (2, &PendingList::Listed));
+    // Nor may an entry be dropped: its booking is not in this statement.
+    assert!(!plain.value().pending_is_complete() && !with.value().pending_is_complete());
 }
 
 fn pending_transactions_of_a_statement_with_gaps_are_not_complete<F: Flavour>() {
@@ -311,7 +412,7 @@ fn a_bank_without_items_says_so<F: Flavour>() {
     let (mock, _bank, transactions) = fetch::<F>(scenario);
 
     assert_eq!((pending(&transactions), transactions.pending_list()), (vec![], &PendingList::Listed));
-    assert!(transactions.pending_list().is_complete());
+    assert!(transactions.pending_is_complete());
     assert!(transactions.pending_feedback().contains(ReturnCode::NO_ENTRIES));
     assert_eq!(mock.ledger().submissions(VMK), 1);
 }
@@ -518,7 +619,7 @@ fn a_list_with_an_unreadable_entry_is_incomplete_and_no_error<F: Flavour>() {
     assert_eq!(pending(&transactions), [Some(-3500)], "what could be read");
     let gaps = vec![Gap::UnreadableEntries { count: 1 }];
     assert_eq!(transactions.pending_list(), &PendingList::Incomplete { gaps });
-    assert!(!transactions.pending_list().is_complete());
+    assert!(!transactions.pending_is_complete());
     assert_eq!(transactions.booked().count(), 3);
 }
 

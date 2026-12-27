@@ -33,9 +33,10 @@ Nothing has been released yet. The first release will contain:
 - `kontofux-fints-banking`: the stable application API in banking terms.
   Pending transactions reach the application also where the bank names them
   only in a list of its own: `transactions_with_pending` asks for it where
-  the statement carried none, never with a TAN and never at the cost of the
-  transactions; `Transactions::pending_list` says whether they are all, and
-  `pending_transactions` asks for the list alone.
+  the statement named none, never with a TAN and never at the cost of the
+  transactions; `Transactions::pending_is_complete` says whether they are
+  all, `Transactions::pending_list` why not, and `pending_transactions` asks
+  for the list alone.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The
@@ -83,11 +84,17 @@ For those who built from an earlier commit; nothing of the API was removed.
   `AmtDtls` and `Chrgs`.
 - camt: an entry of the pending part of a statement answer ("Nicht
   gebuchte camt-Umsätze") without a status, or with one the reader does not
-  know, is pending; it was information only, and an application that shows
+  know (also one of the bank's own, `Sts/Prtry`), is pending; it was information only, and an application that shows
   booked and pending transactions did not show it. `INFO` and `FUTR` stay
   what they are, and the diagnostics still name the deviation. In both
   parts the status an entry gets no longer depends on how many diagnostics
   are kept.
+- camt: a status of the bank's own (`Sts/Prtry`) is an unknown one instead
+  of a missing one: in the booked part of an answer such an entry is
+  information, where it was booked.
+- MT940, MT942 and the securities messages: documents joined without the
+  line end between them (`-:20:`) are messages of their own; the second one
+  was read as a part of the first, with its account and currency.
 - MT940: `IBAN+` and `BIC+` fill a missing IBAN and BIC also beside an old
   account number and bank code. Text without a keyword behind a valid IBAN,
   BIC or purpose code (`PURP+`) is remittance text instead of a part of the

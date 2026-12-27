@@ -235,7 +235,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | accounts | `accounts()` (HKSPA); `known_accounts()` from the UPD without I/O |
 | balances | `balance`; result in `Amount` of `-types` |
 | transactions booked/pending, paging | `transactions(account, Period)`, pages hidden; an incomplete result is `Err(Error::Incomplete(..))` with what was read inside (§3.7); `Period` clamped to the bank's retention period |
-| pending transactions a bank lists on request only | `transactions_with_pending(account, Period)`: as `transactions`, then the list (HKVMK) where the answer named none; never a TAN for it, never an error because of it (`Transactions::pending_list`, §3.7); `pending_transactions(account)`: the list alone, with its challenge |
+| pending transactions a bank lists on request only | `transactions_with_pending(account, Period)`: as `transactions`, then the list (HKVMK) where the answer named none; never a TAN for it, never an error because of it (`Transactions::pending_list`, `pending_is_complete`, §3.7); `pending_transactions(account)`: the list alone, with its challenge |
 | statement overview | `statement_overview(account)` (HKKAU) |
 | electronic statements + acknowledgement | `statement_documents(account) -> Documents`; then `acknowledge_documents(&documents)` after the application stored them. Unacknowledged documents are delivered again by the bank: safe |
 | single / instant transfer | `prepare_transfer(account, &transfer, speed)` → `submit` |
@@ -441,12 +441,16 @@ The facade follows §3.1–§3.6 with these decisions:
   challenge type the same `Statement`: what `transactions` returns and continues, with the list
   added. What became of the list is `Transactions::pending_list() -> &PendingList`
   (`#[non_exhaustive]`: `NotRequested`, `InStatement`, `Listed`, `Incomplete { gaps }`, `NotOffered`,
-  `NotPermitted`, `TanRequired`, `Failed(PendingFailure)`; `is_complete()`), also for
-  `transactions`. `PendingFailure` keeps the classification of the error (`dialog()`, `remedy()`,
+  `NotPermitted`, `TanRequired`, `Failed(PendingFailure)`), also for `transactions`. Whether they are
+  all is `Transactions::pending_is_complete()`, not a method of the enum, because it depends on the
+  period too: never for one that ends in the past. `PendingFailure` keeps the classification of the error (`dialog()`, `remedy()`,
   its text) and not the error, so that `Transactions` stays `Clone`, `Eq` and `UnwindSafe`; the
   codes are `Transactions::pending_feedback()`. The statement's pending transactions win over the
-  list, whole or empty, because no field tells two items of the two sources to be the same; a
-  field without any document in it does not count, nor an empty one for a period in the past.
+  list, because no field tells two items of the two sources to be the same. A pending document
+  without any does not suppress the list: a bank may send it always and name them in its list only.
+  Its "none" stands (`InStatement`) where the list is not offered, not permitted or needs a TAN:
+  such a bank answers so every time, and an application would keep what is gone for ever. A list
+  that was asked for and failed is `Failed`.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never

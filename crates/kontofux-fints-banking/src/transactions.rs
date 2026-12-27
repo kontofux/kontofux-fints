@@ -48,8 +48,8 @@ pub struct Transactions {
     /// for.
     pub(crate) shortened: bool,
     pub(crate) pending_list: PendingList,
-    /// The pending statements are the bank's own list, not of the
-    /// statement's answer.
+    /// The bank's own list is among the pending statements. Those of the
+    /// statement's answer have no gaps then, or it was not asked for.
     pub(crate) listed: bool,
     /// What the bank said on its list, where it was asked for.
     pub(crate) pending_feedback: FeedbackSet,
@@ -105,11 +105,21 @@ impl Transactions {
         Ok(transactions)
     }
 
-    /// Adds the bank's own list to a statement that carried no pending
+    /// Whether the bank's own list can add to what the statement says: it
+    /// names no pending transaction, and its part for them has no gap that
+    /// could hide one.
+    pub(crate) fn names_none_pending(&self) -> bool {
+        matches!(self.pending_list, PendingList::NotRequested | PendingList::InStatement)
+            && self.pending_entries().next().is_none()
+    }
+
+    /// Adds the bank's own list to a statement that named no pending
     /// transactions, its diagnostics within `max_diagnostics`. Its
-    /// contradictions stay with the list ([`PendingList::Incomplete`]).
+    /// contradictions stay with the list ([`PendingList::Incomplete`]). What
+    /// the statement's pending document held besides (entries for
+    /// information only) stays.
     pub(crate) fn add_listed(&mut self, listed: Self, max_diagnostics: usize) {
-        self.pending = listed.pending;
+        self.pending.extend(listed.pending);
         self.pending_list = listed.pending_list;
         self.listed = true;
         self.pending_feedback = listed.pending_feedback;
@@ -120,8 +130,18 @@ impl Transactions {
     }
 
     /// Notes that the bank's own list did not come, because of `error`.
+    ///
+    /// Where the statement said that there are none and the list cannot be
+    /// asked for (not offered, not permitted, only with a TAN), the
+    /// statement's word stands, as it would without a list: such a bank
+    /// answers so every time, and an application must not keep a pending
+    /// transaction for ever because of it. A list that failed was not
+    /// answered this time.
     pub(crate) fn list_failed(&mut self, list: PendingList, error: &Error) {
-        self.pending_list = list;
+        let cannot_ask = matches!(list, PendingList::NotOffered | PendingList::NotPermitted | PendingList::TanRequired);
+        if !(cannot_ask && self.pending_list == PendingList::InStatement) {
+            self.pending_list = list;
+        }
         self.pending_feedback = error.feedback().cloned().unwrap_or_default();
     }
 
@@ -235,9 +255,24 @@ impl Transactions {
         &self.pending
     }
 
-    /// Where the pending transactions come from and whether they are all
-    /// the bank has: **an application that keeps pending transactions looks
-    /// here before it removes one that is no longer named**.
+    /// Whether [`Transactions::pending`] is all the bank says is pending
+    /// now: **only then may an application that keeps pending transactions
+    /// remove one that is no longer named.**
+    ///
+    /// They came with the statement or from the bank's own list, without a
+    /// gap ([`PendingList::InStatement`], [`PendingList::Listed`]), and the
+    /// period asked for reaches today. Never for a period that ended in the
+    /// past: a statement names none for it, and what was booked since is not
+    /// in it, so that a pending transaction would vanish without its
+    /// booking.
+    pub fn pending_is_complete(&self) -> bool {
+        // An end is kept only where it lies in the past (`Period::within`).
+        matches!(self.pending_list, PendingList::InStatement | PendingList::Listed) && self.period.to().is_none()
+    }
+
+    /// Where the pending transactions come from, or why they are not all
+    /// the bank has. Whether one that is no longer named is gone says
+    /// [`Transactions::pending_is_complete`].
     pub fn pending_list(&self) -> &PendingList {
         &self.pending_list
     }

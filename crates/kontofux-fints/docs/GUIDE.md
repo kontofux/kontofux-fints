@@ -168,13 +168,15 @@ let transactions = finish(&mut bank, &credentials, ui, transactions)?;
 
 **Transactions not booked yet.** Some banks name them in the answer with the booked ones, some
 only in a list of their own (`HKVMK`), some both ways, some not at all.
-`transactions_with_pending` asks for the list where the answer carried none and the bank offers it
-for the account; `pending()` has them either way, never twice: what came with the statement wins,
-also a pending document without entries. `pending_list()` says what the application may conclude:
+`transactions_with_pending` asks for the list where the answer named none and the bank offers it
+for the account; `pending()` has them either way, never twice: what the statement names wins.
+`pending_is_complete()` says whether a pending transaction the application kept and that is missing
+now is gone; `pending_list()` says why:
 
 | `PendingList` | Meaning | A pending transaction kept from before that is missing now |
 |---|---|---|
-| `InStatement`, `Listed` (`is_complete()`) | all the bank has; also "asked, none there" | is gone |
+| `InStatement` | the statement named them; or its pending document names none, and the list cannot be asked for (not offered, not permitted, only with a TAN) | is gone |
+| `Listed` | the bank's list; also "asked, none there" | is gone |
 | `NotOffered` | the bank has no list, and its answer named none | as with `transactions`: the application's own rule |
 | `NotRequested` | the call was `transactions`, and its answer named none | the same |
 | `NotPermitted` | the bank has the list, not for this account | stays |
@@ -182,10 +184,15 @@ also a pending document without entries. `pending_list()` says what the applicat
 | `Incomplete` | what could be read is there | stays |
 | `Failed` | refused, lost or unreadable | stays; look at `remedy()` and `dialog()` |
 
+`pending_is_complete()` is never `true` for a period that ends in the past: what was booked since is
+not in such an answer. A bank sends "sämtliche Vormerkposten des Tages" [Messages C.2.1.1.5] and may
+take that literally, so `Listed` is what it sent, not a promise about earlier days.
+
 No failure of the list is an error of the call: the transactions are there, and the bank's return
 codes on the list are in `pending_feedback()`, not among those of the reply. A failure can have
-ended the dialog all the same (`is_logged_in()`), and a PIN the bank refused with the list must
-not be sent again. The list is never asked for in a way that could make the bank ask the user:
+ended the dialog all the same: check `is_logged_in()` after each account, log in again for the
+rest, and call `transactions` instead for the remainder of the session, or the same answer may end
+every dialog. A PIN the bank refused with the list must not be sent again. The list is never asked for in a way that could make the bank ask the user:
 `HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too, so a bank that would have given it
 without a TAN is left out as well, until the application calls `pending_transactions`.
 
@@ -196,7 +203,7 @@ let current = bank.transactions_with_pending(&credentials, account, since)?;
 let current = finish(&mut bank, &credentials, ui, current)?.into_value();
 match current.pending_list() {
     // All there are, also none: they replace what the application kept.
-    list if list.is_complete() => ui.show(&format!("{} pending", current.pending().count())),
+    _ if current.pending_is_complete() => ui.show(&format!("{} pending", current.pending().count())),
     // The bank may ask for a TAN: only with the user there to answer.
     PendingList::TanRequired => {
         let listed = bank.pending_transactions(&credentials, account)?;

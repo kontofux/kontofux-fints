@@ -78,7 +78,7 @@ fn run(ui: &Ui) -> Result<(), AppError> {
     let current = finish(&mut bank, &credentials, ui, current)?.into_value();
     match current.pending_list() {
         // All there are, also none: they replace what the application kept.
-        list if list.is_complete() => ui.show(&format!("{} pending", current.pending().count())),
+        _ if current.pending_is_complete() => ui.show(&format!("{} pending", current.pending().count())),
         // The bank may ask for a TAN: only with the user there to answer.
         PendingList::TanRequired => {
             let listed = bank.pending_transactions(&credentials, account)?;

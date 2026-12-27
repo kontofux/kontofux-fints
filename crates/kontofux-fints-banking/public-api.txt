@@ -675,8 +675,6 @@ pub kontofux_fints_banking::PendingList::NotOffered
 pub kontofux_fints_banking::PendingList::NotPermitted
 pub kontofux_fints_banking::PendingList::NotRequested
 pub kontofux_fints_banking::PendingList::TanRequired
-impl kontofux_fints_banking::PendingList
-pub fn kontofux_fints_banking::PendingList::is_complete(&self) -> bool
 impl core::clone::Clone for kontofux_fints_banking::PendingList
 pub fn kontofux_fints_banking::PendingList::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_banking::PendingList
@@ -1008,6 +1006,7 @@ pub fn kontofux_fints_banking::Transactions::information(&self) -> impl core::it
 pub fn kontofux_fints_banking::Transactions::pending(&self) -> impl core::iter::traits::iterator::Iterator<Item = kontofux_fints_formats::model::flat::Transaction<'_>>
 pub fn kontofux_fints_banking::Transactions::pending_entries(&self) -> impl core::iter::traits::iterator::Iterator<Item = &kontofux_fints_formats::model::entry::Entry>
 pub fn kontofux_fints_banking::Transactions::pending_feedback(&self) -> &kontofux_fints::feedback::set::FeedbackSet
+pub fn kontofux_fints_banking::Transactions::pending_is_complete(&self) -> bool
 pub fn kontofux_fints_banking::Transactions::pending_list(&self) -> &kontofux_fints_banking::PendingList
 pub fn kontofux_fints_banking::Transactions::pending_statements(&self) -> &[kontofux_fints_formats::model::Statement]
 pub fn kontofux_fints_banking::Transactions::period(&self) -> kontofux_fints_banking::Period

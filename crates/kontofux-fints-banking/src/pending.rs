@@ -24,13 +24,13 @@ use crate::pages::Pages;
 use crate::plan::{Call, Need, Outcome, Plan, Request, Start, Steps, Turn, sealed};
 use crate::transactions::Transactions;
 
-/// Where the pending transactions of a [`Transactions`] come from, and
-/// whether they are all the bank has.
+/// Where the pending transactions of a [`Transactions`] come from, or why
+/// they are not all the bank has.
 ///
 /// A bank names the transactions it has not booked yet in the answer with
 /// the booked ones, or in a list of its own (`HKVMK`), or not at all. **Only
-/// where [`PendingList::is_complete`] says so may an application take a
-/// pending transaction it knows and that is missing here for gone.**
+/// where [`Transactions::pending_is_complete`] says so may an application
+/// take a pending transaction it knows and that is missing here for gone.**
 ///
 /// How many there are say [`Transactions::pending`] and
 /// [`Transactions::pending_entries`]: none with [`PendingList::Listed`]
@@ -43,11 +43,18 @@ pub enum PendingList {
     /// [`transactions`](crate::blocking::Bank::transactions).
     #[default]
     NotRequested,
-    /// They came with the booked transactions (a pending document, also one
-    /// without entries, or entries with that status in a camt document).
-    /// The bank was not asked for its own list then: what both name would
-    /// be here twice. A document without entries does not count where the
-    /// period asked for ends in the past: such an answer has none.
+    /// They came with the booked transactions, in a pending document or with
+    /// that status in a camt document. The bank was not asked for its own
+    /// list then: what both name would be here twice.
+    ///
+    /// Or the pending document names none, and
+    /// [`transactions_with_pending`](crate::blocking::Bank::transactions_with_pending)
+    /// could not ask for the list: the bank does not offer or permit it, or
+    /// may want a TAN for it. The bank did say "none" then. Where it answers
+    /// so and the user misses transactions,
+    /// [`pending_transactions`](crate::blocking::Bank::pending_transactions)
+    /// can still ask. (Of a period that ends in the past such a document says
+    /// nothing and does not count.)
     ///
     /// An entry of a camt document that the bank says is for information
     /// only or for a future date is not among [`Transactions::pending`] but
@@ -55,8 +62,11 @@ pub enum PendingList {
     /// the pending document without a status, or with one the reader does
     /// not know, is pending.
     InStatement,
-    /// The bank was asked for its list and answered: these are all, also
-    /// where there are none.
+    /// The bank was asked for its list and answered: these are all it sent,
+    /// also where there are none. The specification has it send "stets
+    /// sämtliche Vormerkposten des Tages" ([Messages C.2.1.1.5]): a bank may
+    /// take that literally and leave out those of earlier days, or still
+    /// name one it has booked today.
     Listed,
     /// The answer that names them, the one with the booked transactions or
     /// the bank's list, has gaps: what could be read is here.
@@ -86,12 +96,6 @@ pub enum PendingList {
 }
 
 impl PendingList {
-    /// Whether the pending transactions are all the bank has now
-    /// ([`PendingList::InStatement`], [`PendingList::Listed`]).
-    pub fn is_complete(&self) -> bool {
-        matches!(self, Self::InStatement | Self::Listed)
-    }
-
     /// They came with the booked transactions, in an answer with `gaps`.
     pub(crate) fn in_statement(gaps: Vec<Gap>) -> Self {
         if gaps.is_empty() { Self::InStatement } else { Self::Incomplete { gaps } }
@@ -143,7 +147,12 @@ impl PendingFailure {
 
     /// What the failure did to the dialog. Unless it is
     /// [`DialogFate::Alive`], the next call needs a new
-    /// [`login`](crate::blocking::Bank::login).
+    /// [`login`](crate::blocking::Bank::login): an application that reads
+    /// several accounts checks
+    /// [`is_logged_in`](crate::blocking::Bank::is_logged_in) after each, and
+    /// after such a failure asks for no list any more in this session
+    /// ([`transactions`](crate::blocking::Bank::transactions) for the
+    /// remaining accounts), or the same answer may end every dialog.
     pub fn dialog(&self) -> DialogFate {
         self.dialog
     }
@@ -241,7 +250,7 @@ impl Request for PendingTransactions {
 }
 
 /// The plan of `transactions_with_pending`: the statement, then, where its
-/// answer carried no pending transactions, the bank's own list.
+/// answer named no pending transactions, the bank's own list.
 pub(crate) struct WithPending {
     statement: StatementSteps,
     account: AccountRef,
@@ -276,9 +285,7 @@ impl WithPending {
 impl Steps<Statement> for WithPending {
     fn answer(&mut self, reply: Reply<StatementPage>) -> Result<Turn<Statement>, Error> {
         match self.statement.answer(reply)? {
-            Turn::Done(statement) if *statement.value().pending_list() == PendingList::NotRequested => {
-                Ok(self.ask(statement))
-            }
+            Turn::Done(statement) if statement.value().names_none_pending() => Ok(self.ask(statement)),
             turn => Ok(turn),
         }
     }
@@ -413,13 +420,20 @@ mod tests {
     }
 
     #[test]
-    fn only_an_answer_without_gaps_is_complete() {
+    fn only_an_answer_without_gaps_up_to_today_is_complete() {
         let gaps = || vec![Gap::CutWithoutContinuation];
-        assert!(PendingList::InStatement.is_complete() && PendingList::Listed.is_complete());
+        let day = Date::new(2026, 11, 1).unwrap();
+        let complete = |pending_list: PendingList, period| {
+            Transactions { pending_list, period, ..Transactions::default() }.pending_is_complete()
+        };
+        for list in [PendingList::InStatement, PendingList::Listed] {
+            assert!(complete(list.clone(), Period::all()) && complete(list.clone(), Period::since(day)));
+            assert!(!complete(list, Period::between(day, day)));
+        }
         let failed = PendingList::failed(&Error::Cancelled);
         let unknown = [PendingList::NotRequested, PendingList::NotOffered, PendingList::NotPermitted];
         for list in unknown.into_iter().chain([PendingList::TanRequired, failed, PendingList::in_statement(gaps())]) {
-            assert!(!list.is_complete(), "{list:?}");
+            assert!(!complete(list.clone(), Period::all()), "{list:?}");
         }
     }
 }

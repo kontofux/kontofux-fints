@@ -138,25 +138,30 @@ impl<T: Transport, S: Store> Bank<T, S> {
         self.drive(credentials, start)
     }
 
-    /// As [`Bank::transactions`], and where the answer carries no pending
+    /// As [`Bank::transactions`], and where the answer names no pending
     /// transactions, the bank's own list of them (`HKVMK`), if it offers one
     /// for the account.
     ///
     /// [`Transactions::pending_list`] says where the pending transactions
-    /// come from and whether they are all; [`Transactions::pending`] has
-    /// them, whichever way they came:
+    /// come from, [`Transactions::pending_is_complete`] whether they are all;
+    /// [`Transactions::pending`] has them, whichever way they came:
     ///
     /// - **Never twice.** Pending transactions in the answer with the booked
-    ///   ones win, also a pending document without entries: the list is not
-    ///   asked for then ([`PendingList::InStatement`]).
+    ///   ones win: the list is not asked for then
+    ///   ([`PendingList::InStatement`]), nor where that part of the answer
+    ///   has gaps. A pending document without any does not keep it from being
+    ///   asked for; its "none" stands where the list cannot be had.
     /// - **Never at the cost of the transactions.** Once those are read,
     ///   nothing about the list is an error of this call: a refusal, a lost
     ///   connection, an answer that cannot be read is
     ///   [`PendingList::Failed`], and the reply is the one
     ///   [`Bank::transactions`] would give. The failure can have ended the
-    ///   dialog ([`PendingFailure::dialog`]).
+    ///   dialog: check [`Bank::is_logged_in`] after each account, and ask for
+    ///   no list any more in this session where it did
+    ///   ([`PendingFailure::dialog`]).
     /// - **Never a TAN for the list.** Where the bank may ask for one, the
-    ///   list is left out ([`PendingList::TanRequired`]);
+    ///   list is left out ([`PendingList::TanRequired`], or
+    ///   [`PendingList::InStatement`] where the statement said "none");
     ///   [`Bank::pending_transactions`] asks for it when the application
     ///   wants to. A challenge of this call is always the statement's, as
     ///   with [`Bank::transactions`].
@@ -192,7 +197,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ///     let transactions = reply.value();
     ///     match transactions.pending_list() {
     ///         // All there are, also none: they replace what was stored.
-    ///         list if list.is_complete() => store_pending(transactions.pending().count()),
+    ///         _ if transactions.pending_is_complete() => store_pending(transactions.pending().count()),
     ///         PendingList::TanRequired => offer_to_ask(),
     ///         // Not all: keep what was stored before.
     ///         other => println!("pending transactions unknown: {other:?}"),
