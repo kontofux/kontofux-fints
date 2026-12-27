@@ -29,6 +29,8 @@
 //! | [`PendingTransactions`] | `HKVMK` | per page a fragment of an MT942 with the transactions not booked yet |
 //! | [`TanMedia`] | `HKTAB` | the user's TAN media |
 //! | [`CreditTransfer`] | `HKCCS`, instant: `HKIPZ` | [`OrderReceipt`] |
+//! | [`RecipientAccounts`] | `HKCUB` | the [`RecipientAccount`]s an [`InternalTransfer`] may go to, per page |
+//! | [`InternalTransfer`] | `HKCUM` | [`OrderReceipt`] |
 //! | [`InstantStatus`] | `HKIPS` | [`InstantPaymentStatus`] |
 //! | [`ScheduledTransfer`] | `HKCSE` | [`OrderReceipt`] |
 //! | [`ScheduledTransfers`] | `HKCSB` | the pending [`PendingTransfer`]s, per page |
@@ -106,6 +108,7 @@ mod custom;
 mod debit;
 mod electronic;
 mod instant;
+mod internal;
 mod pages;
 mod payment;
 mod pending;
@@ -140,6 +143,7 @@ pub use self::electronic::{
     StatementReceipt, StatementSummary,
 };
 pub use self::instant::{InstantPaymentStatus, InstantStatus, PaymentStatus};
+pub use self::internal::{InternalTransfer, RecipientAccount, RecipientAccounts};
 pub use self::pages::PageCursor;
 pub use self::pending::{PendingTransactions, PendingTransactionsPage};
 pub use self::pin::{ChangePin, LockPin, UnlockPin};

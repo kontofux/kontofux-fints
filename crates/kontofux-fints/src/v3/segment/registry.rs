@@ -8,7 +8,7 @@ use super::business::debit as dd;
 use super::business::electronic as eks;
 use super::business::securities as wp;
 use super::business::{
-    accounts, balance, batch, camt, instant, pending, scheduled, standing, statement, transfer, vop,
+    accounts, balance, batch, camt, instant, internal, pending, scheduled, standing, statement, transfer, vop,
 };
 use super::{DecodeCx, EncodeError, Segment, SegmentError, admin, codec, parameters, pintan, security};
 use crate::compat::{Conformance, Deviations};
@@ -116,6 +116,7 @@ registry! {
     camt::HkcazV1, camt::HicazV1, camt::HicazsV1,
     pending::HkvmkV1, pending::HivmkV1, pending::HivmksV1,
     transfer::HkccsV1, transfer::HiccssV1,
+    internal::HkcubV1, internal::HicubV1, internal::HicubsV1, internal::HkcumV1, internal::HicumsV1,
     batch::HkccmV1, batch::HiccmsV1,
     scheduled::HkcseV1, scheduled::HicseV1, scheduled::HicsesV1, scheduled::HkcsbV1, scheduled::HkcsbV2,
     scheduled::HicsbV1, scheduled::HicsbV2, scheduled::HicsbsV1, scheduled::HicsbsV2, scheduled::HkcsaV1,

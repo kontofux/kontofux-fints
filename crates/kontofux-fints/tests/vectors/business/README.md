@@ -18,6 +18,7 @@ canonical segment examples of the conformance modules under
 |---|---|---|
 | `bank/` | `01-bpd.response`: answer to the anonymous initialisation of `../dialogs/anonymous` with BPD 20: HIBPA, HIKOM, HISHV, HIPINS (TAN needed for HKSAL, HKKAZ, HKCAZ, HKCCS, HKIPZ, HKCSE, HKCCM, HKCDE, HKCDL; not for HKSPA, HKCDB), HITANS 6/7, HITABS, HISPAS 3 (pain.001.001.09, pain.008.001.08), HISALS 8, HIKAZS 7, HICAZS 1 (camt.052.001.08 only), HICCSS 1, HIIPZS 2, HICSES 1, HICCMS 1, HICDES/HICDBS/HICDLS 1. `02-sync.request`: the synchronisation of `../dialogs/sync` with BPD version 20 (its answer and end are reused). `03-login.*`: the login with HKTAN #7 process 4 (HKIDN), answered with 3076, the UPD (version 3, account `1234567890`, all transactions allowed) and the filler HITAN | [Formals C.3, C.5, C.8, D, E], [PINTAN B.4.3.3 (A)] |
 | `vop-bank/` | the same with BPD 21, which adds HIVPPS (pain.002.001.10; HKCCS, HKCSE, HKCCM, HKIPZ, HKIPM, HKCDE need a check) and HIVPAS, and HKVPP/HKVPA (no TAN) to HIPINS; the login answer of `bank/` is reused | [VOP C.10.7.1] |
+| `internal-bank/` | the BPD of `bank/` as version 22 with HICUBS 1 (`N`) and HICUMS 1 (purpose codes, pain.001.001.09), HKCUB and HKCUM (no TAN) in HIPINS; the login answer's UPD also permits both | [Messages C.10.2.8.2, D] |
 | `pending-bank/` | the BPD of `bank/` as version 22 with HIVMKS 1 (`J:N`) and HKVMK (no TAN) in HIPINS; the login answer's UPD also permits HKVMK | [Messages C.2.1.1.5, D] |
 
 Only one camt and one pain.002 format is offered, so that the request is
@@ -32,6 +33,8 @@ determined by the BPD and not by a choice of the engine.
 | `statement-mt940` | HKKAZ 7 + HKTAN → 3040 with touchdown `0054-11-18-13.16.27.302113` (the value of Messages E.7.2), first MT940 fragment; HKKAZ with the touchdown + HKTAN → rest | [Messages C.2.1.1.1], [Formals B.6.3] |
 | `statement-camt` | HKCAZ 1 + HKTAN → 3040 `CAMT-PAGE-2`, one booked camt.052; repeated with touchdown → one booked and one pending document | [Messages C.2.3.1.1], [Formals B.6.3] |
 | `pending` | HKVMK 1 (account as `ktv`, no HKTAN: HIPINS exempts it) → 3040 with touchdown `VMK-PAGE-2`, MT942 cut inside `:86:`; HKVMK with the touchdown → rest | [Messages C.2.1.1.5], [Formals B.6.3] |
+| `internal-list` | HKCUB 1 → 3040 with touchdown `CUB-PAGE-2`, HICUB with one account (Name 1, Kontoart, product); HKCUB with the touchdown → HICUB with one account of two names | [Messages C.10.2.8.2.1], [Formals B.6.3] |
+| `internal-transfer` | HKCUM 1 (no HKTAN: HIPINS exempts it) → 0010 and 3070 with the processing reference, no data segment | [Messages C.10.2.8.2.2] |
 | `transfer`, `instant`, `scheduled`, `batch` | order (HKCCS 1, HKIPZ 2, HKCSE 1, HKCCM 1 with control sum) + HKTAN process 4 → 0030, HITAN challenge; HKTAN process 2 with TAN → 0020, HITAN process 2 and the order's answer (HIIPZ, HICSE) referring to that HKTAN | [Messages C.10.2.1, C.10.2.9.1, C.10.2.2.1, C.10.3.1.1], [PINTAN B.4.2.1.1] |
 | `standing-create` | HKCDE + HKTAN → challenge; TAN → HICDE `STO-0001` | [Messages C.10.2.3.1] |
 | `standing-delete` | HKCDB (no TAN) → HICDB; HKCDL of the listed order + HKTAN → challenge; TAN → 0020 | [Messages C.10.2.3.4, C.10.2.3.6] |

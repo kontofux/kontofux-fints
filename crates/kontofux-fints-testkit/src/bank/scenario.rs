@@ -15,6 +15,7 @@ use super::account::{MockAccount, MockBalance, MockPendingItems, MockStatement};
 use super::debit::MockDebits;
 use super::fault::{At, Fault};
 use super::instant::InstantOutcome;
+use super::internal::MockRecipientAccount;
 use super::payee::PayeeOutcome;
 use super::rah::RahBank;
 use super::reshape::Reshape;
@@ -54,6 +55,8 @@ pub struct Scenario {
     pub(crate) balances: Vec<MockBalance>,
     pub(crate) statements: Vec<MockStatement>,
     pub(crate) pending_items: Vec<MockPendingItems>,
+    pub(crate) recipients: Vec<MockRecipientAccount>,
+    pub(crate) per_page: Vec<(Transaction, usize)>,
     pub(crate) standing_orders: Vec<MockStandingOrder>,
     pub(crate) standing_orders_per_page: Option<usize>,
     pub(crate) dated_standing_order_changes: u8,
@@ -118,6 +121,8 @@ impl Scenario {
             balances: Vec::new(),
             statements: Vec::new(),
             pending_items: Vec::new(),
+            recipients: Vec::new(),
+            per_page: Vec::new(),
             standing_orders: Vec::new(),
             standing_orders_per_page: None,
             dated_standing_order_changes: 0,

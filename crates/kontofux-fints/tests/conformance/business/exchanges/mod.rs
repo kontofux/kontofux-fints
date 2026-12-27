@@ -19,6 +19,7 @@
 //! |---|---|
 //! | [`read`] | accounts after login (UPD + HKSPA), balance, statement MT940 and camt with two touchdown pages |
 //! | [`pending`] | the bank's own list of transactions not booked yet, in two pages (bank of BPD 22) |
+//! | [`internal`] | the recipient accounts in two pages, a transfer to one of them without a TAN (bank of BPD 22) |
 //! | [`payments`] | single transfer with two-step TAN, instant, scheduled and batch transfer |
 //! | [`debit`] | SEPA direct debits: CORE debit, B2B debit and batch with TAN, list of the pending debits, cancellation (bank of BPD 22) |
 //! | [`standing`] | standing order create, list and delete |
@@ -28,6 +29,7 @@
 //! | [`services`] | electronic statement (PDF) and its acknowledgement, statement overview, PIN change, mobile phone, TAN generator synchronisation in a dialog of its own (BPD 22) |
 
 mod debit;
+mod internal;
 mod payments;
 mod pending;
 mod read;
@@ -94,13 +96,18 @@ pub fn vop_bank() -> Session {
 /// synchronisation [Formals C.8] and the login of [PINTAN B.4.3.3],
 /// answered with 3076 and the UPD [Formals C.3.2.3].
 fn login(bpd: &[u8], sync: &[u8], login: &[u8]) -> Session {
+    bank(bpd, sync, login, vector!("business/bank/03-login.response.fints"))
+}
+
+/// As [`login`], at a bank whose login answer has user parameter data of its
+/// own: for the transactions the bank of BPD 20 does not offer.
+pub fn bank(bpd: &[u8], sync: &[u8], login: &[u8], response: &[u8]) -> Session {
     let mut state = AccessState::new();
     fetch_bpd(&mut state, bpd);
     synchronize(&mut state, sync);
     state.select_tan_method(TanMethodId::new(912).unwrap()).unwrap();
     let mut entropy = SequenceEntropy::new();
     let transmit = built(Dialog::<Authenticated>::open(&setup(), &state, &credentials(), &mut env(&mut entropy)));
-    let response = vector!("business/bank/03-login.response.fints");
     let opened = done(exchange(transmit, login, response, &mut state, &mut entropy));
     Session { state, dialog: Some(opened.dialog), entropy }
 }

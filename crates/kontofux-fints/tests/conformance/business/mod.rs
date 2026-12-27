@@ -23,6 +23,7 @@
 //! | [Formals B.6.3] Aufsetzpunkt, code 3040, 9210 | touchdown in HIRMS and the requests | [`touchdown`] |
 //! | [Messages C.10.2.1] SEPA-Einzelüberweisung | HKCCS, HICCSS (1) | [`transfer`] |
 //! | [Messages C.10.2.9, C.10.3.5] Instant Payment, single and batch | HKIPZ, HIIPZ, HIIPZS, HKIPM, HIIPM, HIIPMS (1, 2) | [`instant`] |
+//! | [Messages C.10.2.8.2] SEPA-Übertrag: Empfängerkonten, Überweisung auf ein Empfängerkonto | HKCUB, HICUB, HICUBS, HKCUM, HICUMS (1) | [`internal`] |
 //! | [Messages C.10.2.2] Terminierte SEPA-Überweisung | HKCSE, HICSE, HICSES (1) | [`scheduled`] |
 //! | [Messages C.10.3.1] SEPA-Sammelüberweisung | HKCCM, HICCMS (1) | [`batch`] |
 //! | [Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3] SEPA-Lastschriften, CORE and B2B | HKDSE, HKBSE, HKDME, HKBME (1, 2), HKDBS, HKBBS (1, 2), HKDMB, HKBMB, HKDSA, HKBSA, HKDSL, HKBSL, HKDML, HKBML (1), their answers and parameters; coded lead times | [`debit`] |
@@ -44,6 +45,7 @@ mod debit;
 mod electronic;
 pub(crate) mod exchanges;
 mod instant;
+mod internal;
 mod older;
 mod pending;
 mod scheduled;

@@ -24,6 +24,12 @@ pub enum Transaction {
     CreditTransfer,
     /// SEPA instant payment, `HKIPZ` [Messages C.10.2.9.1].
     InstantTransfer,
+    /// The accounts kept as recipients of internal transfers, `HKCUB`
+    /// [Messages C.10.2.8.2.1].
+    RecipientAccounts,
+    /// SEPA transfer to one of those accounts, `HKCUM` [Messages
+    /// C.10.2.8.2.2].
+    InternalTransfer,
     /// Scheduled SEPA credit transfer, `HKCSE` [Messages C.10.2.2.1].
     ScheduledTransfer,
     /// The pending scheduled SEPA credit transfers, `HKCSB` [Messages
@@ -131,7 +137,7 @@ pub enum Transaction {
 
 impl Transaction {
     /// Every transaction the mock bank knows.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 59] = [
         Self::Accounts,
         Self::Balance,
         Self::StatementMt940,
@@ -140,6 +146,8 @@ impl Transaction {
         Self::TanMedia,
         Self::CreditTransfer,
         Self::InstantTransfer,
+        Self::RecipientAccounts,
+        Self::InternalTransfer,
         Self::ScheduledTransfer,
         Self::ScheduledTransfers,
         Self::ModifyScheduledTransfer,
@@ -202,6 +210,8 @@ impl Transaction {
             Self::TanMedia => "HKTAB",
             Self::CreditTransfer => "HKCCS",
             Self::InstantTransfer => "HKIPZ",
+            Self::RecipientAccounts => "HKCUB",
+            Self::InternalTransfer => "HKCUM",
             Self::ScheduledTransfer => "HKCSE",
             Self::ScheduledTransfers => "HKCSB",
             Self::ModifyScheduledTransfer => "HKCSA",
@@ -261,6 +271,7 @@ impl Transaction {
             self,
             Self::CreditTransfer
                 | Self::InstantTransfer
+                | Self::InternalTransfer
                 | Self::ScheduledTransfer
                 | Self::ModifyScheduledTransfer
                 | Self::DeleteScheduledTransfer

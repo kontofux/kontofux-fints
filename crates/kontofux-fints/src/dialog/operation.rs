@@ -174,12 +174,16 @@ pub enum OperationKind {
     CancelSecuritiesOrder,
     /// [`crate::op::PendingTransactions`].
     PendingTransactions,
+    /// [`crate::op::RecipientAccounts`].
+    RecipientAccounts,
+    /// [`crate::op::InternalTransfer`].
+    InternalTransfer,
 }
 
 impl OperationKind {
     /// Every kind with the number that stands for it in persisted values.
     /// Numbers are never reused.
-    pub(super) const CODES: [(Self, u8); 45] = [
+    pub(super) const CODES: [(Self, u8); 47] = [
         (Self::Login, 1),
         (Self::Synchronize, 2),
         (Self::Accounts, 3),
@@ -207,6 +211,9 @@ impl OperationKind {
         (Self::ModifyDirectDebit, 24),
         (Self::CancelDirectDebit, 25),
         (Self::CancelDebitBatch, 26),
+        // Transfers between the user's own accounts take 30 and 31.
+        (Self::RecipientAccounts, 30),
+        (Self::InternalTransfer, 31),
         // The account services take 40 to 52.
         (Self::ElectronicStatements, 40),
         (Self::AcknowledgeStatements, 41),
@@ -250,6 +257,7 @@ impl OperationKind {
     pub fn is_order(self) -> bool {
         match self {
             Self::CreditTransfer
+            | Self::InternalTransfer
             | Self::ScheduledTransfer
             | Self::BatchTransfer
             | Self::Custom
@@ -282,6 +290,7 @@ impl OperationKind {
             | Self::Balance
             | Self::Statement
             | Self::PendingTransactions
+            | Self::RecipientAccounts
             | Self::TanMedia
             | Self::StandingOrders
             | Self::InstantStatus

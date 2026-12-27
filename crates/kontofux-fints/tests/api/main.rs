@@ -32,6 +32,7 @@ mod errors;
 mod fates;
 mod guide;
 mod held;
+mod internal;
 mod interrupt;
 mod login;
 mod parity;

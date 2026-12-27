@@ -98,7 +98,7 @@ impl Scenario {
     /// itself (default: none, so `HISPAS` applies) [Messages D]: the
     /// schemas the transaction accepts instead of those of `HISPAS`, in
     /// the bank's spelling. The mock writes them for
-    /// instant payments (`HIIPZS`).
+    /// instant payments (`HIIPZS`) and internal transfers (`HICUMS`).
     #[must_use]
     pub fn transaction_formats(mut self, transaction: Transaction, formats: Vec<SepaDescriptor>) -> Self {
         self.transaction_formats.retain(|(listed, _)| *listed != transaction);

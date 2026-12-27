@@ -24,6 +24,12 @@ pub enum Service {
     PendingTransactions,
     /// A SEPA credit transfer (`HKCCS`).
     Transfer,
+    /// A transfer to one of the accounts the bank keeps as recipients for
+    /// the account, usually the user's own at the same bank ("SEPA-Übertrag",
+    /// `HKCUM`); banks often need no TAN for it. Offered only where the
+    /// bank also lists those accounts (`HKCUB`), because the list has to
+    /// be read before a transfer.
+    InternalTransfer,
     /// An instant credit transfer (`HKIPZ`).
     InstantTransfer,
     /// The status of an instant credit transfer (`HKIPS`).
@@ -61,6 +67,7 @@ impl Service {
             Self::Statement => &["HKKAZ", "HKCAZ"],
             Self::PendingTransactions => &["HKVMK"],
             Self::Transfer => &["HKCCS"],
+            Self::InternalTransfer => &["HKCUM"],
             Self::InstantTransfer => &["HKIPZ"],
             Self::InstantStatus => &["HKIPS"],
             Self::ScheduledTransfer => &["HKCSE"],
@@ -76,6 +83,15 @@ impl Service {
             Self::PinChange => &["HKPAE"],
         };
         names.iter().map(|name| SegmentId::from_static(name))
+    }
+
+    /// The transaction the service cannot do without, beside the one that
+    /// carries it.
+    fn prerequisite(self) -> Option<SegmentId> {
+        match self {
+            Self::InternalTransfer => Some(SegmentId::from_static("HKCUB")),
+            _ => None,
+        }
     }
 }
 
@@ -149,7 +165,8 @@ impl Capabilities<'_> {
     /// Whether `service` can be used, for `account` if given.
     pub fn service(&self, service: Service, account: Option<&Account>) -> Availability {
         let offered: Vec<SegmentId> = service.segments().filter(|id| self.offers(*id)).collect();
-        if offered.is_empty() {
+        let prerequisite = service.prerequisite();
+        if offered.is_empty() || prerequisite.is_some_and(|segment| !self.offers(segment)) {
             return Availability::NotOffered;
         }
         let tan = self.tan_need(&offered);
@@ -160,6 +177,11 @@ impl Capabilities<'_> {
             (Permission::BankDecides, _) | (_, Permission::BankDecides) => Permission::BankDecides,
             _ => Permission::NotPermitted,
         });
+        let best = match (best, prerequisite.map(|segment| account.permission(segment))) {
+            (_, Some(Permission::NotPermitted)) => Permission::NotPermitted,
+            (Permission::Permitted, Some(Permission::BankDecides)) => Permission::BankDecides,
+            (best, _) => best,
+        };
         match best {
             Permission::Permitted => Availability::Offered { tan },
             Permission::BankDecides => Availability::BankDecides,

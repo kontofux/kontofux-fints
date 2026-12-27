@@ -12,6 +12,7 @@
 //! | [`debit`] | SEPA-Lastschriften, CORE and B2B, single and batch: submit, list, change, cancel | HKDSE, HKBSE, HKDME, HKBME, HKDBS, HKBBS, HKDMB, HKBMB, HKDSA, HKBSA, HKDSL, HKBSL, HKDML, HKBML and their answers and parameters | Messages C.10.2.5, C.10.2.6, C.10.3.2, C.10.3.3 |
 //! | [`transfer`] | SEPA-Einzelüberweisung | HKCCS, HICCSS | Messages C.10.2.1 |
 //! | [`instant`] | SEPA Instant Payment, single and batch | HKIPZ, HIIPZ, HIIPZS, HKIPM, HIIPM, HIIPMS, status HKIPS, HIIPS, HIIPSS | Messages C.10.2.9, C.10.3.5 |
+//! | [`internal`] | SEPA-Übertrag: Empfängerkonten, Überweisung auf ein Empfängerkonto | HKCUB, HICUB, HICUBS, HKCUM, HICUMS | Messages C.10.2.8.2 |
 //! | [`scheduled`] | Terminierte SEPA-Überweisung | HKCSE, HICSE, HICSES | Messages C.10.2.2 |
 //! | [`batch`] | SEPA-Sammelüberweisung | HKCCM, HICCMS | Messages C.10.3.1 |
 //! | [`standing`] | SEPA-Daueraufträge | HKCDE, HKCDB, HKCDN, HKCDL and their answers and parameters | Messages C.10.2.3 |
@@ -44,6 +45,7 @@ pub mod camt;
 pub mod debit;
 pub mod electronic;
 pub mod instant;
+pub mod internal;
 pub mod pending;
 pub mod scheduled;
 pub mod securities;

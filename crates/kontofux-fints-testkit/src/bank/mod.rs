@@ -33,6 +33,7 @@ mod deviations;
 mod fault;
 mod handlers;
 mod instant;
+mod internal;
 mod ledger;
 mod payee;
 mod rah;
@@ -56,6 +57,7 @@ pub use self::account::{MockAccount, MockBalance, MockPendingItems, MockStatemen
 pub use self::debit::{MockDebitBatch, MockDirectDebit};
 pub use self::fault::{At, Fault};
 pub use self::instant::InstantOutcome;
+pub use self::internal::MockRecipientAccount;
 pub use self::ledger::{ExecutedOrder, Ledger, ReceivedMessage};
 pub use self::payee::PayeeOutcome;
 pub use self::rah::{BANK_KEY_HOLDER, BankKeyPair, RahBank, RahLedger, Tamper};

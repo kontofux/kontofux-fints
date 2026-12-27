@@ -13,6 +13,7 @@ mod batch;
 pub(crate) mod common;
 mod debit;
 mod instant;
+mod internal;
 mod scheduled;
 mod securities;
 mod services;
@@ -91,6 +92,8 @@ static HANDLERS: &[&dyn Handler] = &[
     &instant::InstantTransfer,
     &instant::InstantBatch,
     &instant::InstantStatus,
+    &internal::Recipients,
+    &internal::Transfer,
     &scheduled::ScheduledTransfer,
     &batch::BatchTransfer,
     &standing::Create,
