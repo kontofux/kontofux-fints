@@ -174,8 +174,15 @@ fn the_slot_gives_a_camt_entry_without_a_usable_status_its_own() {
         for missing in ["", "<Sts/>", "<Sts> </Sts>", "<Sts><Cd/></Sts>", "<Sts><Prtry> </Prtry></Sts>"] {
             assert_eq!(read(version, missing, Slot::Pending, 0), (Pending, vec![MissingField, StatusFromSlot]));
         }
-        // A term of the bank's own is no code, also where it looks like one.
-        let own = ["VORGEMERKT", "BOOK"].map(|term| format!("<Sts><Prtry>{term}</Prtry></Sts>"));
+        // A term of the bank's own is unknown, unless it is one of the codes.
+        let own = ["VORGEMERKT", "book"].map(|term| format!("<Sts><Prtry>{term}</Prtry></Sts>"));
+        let coded = |code: &str| format!("<Sts><Prtry>{code}</Prtry></Sts>");
+        for slot in [Slot::Pending, Slot::Booked] {
+            assert_eq!(read(version, &coded("PDNG"), slot, 0), (Pending, vec![]));
+            assert_eq!(read(version, &coded("INFO"), slot, 0), (Information, vec![]));
+            assert_eq!(read(version, &coded("FUTR"), slot, 0), (Future, vec![]));
+        }
+        assert_eq!(read(version, &coded("BOOK"), Slot::Booked, 1), (Booked, vec![]));
         for unknown in [&unknown, &own[0], &own[1]] {
             assert_eq!(read(version, unknown, Slot::Pending, 0), (Pending, vec![UnknownCode, StatusFromSlot]));
             assert_eq!(read(version, unknown, Slot::Booked, 0), (Information, vec![UnknownCode]));

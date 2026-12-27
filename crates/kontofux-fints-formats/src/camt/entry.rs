@@ -70,17 +70,16 @@ fn more(node: &Node, recorder: &mut Recorder) -> MoreEntry {
     }
 }
 
-/// The status the bank states, in the place of either version. Blank is
-/// none; a term of the bank's own (`Prtry`) is one the reader does not know,
-/// whatever it says.
+/// The status the bank states, in the place of either version, or one of
+/// the codes as a term of its own (`Prtry`). Blank is none; any other term is
+/// a status the reader does not know.
 fn stated(node: &Node) -> Result<EntryStatus, Unstated> {
-    match node.value_at_any(&[&["Sts", "Cd"], &["Sts"]]) {
+    match node.value_at_any(&[&["Sts", "Cd"], &["Sts"], &["Sts", "Prtry"]]) {
         Some("BOOK") => Ok(EntryStatus::Booked),
         Some("PDNG") => Ok(EntryStatus::Pending),
         Some("INFO") => Ok(EntryStatus::Information),
         Some("FUTR") => Ok(EntryStatus::Future),
         Some(_) => Err(Unstated::Unknown),
-        None if node.value_at(&["Sts", "Prtry"]).is_some() => Err(Unstated::Unknown),
         None => Err(Unstated::Missing),
     }
 }
@@ -97,13 +96,12 @@ fn reversal(node: &Node) -> bool {
 }
 
 /// `Sts` (version 02) or `Sts/Cd` (version 08): `BOOK`, `PDNG`, `INFO`
-/// and `FUTR` ([DK 7.2.6]). An unknown status, also one of the bank's own
-/// (`Sts/Prtry`), is reported and the entry
-/// taken for information only: it is not known to be on the account. A
-/// missing one is reported as well; in a camt.053, which "contains booked
-/// transactions only" ([DK 7.2]), the entry is booked, in a camt.052 or
-/// camt.054, which carry pending entries too ([DK 7.3.3]), it is for
-/// information.
+/// and `FUTR` ([DK 7.2.6]), also where the bank writes the code as a term of
+/// its own (`Sts/Prtry`). An unknown status is reported and the entry taken
+/// for information only: it is not known to be on the account. A missing one
+/// is reported as well; in a camt.053, which "contains booked transactions
+/// only" ([DK 7.2]), the entry is booked, in a camt.052 or camt.054, which
+/// carry pending entries too ([DK 7.3.3]), it is for information.
 fn status(node: &Node, kind: Kind, recorder: &mut Recorder) -> EntryStatus {
     match stated(node) {
         Ok(status) => status,

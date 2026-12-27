@@ -86,14 +86,16 @@ For those who built from an earlier commit; nothing of the API was removed.
   `AmtDtls` and `Chrgs`.
 - camt: an entry of the pending part of a statement answer ("Nicht
   gebuchte camt-Umsätze") without a status, or with one the reader does not
-  know (also one of the bank's own, `Sts/Prtry`), is pending; it was information only, and an application that shows
+  know, is pending; it was information only, and an application that shows
   booked and pending transactions did not show it. `INFO` and `FUTR` stay
   what they are, and the diagnostics still name the deviation. In both
   parts the status an entry gets no longer depends on how many diagnostics
   are kept.
-- camt: a status of the bank's own (`Sts/Prtry`) is an unknown one instead
-  of a missing one: in the booked part of an answer such an entry is
-  information, where it was booked.
+- camt: a status given as the bank's own term (`Sts/Prtry`) is read, also in
+  documents read directly (`camt::read`): one of the codes `BOOK`, `PDNG`,
+  `INFO` and `FUTR` as that code, any other as an unknown status instead of
+  a missing one. An entry with an unknown one is information in the booked
+  part of an answer and in a camt.053, where it was booked.
 - MT940, MT942 and the securities messages: documents joined without the
   line end between them (`-:20:`) are messages of their own; the second one
   was read as a part of the first, with its account and currency.
