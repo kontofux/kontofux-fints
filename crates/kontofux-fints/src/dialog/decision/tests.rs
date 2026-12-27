@@ -35,6 +35,7 @@ fn order(feedback: &FeedbackSet) -> Facts<'_> {
         payee_segment: None,
         hitan: Hitan::Absent,
         payee: Payee::Continue,
+        payee_settled: true,
         decoupled_method: false,
         result: false,
     }
@@ -131,19 +132,48 @@ fn an_order_without_hktan_takes_the_success_of_an_error_free_message() {
 }
 
 #[test]
-fn an_order_without_hktan_but_with_a_payee_check_needs_a_code_of_its_own() {
+fn an_order_without_hktan_but_with_an_open_payee_check_needs_a_code_of_its_own() {
     // The bank received the message well (0010) and may hold the order for
-    // the check: only a success for the order says that it was executed.
-    let without = |entries: Codes<'_>| {
+    // the check: until that is settled, only a success for the order says
+    // that it was executed.
+    let without = |entries: Codes<'_>, payee_settled| {
         let feedback = codes(entries);
-        decide(&Facts { hktan: None, payee_segment: Some(PAYEE), ..order(&feedback) })
+        decide(&Facts { hktan: None, payee_segment: Some(PAYEE), payee_settled, ..order(&feedback) })
     };
     let open = Decision::InDoubt(DoubtReason::AnswerOpen);
-    assert_eq!(without(&[(10, None), (3090, Some(PAYEE))]), open);
-    assert_eq!(without(&[(10, None), (3091, Some(PAYEE)), (25, Some(PAYEE))]), open);
-    assert_eq!(without(&[(10, None), (3090, Some(ORDER))]), open, "a misplaced code accepts nothing");
-    assert_eq!(without(&[(10, None), (3091, Some(PAYEE)), (10, Some(ORDER))]), Decision::Executed);
-    assert_eq!(without(&[(9050, None), (9010, Some(ORDER))]), Decision::Rejected);
+    assert_eq!(without(&[(10, None), (3090, Some(PAYEE))], false), open);
+    assert_eq!(without(&[(10, None)], false), open);
+    assert_eq!(without(&[(10, None), (3090, Some(ORDER))], false), open, "a misplaced code accepts nothing");
+    assert_eq!(without(&[(10, None), (3091, Some(PAYEE)), (10, Some(ORDER))], false), Decision::Executed);
+    assert_eq!(without(&[(9050, None), (9010, Some(ORDER))], true), Decision::Rejected);
+
+    // Settled, the error-free message needs no code per segment [Formals
+    // B.7.5.2]: nothing deviates, or the request was the confirmation.
+    assert_eq!(without(&[(10, None), (3091, Some(PAYEE)), (25, Some(PAYEE))], true), Decision::Executed);
+    assert_eq!(without(&[(10, None), (20, Some(PAYEE))], true), Decision::Executed);
+    assert_eq!(without(&[(10, None)], true), Decision::Executed);
+    assert_eq!(without(&[(3060, None)], true), open, "a warning alone still accepts nothing");
+}
+
+#[test]
+fn a_waived_tan_accepts_no_order_whose_payee_check_asks_for_a_decision() {
+    // [VOP E.8.1 (2)] a bank that waives check and TAN says 3091 and 3076;
+    // with 3090 instead the order may be held, whatever 3076 says.
+    let with = |entries: Codes<'_>| {
+        let feedback = codes(entries);
+        decide(&Facts { payee_segment: Some(PAYEE), payee_settled: false, ..order(&feedback) })
+    };
+    let open = Decision::InDoubt(DoubtReason::AnswerOpen);
+    assert_eq!(with(&[(10, None), (3090, Some(PAYEE)), (3076, Some(HKTAN))]), open);
+    assert_eq!(with(&[(10, None), (3090, Some(PAYEE)), (3076, None)]), open);
+    assert_eq!(with(&[(10, None), (3091, Some(PAYEE)), (3076, Some(HKTAN))]), Decision::Executed);
+    let both = [(10, None), (3090, Some(PAYEE)), (3091, Some(PAYEE)), (3076, Some(HKTAN))];
+    assert_eq!(with(&both), Decision::Executed);
+    // A success for the order or its HKTAN says that it was executed.
+    for number in [ORDER, HKTAN] {
+        let entries = [(10, None), (3090, Some(PAYEE)), (3076, Some(HKTAN)), (20, Some(number))];
+        assert_eq!(with(&entries), Decision::Executed, "{number}");
+    }
 }
 
 #[test]

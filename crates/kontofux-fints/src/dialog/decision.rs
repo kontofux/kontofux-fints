@@ -14,7 +14,7 @@
 //! | 3 | a `HITAN` answering `HKTAN` process 4 with a real order reference, without 3076 anywhere [PINTAN B.4.3.3 (A), B.6.1] | challenge |
 //! | 3 | a status request answered without error, success code, 3045 or result [PINTAN B.4.2.2] | approval still pending |
 //! | 4 | 3945 for any segment or the message: the `HKTAN` is void [VOP E.8.1 (5)] | rejected, not executed |
-//! | 5 | the strict order verdict ([`FeedbackSet::order_verdict`]): a code that accepts the order, and with `HKTAN` or a payee check a success code (class 0) of the order or of the `HKTAN`, or 3076 anywhere [Formals B.7.5.2] | executed; otherwise in doubt (warnings alone) |
+//! | 5 | the strict order verdict ([`FeedbackSet::order_verdict`]): a code that accepts the order, and with `HKTAN` or an open payee check a success code (class 0) of the order or of the `HKTAN`, or 3076 anywhere while the check asks for no decision [Formals B.7.5.2; VOP E.8.1 (2)] | executed; otherwise in doubt (warnings alone) |
 //! | 5 | a read: the verdict of its segments ([`FeedbackSet::verdict`]) | executed, rejected or undecided |
 //!
 //! For the status request of a decoupled approval every outcome but
@@ -116,6 +116,10 @@ pub(crate) struct Facts<'a> {
     pub(crate) payee_segment: Option<u16>,
     pub(crate) hitan: Hitan,
     pub(crate) payee: Payee,
+    /// The payee check leaves nothing open that could hold the order: there
+    /// is none, the bank said so, or the request confirms it
+    /// ([`super::vop::settled`]).
+    pub(crate) payee_settled: bool,
     /// The TAN method of the dialog is decoupled ("DK-TAN-Verfahren").
     pub(crate) decoupled_method: bool,
     /// The answer carries the operation's own response segment.
@@ -336,11 +340,24 @@ fn read_verdict(facts: &Facts<'_>) -> Decision {
 /// own result, which says what became of the order (a securities order held
 /// back with 3060 and `HIWPO` [Messages C.4]). Without `HKTAN` a success
 /// for the error-free message is the order's too (rule 4 of
-/// [`FeedbackSet::order_verdict`]), unless a payee check went with it: the
-/// bank may have received the message well and hold the order for the
-/// check, so there, too, only a code that says so accepts it.
+/// [`FeedbackSet::order_verdict`]) once nothing of a payee check is open
+/// ([`Facts::payee_settled`]); before, the bank may have received the
+/// message well and hold the order for the check, so there, too, only a
+/// code that says so accepts it. For the same reason 3076 accepts no order
+/// whose check asks for a decision ([`payee_open`]): a bank that waives the
+/// TAN and executes the order says 3091 with it [VOP E.8.1 (2)].
 fn explicitly_accepted(facts: &Facts<'_>) -> bool {
-    (facts.hktan.is_none() && facts.payee_segment.is_none()) || succeeded(facts) || exempt(facts) || facts.result
+    let held = facts.payee_segment.is_some_and(|number| payee_open(facts.feedback, number));
+    (facts.hktan.is_none() && facts.payee_settled) || succeeded(facts) || (exempt(facts) && !held) || facts.result
+}
+
+/// Whether the codes for the payee check segment `number` ask for a
+/// decision: 3090 "Ergebnis des Namensabgleichs prüfen" (for an opt-out
+/// "Aufklärungstext beachten") without 3091 "VOP-Ausführungsauftrag nicht
+/// benötigt" [VOP C.10.7.1.1].
+pub(super) fn payee_open(feedback: &FeedbackSet, number: u16) -> bool {
+    has_for(feedback, number, ReturnCode::PAYEE_RESULT)
+        && !has_for(feedback, number, ReturnCode::PAYEE_CONFIRMATION_NOT_NEEDED)
 }
 
 /// Whether `code` refers to the customer segment `number`.

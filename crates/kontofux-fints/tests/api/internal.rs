@@ -12,11 +12,11 @@ use kontofux_fints::sca::Step;
 use kontofux_fints::state::{Availability, SepaOrder, Service, TanNeed};
 use kontofux_fints::transport::Delivery;
 use kontofux_fints_testkit::bank::{
-    At, Fault, MockAccount, MockRecipientAccount, PayeeOutcome, Reshape, Sca, Scenario, Transaction,
+    At, Fault, MockAccount, MockRecipientAccount, PayeeOutcome, Reshape, Sca, Scenario, Target, Transaction,
 };
 use kontofux_fints_testkit::fixtures;
 
-use crate::support::flow::{self, answer, done, session};
+use crate::support::flow::{self, answer, done, run, session};
 use crate::support::{Driver, Flavour};
 
 const LIST: Transaction = Transaction::RecipientAccounts;
@@ -58,6 +58,8 @@ both_drivers!(
     no_payee_check_where_the_bank_does_not_ask_for_one,
     a_payee_check_is_confirmed_with_the_identical_transfer_also_without_a_tan,
     a_payee_check_nobody_can_place_leaves_a_transfer_without_a_tan_in_doubt,
+    a_success_of_the_message_is_the_transfer_s_once_the_payee_check_is_settled,
+    a_waived_tan_does_not_accept_a_transfer_held_for_its_payee_check,
     an_answer_with_neither_accounts_nor_3010_is_no_empty_list,
 );
 
@@ -299,6 +301,46 @@ fn a_payee_check_nobody_can_place_leaves_a_transfer_without_a_tan_in_doubt<F: Fl
         .internal_payee_check(true)
         .sca(TRANSFER, Sca::NotRequired)
         .reshape(At::Transaction(TRANSFER), [Reshape::Remove(code)]);
+    let (bank, mut access) = session::<F>(scenario);
+
+    let error = access.execute(&fixtures::credentials(), transfer()).unwrap_err();
+
+    assert!(matches!(&error, Error::InDoubt(_)), "{error:?}");
+    assert_eq!((bank.ledger().submissions(TRANSFER), bank.ledger().executed().len()), (1, 0));
+}
+
+fn a_success_of_the_message_is_the_transfer_s_once_the_payee_check_is_settled<F: Flavour>() {
+    // [Formals B.7.5.2] an error-free message needs no code per segment: a
+    // doubt here would make the user pay twice. The payee matches (0025 and
+    // 3091), or the message is the confirmation (HKVPA).
+    let transfer_codes = Reshape::Clear(Target::Segment(TRANSFER.segment()));
+    for (outcome, submissions) in [(PayeeOutcome::Match, 1), (PayeeOutcome::NoMatch, 2)] {
+        let scenario = keeping()
+            .payee_check(outcome.clone())
+            .internal_payee_check(true)
+            .sca(TRANSFER, Sca::NotRequired)
+            .reshape(At::Transaction(TRANSFER), [transfer_codes.clone()]);
+        let (bank, mut access) = session::<F>(scenario);
+
+        run(&mut access, transfer()).unwrap_or_else(|error| panic!("{outcome:?}: {error:?}"));
+
+        let ledger = bank.ledger();
+        assert_eq!((ledger.submissions(TRANSFER), ledger.executed().len()), (submissions, 1), "{outcome:?}");
+        assert!(ledger.messages().iter().all(|message| !message.contains("HKCUM") || !message.contains("HKTAN")));
+        assert!(access.orders_in_doubt().is_empty());
+    }
+}
+
+fn a_waived_tan_does_not_accept_a_transfer_held_for_its_payee_check<F: Flavour>() {
+    // 3076 beside 3090, neither 3945 nor 3091: the bank waives the TAN and
+    // still wants the check decided. Not executed, and not sent again.
+    let hktan = Target::Segment(kontofux_fints::types::SegmentId::from_static("HKTAN"));
+    let edits = [Reshape::Remove(ReturnCode::APPROVAL_VOID), Reshape::add(hktan, ReturnCode::SCA_EXEMPT)];
+    let scenario = keeping()
+        .payee_check(PayeeOutcome::NoMatch)
+        .internal_payee_check(true)
+        .sca(TRANSFER, Sca::Required)
+        .reshape(At::Transaction(TRANSFER), edits);
     let (bank, mut access) = session::<F>(scenario);
 
     let error = access.execute(&fixtures::credentials(), transfer()).unwrap_err();

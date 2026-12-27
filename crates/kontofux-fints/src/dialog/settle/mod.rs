@@ -181,17 +181,18 @@ fn decided<O: Operation>(
     read: Reading,
 ) -> Result<Progress<Exec<O>>, Failed> {
     let Reading { mut order, continuation } = read;
-    let (vop, payee) = match vop::flow(answer, sent, state) {
+    let (vop, payee, payee_settled) = match vop::flow(answer, sent, state) {
         Ok(VopFlow::Continue { check, confirm }) => {
+            let settled = vop::settled(answer, sent, confirm.is_some());
             order.learn(check, confirm);
-            (None, Payee::Continue)
+            (None, Payee::Continue, settled)
         }
-        Ok(VopFlow::Decide(check, step)) => (Some((check, step)), Payee::Decide),
+        Ok(VopFlow::Decide(check, step)) => (Some((check, step)), Payee::Decide, false),
         Err(error) => return Err(Failed { dialog, error }),
     };
     let segments = order_segments(sent);
     let facts = match facts(answer, sent, state, &segments, payee) {
-        Ok(facts) => facts,
+        Ok(facts) => Facts { payee_settled, ..facts },
         Err(error) => return Err(Failed { dialog, error }),
     };
     let feedback = || answer.feedback.clone();
@@ -240,6 +241,7 @@ fn facts<'a>(
         payee_segment: sent.vop.as_ref().map(|vop| vop.number),
         hitan: reference_of(answer, sent)?,
         payee,
+        payee_settled: sent.vop.is_none(),
         decoupled_method: method.is_some_and(|method| method.decoupled()),
         result: has_result(answer, sent),
     })

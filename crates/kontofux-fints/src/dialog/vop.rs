@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use super::answer::{Answer, Continuation, continuation, unreadable};
 use super::build::{Sent, Step};
+use super::decision::payee_open;
 use super::plan::{Part, Plan};
 use super::resubmission::{Resubmission, VopStep};
 use crate::compat::{Profile, Quirk};
@@ -289,12 +290,23 @@ fn voided(answer: &Answer<'_>, sent: &Sent) -> bool {
 /// the order has no code that accepts it [VOP C.10.7.1.1,
 /// C.10.7.1.2]. Without 3090 nothing says that the order may be sent again:
 /// what became of it is then the order verdict's to say, which counts no
-/// success of the message for it ([`super::decision`]).
+/// success of the message for it unless the check is [`settled`]
+/// ([`super::decision`]).
 fn held(answer: &Answer<'_>, sent: &Sent, number: u16) -> bool {
     let feedback = &answer.feedback;
-    let says = |code| feedback.for_segment(number).any(|item| item.code() == code);
-    let asked = says(ReturnCode::PAYEE_RESULT) && !says(ReturnCode::PAYEE_CONFIRMATION_NOT_NEEDED);
-    sent.hktan.is_none() && asked && !sent.parts.iter().any(|part| feedback.accepts(*part))
+    sent.hktan.is_none() && payee_open(feedback, number) && !sent.parts.iter().any(|part| feedback.accepts(*part))
+}
+
+/// Whether nothing of the payee check can hold the order any more, so that
+/// a success of the message is the order's too [Formals B.7.5.2]: there was
+/// no check, the request confirmed it (`HKVPA`), or the bank said that
+/// nothing deviates (0025) or that it needs no confirmation (3091) and
+/// `awaited` none. Never beside a 3090 that asks for a decision.
+pub(crate) fn settled(answer: &Answer<'_>, sent: &Sent, awaited: bool) -> bool {
+    let Some(vop) = sent.vop.as_ref() else { return true };
+    let confirmed = matches!(vop.request, VopRequest::Confirm { .. });
+    let no_deviation = || !awaited && no_deviation(&answer.feedback, vop.number).is_some();
+    !payee_open(&answer.feedback, vop.number) && (confirmed || no_deviation())
 }
 
 /// "Aufklärungstext strukturiert" of the parameter segment `P` [VOP D].
