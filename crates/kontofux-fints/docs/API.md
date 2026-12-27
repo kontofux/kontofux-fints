@@ -478,20 +478,22 @@ The facade follows §3.1–§3.6 with these decisions:
   account a call takes is named only to a bank that asks for it. A change sends exactly the elements
   the bank lets be changed; one that would change another is `Error::NotOffered`, never sent in part.
   Removing the whole list at once ("Alle Einträge") is not offered, because the segment demands the id
-  of one entry with it. An entry counts for the login that listed it; where the list was read in the dialog,
-  submitting an order on an entry the last one does not have unchanged is refused
-  (`Field::TrustedPayee`). `OrderSummary::trusted_payee` shows the entry and what it becomes; the
-  documentation of the calls says that payments may then need no TAN.
+  of one entry with it. An entry counts for the login that listed it; where the list was read in the
+  dialog, submitting an order on an entry the last one does not have unchanged is refused
+  (`Field::TrustedPayee`), and an order takes its entry out of that list.
+  `OrderSummary::trusted_payee` shows the entry and what it becomes; the documentation of the calls
+  says that payments may then need no TAN.
 - **Exemption orders** belong to the user, too. An entry counts for the login that listed it and is
   checked at `submit` as for trusted payees (`Field::ExemptionOrder`), so the list read last should
   have the years the order is valid in. A list the bank cut in a version of the request that cannot
-  continue it is `Error::NotOffered`, never read in part. Certificates of the tax office are listed
-  (`ExemptionKind::Certificate`), but neither changed nor deleted. A change replaces everything the
-  user declares; a deletion repeats what the bank listed, because the bank compares it. A joint order
-  without the partner's agreement is refused (`Field::PartnerConsent`), and one that is none never
-  mentions a partner, so the summary shows exactly what is sent. Legal limits are not checked: they
-  change, and the allowance counts for all banks together. All of it is tax data and in no `Debug`
-  output, trace or error.
+  continue it is `Error::Incomplete` with what was read (`Gap::CutWithoutContinuation`). Certificates
+  of the tax office are listed (`ExemptionKind::Certificate`), but neither changed nor deleted; nor is
+  an order that may be held at another institution the bank answers for
+  (`ExemptionOrder::bank_is_unclear`). A change replaces everything the user declares; a deletion
+  repeats what the bank listed, because the bank compares it. A joint order without the partner's
+  agreement is refused (`Field::PartnerConsent`), and one that is none never mentions a partner, so
+  the summary shows exactly what is sent. Legal limits are not checked: they change, and the allowance
+  counts for all banks together. All of it is tax data and in no `Debug` output, trace or error.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never

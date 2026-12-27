@@ -736,9 +736,10 @@ that listed it: a bank may count its ids `1`, `2`, and with another login the sa
 so an application with several logins keeps the entries apart. Where the list was read in the open
 dialog, `submit` refuses a change or removal of an entry the last list does not have unchanged
 (`Field::TrustedPayee`, `FieldProblem::NotListed`); without a list in the dialog nothing is compared.
-A change replaces the whole entry: carry the user's name for it over with `called(..)`, or it gets the
-payee's name. Some banks let only a part of an
-entry be changed (`capabilities().trusted_payee_changes()`); removing it and adding it again does the same.
+An order on an entry uses it up: before the next one, also after a refusal or a wrong TAN, read the list
+again. A change replaces the whole entry: carry the user's name for it over with `called(..)`, or it
+gets the payee's name. Some banks let only a part of an entry be changed
+(`capabilities().trusted_payee_changes()`); removing it and adding it again does the same.
 After `Error::InDoubt` a list that shows the change settles the doubt; an unchanged one proves nothing,
 because the bank may carry the order out later. Never submit it again on your own.
 
@@ -751,36 +752,63 @@ of these is an order like any other.
 
 ```rust
 let mut details = ExemptionOrderDetails::new(amount, order.valid_from(), status);
+if let Some(end) = order.valid_to() {
+    details = details.until(end);
+}
 if status.is_joint() && ui.confirm("do you act with your partner's agreement?") {
     details = details.with_partner_consent();
 }
 let order = bank.prepare_change_exemption_order(&account, order, &details, None)?;
-if let Some(declared) = order.summary().exemption_order().and_then(|shown| shown.details()) {
-    let end = declared.valid_to().map_or("revoked".to_owned(), |date| date.to_string());
-    ui.show(&format!("{:?} a year, from {} until {end}", declared.amount(), declared.valid_from()));
-    ui.show("all exemption orders at all banks together must keep to your allowance");
+let shown = order.summary().exemption_order().ok_or("no exemption order")?;
+let until = |end: Option<Date>| end.map_or("revoked".to_owned(), |date| date.to_string());
+if let Some(old) = shown.order() {
+    let (amount, from, status) = (old.amount(), old.valid_from(), old.marital_status());
+    ui.show(&format!("so far: {amount:?} a year from {from} until {}, {status:?}", until(old.valid_to())));
 }
+if let Some(new) = shown.details() {
+    let (amount, from, status) = (new.amount(), new.valid_from(), new.marital_status());
+    ui.show(&format!("from now on: {amount:?} a year from {from} until {}, {status:?}", until(new.valid_to())));
+}
+if shown.partner_consent() {
+    ui.show("you declare that your partner agrees");
+}
+ui.show("all exemption orders at all banks together must keep to your allowance");
 ```
 
-It is a declaration to the tax office, so the user must see and confirm all of it: the amount, the
-period, the marital status and, for a joint order of a married couple, that the user acts with the
-partner's agreement. That agreement comes only from a control the user actively sets, never from a
-default (`Field::PartnerConsent` otherwise). The library checks no legal limit. Tell the user that the
+It is a declaration to the tax office, so the user must see and confirm all of it, for a change beside
+what held so far: the amount, the period, the marital status and, for a joint order of a married
+couple, that the user acts with the partner's agreement. That agreement comes only from a control the
+user actively sets, never from a default (`Field::PartnerConsent` otherwise). The library checks no legal limit. Tell the user that the
 orders at all banks together must keep to the allowance, and compare a new amount with what was already
 used (`used()`): the bank refuses less.
 
 The orders hold for all accounts of the user at the bank; the account passed only says which bank. One
-that holds for several years is listed once for each, and a certificate of the tax office
+that holds for several years can be listed once for each: the entries share an id, and changing or
+deleting one of them affects the whole order. A certificate of the tax office
 (`ExemptionKind::Certificate`) is in the list, too, but cannot be changed or deleted. Where the bank
 listed no marital status, ask the user and add it with `with_marital_status(..)` before a deletion.
 `ExemptionAccounts` says for which accounts an order holds or, with other banks, for which it does
 **not**: never show one as the other.
 
-As for trusted payees, an entry counts only for the login that listed it, a change replaces the whole
-order, and `submit` refuses a change or deletion of an order the last list read in the dialog does not
-have unchanged (`Field::ExemptionOrder`): read the years it is valid in last. After `Error::InDoubt` a
-list that shows the change settles the doubt; an unchanged one proves nothing. Never submit it again on
-your own. All of this is tax data: keep it out of logs, as the library does.
+An order at a bank that answers for several institutions can be changed or deleted only if the bank says
+which one holds it (`bank_is_unclear()`). With an older version of the request a bank may cut the list
+and leave no way to ask for the rest: `Error::Incomplete` with `Gap::CutWithoutContinuation` then has the
+orders that came, and asking for fewer years may bring the others.
+
+As for trusted payees, an entry counts only for the login that listed it, and `submit` refuses a change
+or deletion of an order the last list read in the dialog does not have unchanged
+(`Field::ExemptionOrder`): read the years it is valid in last. Without a list in the dialog nothing is
+compared here either, and an order on an entry uses it up. A change replaces the amount, the period and
+the status: carry over what stays, the last day (`until(..)`) above all, or the order holds until it is
+revoked. After `Error::InDoubt` a list that shows the change settles the doubt; an unchanged one proves
+nothing. Never submit it again on your own. All of this is tax data: keep it out of logs, as the library
+does.
+
+The checks at `submit` differ on purpose. An internal transfer pays into the account it names, so
+`submit` reads the bank's recipients itself if the dialog has no list of them. A trusted payee or an
+exemption order is compared only with a list the application read, because the entry it shows came from
+one. The return of a direct debit is compared with nothing: the order names its account and the debit's
+data.
 
 ### With the core
 
