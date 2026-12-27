@@ -16,6 +16,8 @@ pub enum Transaction {
     StatementMt940,
     /// Account transactions in camt, `HKCAZ` [Messages C.2.3.1.1.1].
     StatementCamt,
+    /// The transactions not booked yet, `HKVMK` [Messages C.2.1.1.5].
+    PendingTransactions,
     /// The user's TAN media, `HKTAB` [PINTAN C.3.1].
     TanMedia,
     /// SEPA credit transfer, `HKCCS` [Messages C.10.2.1].
@@ -129,11 +131,12 @@ pub enum Transaction {
 
 impl Transaction {
     /// Every transaction the mock bank knows.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 57] = [
         Self::Accounts,
         Self::Balance,
         Self::StatementMt940,
         Self::StatementCamt,
+        Self::PendingTransactions,
         Self::TanMedia,
         Self::CreditTransfer,
         Self::InstantTransfer,
@@ -195,6 +198,7 @@ impl Transaction {
             Self::Balance => "HKSAL",
             Self::StatementMt940 => "HKKAZ",
             Self::StatementCamt => "HKCAZ",
+            Self::PendingTransactions => "HKVMK",
             Self::TanMedia => "HKTAB",
             Self::CreditTransfer => "HKCCS",
             Self::InstantTransfer => "HKIPZ",

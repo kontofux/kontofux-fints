@@ -9,9 +9,9 @@ in-memory store, the deterministic clock and entropy, the recorder, the
 exact replay and the mock bank work. The mock bank runs dialogs,
 synchronisation, logins with and without strong customer authentication,
 the TAN media dialog and every business transaction of the library
-(accounts, balances, statements with pages, single, instant, scheduled and
-batch transfers, standing orders, Verification of Payee, SEPA direct debits
-CORE and B2B with the pending debits it holds, lists with pages, changes and
+(accounts, balances, statements and pending items with pages, single,
+instant, scheduled and batch transfers, standing orders, Verification of
+Payee, SEPA direct debits CORE and B2B with the pending debits it holds, lists with pages, changes and
 cancels, and the securities business: depots with paged holdings and
 transactions, orders it holds back for its important information until
 they are confirmed, order states with copies, changes and cancellations;

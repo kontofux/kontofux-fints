@@ -8,6 +8,12 @@
 //! begin with a hyphen (`-11-18`, `- Kurs vom …`), and some put a lone `-`
 //! into a text. Such a line continues the field and is reported, rather
 //! than cut the statement in two (hbci4java and AqBanking read it so).
+//! Each document begins with a CR LF ([DK 8.1] rule 6). Where a bank leaves
+//! it out and sends several, joined with nothing between them, the end
+//! marker of one and the first field of the next are one line (`-:20:…`):
+//! the end and the start they are, but only where the field after it is one
+//! that follows the start of a message, so that such a line in a text stays
+//! text.
 //! SWIFT envelopes of exported files (`{1:…}{2:…}{4:` … `-}`) are taken
 //! off.
 
@@ -39,10 +45,16 @@ impl<'a> Field<'a> {
     }
 }
 
-/// Whether a field starts a new message, by its tag and the rest of its
-/// first line: a message whose end marker is missing ends where the next
-/// one starts (`:20:` of an MT940, `:16R:GENL` of an MT 5xx).
-pub(crate) type MessageStart = fn(tag: &str, rest: &str) -> bool;
+/// How a message of a format starts.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MessageStart {
+    /// Whether a field starts a new message, by its tag and the rest of its
+    /// first line: a message whose end marker is missing ends where the
+    /// next one starts (`:20:` of an MT940, `:16R:GENL` of an MT 5xx).
+    pub starts: fn(tag: &str, rest: &str) -> bool,
+    /// The tags of which one is the second field of every message.
+    pub second: &'static [&'static str],
+}
 
 /// One message: the fields between two end markers.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -57,7 +69,7 @@ pub(crate) struct Lexer<'a> {
     /// A line read ahead: the `:20:` of a message whose predecessor had no
     /// end marker.
     pending: Option<Line<'a>>,
-    starts_message: MessageStart,
+    start: MessageStart,
     max_text_len: usize,
     seen_field: bool,
     reported_line_end: bool,
@@ -65,13 +77,12 @@ pub(crate) struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
-    /// A lexer of `text`, which takes a field for which `starts_message`
-    /// holds as the start of a new message.
-    pub(crate) fn new(text: &'a str, limits: &Limits, starts_message: MessageStart) -> Self {
+    /// A lexer of `text`, whose messages start as `start` says.
+    pub(crate) fn new(text: &'a str, limits: &Limits, start: MessageStart) -> Self {
         Self {
             lines: Lines::new(text),
             pending: None,
-            starts_message,
+            start,
             max_text_len: limits.max_text_len,
             seen_field: false,
             reported_line_end: false,
@@ -83,13 +94,22 @@ impl<'a> Lexer<'a> {
     pub(crate) fn next_message(&mut self, recorder: &mut Recorder) -> Result<Option<Message<'a>>, ReadError> {
         let mut message = Message::default();
         while let Some(mut line) = self.next_line(recorder) {
+            if let Some(start) = self.glued(line.text, &self.lines) {
+                // [DK 8.1] rule 6: the next document lacks its CR LF.
+                recorder.report(DiagnosticKind::Structure, Some(line.number), "-");
+                line.text = start;
+                if !message.fields.is_empty() {
+                    self.pending = Some(line);
+                    return Ok(Some(message));
+                }
+            }
             match self.boundary(&mut line, &message, recorder) {
                 Boundary::End => return Ok(Some(message)),
                 Boundary::Skip => continue,
                 Boundary::Content => {}
             }
             match tag(line.text) {
-                Some((tag, rest)) if !message.fields.is_empty() && (self.starts_message)(tag, rest) => {
+                Some((tag, rest)) if !message.fields.is_empty() && (self.start.starts)(tag, rest) => {
                     // [DK 8.1] rule 5: the previous message lacks its end.
                     recorder.report(DiagnosticKind::Structure, Some(line.number), "-");
                     self.pending = Some(line);
@@ -151,7 +171,21 @@ impl<'a> Lexer<'a> {
         let text = line.text.trim_end();
         text == "-"
             || !matches!(envelope(text), Envelope::None)
-            || tag(text).is_some_and(|(tag, rest)| (self.starts_message)(tag, rest))
+            || tag(text).is_some_and(|(tag, rest)| (self.start.starts)(tag, rest))
+            || self.glued(text, &rest).is_some()
+    }
+
+    /// The start of a message right behind an end marker on the same line,
+    /// `text`: the line without the marker. `after` are the lines after it.
+    fn glued(&self, text: &'a str, after: &Lines<'a>) -> Option<&'a str> {
+        let start = text.strip_prefix('-')?;
+        let (first, rest) = tag(start)?;
+        if !(self.start.starts)(first, rest) {
+            return None;
+        }
+        let next = after.clone().find(|line| !line.text.trim().is_empty())?;
+        let (second, _) = tag(next.text)?;
+        self.start.second.contains(&second).then_some(start)
     }
 
     /// The next line, reporting the first odd line end of the document.
@@ -257,13 +291,15 @@ pub(crate) fn tag(line: &str) -> Option<(&str, &str)> {
 mod tests {
     use super::*;
 
+    const START: MessageStart = MessageStart { starts: |tag, _| tag == ":20:", second: &[":21:", ":25:"] };
+
     /// The tags and lines of the fields of one message.
     type Fields<'a> = Vec<(&'a str, Vec<&'a str>)>;
 
     fn messages(text: &str) -> (Vec<Fields<'_>>, Vec<DiagnosticKind>) {
         let limits = Limits::default();
         let mut recorder = Recorder::new(&limits);
-        let mut lexer = Lexer::new(text, &limits, |tag, _| tag == ":20:");
+        let mut lexer = Lexer::new(text, &limits, START);
         let mut messages = Vec::new();
         while let Some(message) = lexer.next_message(&mut recorder).unwrap() {
             messages.push(message.fields.into_iter().map(|field| (field.tag, field.lines)).collect());
@@ -324,6 +360,38 @@ mod tests {
     }
 
     #[test]
+    fn documents_joined_without_a_line_end_are_messages_of_their_own() {
+        // [DK 8.1] rule 6 "begins with a leading <CR><LF>": left out, the
+        // end of one document and the start of the next are one line.
+        let (read, diagnostics) = messages(":20:A\r\n:25:1\r\n:86:x\r\n-:20:B\r\n:25:2\r\n-:20:C\r\n\r\n:21:3\r\n-");
+        let message = |id, tag, value| vec![(":20:", vec![id]), (tag, vec![value])];
+        let mut first = message("A", ":25:", "1");
+        first.push((":86:", vec!["x"]));
+        assert_eq!(read, [first, message("B", ":25:", "2"), message("C", ":21:", "3")]);
+        assert_eq!(diagnostics, [DiagnosticKind::Structure, DiagnosticKind::Structure]);
+        // After a document with nothing in it, and after an end marker.
+        for nothing in ["-", "\r\n-", ":20:A\r\n:25:1\r\n-\r\n-"] {
+            let text = format!("{nothing}:20:B\r\n:25:2\r\n-");
+            let (read, _) = messages(&text);
+            assert_eq!(read.last(), Some(&message("B", ":25:", "2")), "{nothing:?}");
+            assert_eq!(read.len(), if nothing.starts_with(':') { 2 } else { 1 }, "{nothing:?}");
+        }
+    }
+
+    #[test]
+    fn a_text_that_looks_like_the_start_of_a_message_does_not_split_its_field() {
+        // A purpose of the payer, wrapped by the bank at any place: what
+        // follows is more text, the next entry, or the end; never the
+        // second field of a message.
+        for after in ["more", ":61:y", ":62F:z", ":86:i", "-", "", "-\r\n:20:B\r\n:25:2\r\n-"] {
+            let text = format!(":20:A\r\n:25:1\r\n:86:Zug ab 18\r\n-:20:15 Uhr\r\n{after}");
+            let (read, _) = messages(&text);
+            assert_eq!(&read[0][2].1[..2], ["Zug ab 18", "-:20:15 Uhr"], "{after}");
+            assert_eq!(read.len(), if after.contains(":25:") { 2 } else { 1 }, "{after}");
+        }
+    }
+
+    #[test]
     fn a_swift_envelope_is_taken_off() {
         // Exported files.
         let text = "{1:F01BANKDEFFAXXX0000000000}{2:I940BANKDEFFXXXXN}{4:\r\n:20:A\r\n:86:x\r\n-}{5:{CHK:1}}\r\n\
@@ -337,7 +405,7 @@ mod tests {
     fn a_field_longer_than_allowed_is_refused() {
         let limits = Limits { max_text_len: 5, ..Limits::default() };
         let mut recorder = Recorder::new(&limits);
-        let mut lexer = Lexer::new(":86:abc\r\ndef\r\n-", &limits, |tag, _| tag == ":20:");
+        let mut lexer = Lexer::new(":86:abc\r\ndef\r\n-", &limits, START);
         assert_eq!(lexer.next_message(&mut recorder), Err(ReadError::TooLarge(LimitKind::TextLen)));
     }
 }

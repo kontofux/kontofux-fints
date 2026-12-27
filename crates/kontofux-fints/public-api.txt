@@ -1506,6 +1506,7 @@ pub kontofux_fints::op::OperationKind::Login
 pub kontofux_fints::op::OperationKind::ModifyDirectDebit
 pub kontofux_fints::op::OperationKind::ModifyScheduledTransfer
 pub kontofux_fints::op::OperationKind::ModifyStandingOrder
+pub kontofux_fints::op::OperationKind::PendingTransactions
 pub kontofux_fints::op::OperationKind::RegisterMobile
 pub kontofux_fints::op::OperationKind::RemoveTanMedium
 pub kontofux_fints::op::OperationKind::ScheduledDebits
@@ -2450,6 +2451,39 @@ pub fn kontofux_fints::payload::Payload::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints::payload::Payload
 pub fn kontofux_fints::payload::Payload::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints::payload::Payload
+pub struct kontofux_fints::op::PendingTransactions
+impl kontofux_fints::op::PendingTransactions
+pub fn kontofux_fints::op::PendingTransactions::account(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::op::PendingTransactions::is_without_tan(&self) -> bool
+pub fn kontofux_fints::op::PendingTransactions::of(impl core::convert::Into<kontofux_fints::types::AccountRef>) -> Self
+pub fn kontofux_fints::op::PendingTransactions::touchdown(&self) -> core::option::Option<&kontofux_fints::types::Touchdown>
+pub fn kontofux_fints::op::PendingTransactions::without_tan(self) -> Self
+impl core::clone::Clone for kontofux_fints::op::PendingTransactions
+pub fn kontofux_fints::op::PendingTransactions::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::op::PendingTransactions
+impl core::cmp::PartialEq for kontofux_fints::op::PendingTransactions
+pub fn kontofux_fints::op::PendingTransactions::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::op::PendingTransactions
+pub fn kontofux_fints::op::PendingTransactions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints::op::PendingTransactions
+impl kontofux_fints::op::Operation for kontofux_fints::op::PendingTransactions
+pub type kontofux_fints::op::PendingTransactions::Output = kontofux_fints::op::PendingTransactionsPage
+pub const kontofux_fints::op::PendingTransactions::KIND: kontofux_fints::op::OperationKind
+pub fn kontofux_fints::op::PendingTransactions::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+impl kontofux_fints::op::Paged for kontofux_fints::op::PendingTransactions
+pub fn kontofux_fints::op::PendingTransactions::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
+#[non_exhaustive] pub struct kontofux_fints::op::PendingTransactionsPage
+pub kontofux_fints::op::PendingTransactionsPage::pending: core::option::Option<kontofux_fints::payload::Payload>
+impl kontofux_fints::op::PendingTransactionsPage
+pub fn kontofux_fints::op::PendingTransactionsPage::new(core::option::Option<kontofux_fints::payload::Payload>) -> Self
+impl core::clone::Clone for kontofux_fints::op::PendingTransactionsPage
+pub fn kontofux_fints::op::PendingTransactionsPage::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::op::PendingTransactionsPage
+impl core::cmp::PartialEq for kontofux_fints::op::PendingTransactionsPage
+pub fn kontofux_fints::op::PendingTransactionsPage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::op::PendingTransactionsPage
+pub fn kontofux_fints::op::PendingTransactionsPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints::op::PendingTransactionsPage
 pub struct kontofux_fints::op::PendingTransfer
 impl kontofux_fints::op::PendingTransfer
 pub fn kontofux_fints::op::PendingTransfer::account(&self) -> &kontofux_fints::types::AccountRef
@@ -3168,6 +3202,10 @@ impl kontofux_fints::op::Operation for kontofux_fints::op::ModifyStandingOrder
 pub type kontofux_fints::op::ModifyStandingOrder::Output = kontofux_fints::op::OrderReceipt
 pub const kontofux_fints::op::ModifyStandingOrder::KIND: kontofux_fints::op::OperationKind
 pub fn kontofux_fints::op::ModifyStandingOrder::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
+impl kontofux_fints::op::Operation for kontofux_fints::op::PendingTransactions
+pub type kontofux_fints::op::PendingTransactions::Output = kontofux_fints::op::PendingTransactionsPage
+pub const kontofux_fints::op::PendingTransactions::KIND: kontofux_fints::op::OperationKind
+pub fn kontofux_fints::op::PendingTransactions::reference(&self) -> core::option::Option<&kontofux_fints::types::OrderRef>
 impl kontofux_fints::op::Operation for kontofux_fints::op::RegisterMobile
 pub type kontofux_fints::op::RegisterMobile::Output = kontofux_fints::op::MobileRegistration
 pub const kontofux_fints::op::RegisterMobile::KIND: kontofux_fints::op::OperationKind
@@ -3240,6 +3278,8 @@ impl kontofux_fints::op::Paged for kontofux_fints::op::DepotTransactions
 pub fn kontofux_fints::op::DepotTransactions::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 impl kontofux_fints::op::Paged for kontofux_fints::op::ElectronicStatements
 pub fn kontofux_fints::op::ElectronicStatements::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
+impl kontofux_fints::op::Paged for kontofux_fints::op::PendingTransactions
+pub fn kontofux_fints::op::PendingTransactions::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 impl kontofux_fints::op::Paged for kontofux_fints::op::ScheduledDebits
 pub fn kontofux_fints::op::ScheduledDebits::continue_from(&self, kontofux_fints::types::Touchdown) -> Self
 impl kontofux_fints::op::Paged for kontofux_fints::op::ScheduledTransfers
@@ -3864,6 +3904,7 @@ pub kontofux_fints::state::Service::ElectronicStatements
 pub kontofux_fints::state::Service::InstantBatchTransfer
 pub kontofux_fints::state::Service::InstantStatus
 pub kontofux_fints::state::Service::InstantTransfer
+pub kontofux_fints::state::Service::PendingTransactions
 pub kontofux_fints::state::Service::PinChange
 pub kontofux_fints::state::Service::ScheduledTransfer
 pub kontofux_fints::state::Service::Securities

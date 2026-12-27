@@ -172,12 +172,14 @@ pub enum OperationKind {
     ChangeSecuritiesOrder,
     /// [`crate::op::CancelSecuritiesOrder`].
     CancelSecuritiesOrder,
+    /// [`crate::op::PendingTransactions`].
+    PendingTransactions,
 }
 
 impl OperationKind {
     /// Every kind with the number that stands for it in persisted values.
     /// Numbers are never reused.
-    pub(super) const CODES: [(Self, u8); 44] = [
+    pub(super) const CODES: [(Self, u8); 45] = [
         (Self::Login, 1),
         (Self::Synchronize, 2),
         (Self::Accounts, 3),
@@ -205,7 +207,7 @@ impl OperationKind {
         (Self::ModifyDirectDebit, 24),
         (Self::CancelDirectDebit, 25),
         (Self::CancelDebitBatch, 26),
-        // The account services take 40 to 51.
+        // The account services take 40 to 52.
         (Self::ElectronicStatements, 40),
         (Self::AcknowledgeStatements, 41),
         (Self::StatementOverview, 42),
@@ -218,6 +220,7 @@ impl OperationKind {
         (Self::RemoveTanMedium, 49),
         (Self::ActivateTanGenerator, 50),
         (Self::SynchronizeTanGenerator, 51),
+        (Self::PendingTransactions, 52),
         // The securities business takes 60 to 69.
         (Self::DepotStatement, 60),
         (Self::DepotTransactions, 61),
@@ -278,6 +281,7 @@ impl OperationKind {
             | Self::Accounts
             | Self::Balance
             | Self::Statement
+            | Self::PendingTransactions
             | Self::TanMedia
             | Self::StandingOrders
             | Self::InstantStatus

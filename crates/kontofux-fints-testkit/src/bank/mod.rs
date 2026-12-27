@@ -52,7 +52,7 @@ use kontofux_fints::transport::{self, Delivery, Kind};
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::{blocking, client};
 
-pub use self::account::{MockAccount, MockBalance, MockStatement, StatementFormat};
+pub use self::account::{MockAccount, MockBalance, MockPendingItems, MockStatement, StatementFormat};
 pub use self::debit::{MockDebitBatch, MockDirectDebit};
 pub use self::fault::{At, Fault};
 pub use self::instant::InstantOutcome;

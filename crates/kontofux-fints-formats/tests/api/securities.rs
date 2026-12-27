@@ -8,7 +8,7 @@ use kontofux_fints::types::{AccountRef, BankCode, Iban};
 use kontofux_fints_formats::securities::{
     DepotAccount, Instrument, Order, OrderType, Quantity, QuantityKind, Side, TradingSession, Venue,
 };
-use kontofux_fints_formats::{Decimal, Limits, ReadError, WriteError, bridge, mt502};
+use kontofux_fints_formats::{Decimal, Limits, ReadError, WriteError, bridge, mt502, mt535};
 
 use crate::support::{assert_send_sync, vector};
 
@@ -88,4 +88,19 @@ fn the_securities_types_can_cross_threads() {
     assert_send_sync::<Settlement>();
     assert_send_sync::<OrderCopy>();
     assert_send_sync::<Order>();
+}
+
+#[test]
+fn holdings_joined_without_a_line_end_are_statements_of_their_own() {
+    // [Datenformate C] a document begins with CR LF; left out between two,
+    // the end of one and the start of the next are one line.
+    let one = vector("mt535/holdings.sta");
+    let one = one.trim_ascii();
+    let alone = mt535::read(one, &Limits::default()).unwrap();
+    let joined = [one, one].concat();
+    assert!(joined.windows(10).any(|text| text == b"-:16R:GENL"));
+
+    let read = mt535::read(&joined, &Limits::default()).unwrap();
+
+    assert_eq!(read.value, [alone.value.clone(), alone.value].concat());
 }

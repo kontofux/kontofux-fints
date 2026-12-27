@@ -17,8 +17,9 @@ Nothing has been released yet. The first release will contain:
   (including older segment versions that banks still offer): dialogs,
   synchronisation, one-step banks, strong customer authentication (TAN,
   decoupled approval, TAN media, photoTAN containers), Verification of
-  Payee, accounts, balances, statements with pages (MT940 and camt),
-  electronic statements, single, instant, scheduled and batch transfers,
+  Payee, accounts, balances, statements with pages (MT940 and camt), the
+  list of pending transactions some banks keep beside them (`HKVMK`,
+  `PendingTransactions`), electronic statements, single, instant, scheduled and batch transfers,
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
   business transactions need a TAN (`Capabilities::service`,
@@ -30,6 +31,14 @@ Nothing has been released yet. The first release will contain:
   application's registration number.
   RAH-10 key media behind the unstable feature `unstable-rah`.
 - `kontofux-fints-banking`: the stable application API in banking terms.
+  Pending transactions reach the application also where the bank names them
+  only in a list of its own: `transactions_with_pending` asks for it where
+  the statement named none, never with a TAN and never at the cost of the
+  transactions; where a pending document of the statement names none and the
+  bank does not give the list, that "none" stands.
+  `Transactions::pending_is_complete` says whether they are all,
+  `Transactions::pending_list` why not, and `pending_transactions` asks for
+  the list alone.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The
@@ -75,6 +84,21 @@ For those who built from an earlier commit; nothing of the API was removed.
   and others paid back and the bank gives no total; they were added up.
 - camt: an amount or a rate that cannot be read is reported also in
   `AmtDtls` and `Chrgs`.
+- camt: an entry of the pending part of a statement answer ("Nicht
+  gebuchte camt-Umsätze") without a status, or with one the reader does not
+  know, is pending; it was information only, and an application that shows
+  booked and pending transactions did not show it. `INFO` and `FUTR` stay
+  what they are, and the diagnostics still name the deviation. In both
+  parts the status an entry gets no longer depends on how many diagnostics
+  are kept.
+- camt: a status given as the bank's own term (`Sts/Prtry`) is read, also in
+  documents read directly (`camt::read`): one of the codes `BOOK`, `PDNG`,
+  `INFO` and `FUTR` as that code, any other as an unknown status instead of
+  a missing one. An entry with an unknown one is information in the booked
+  part of an answer and in a camt.053, where it was booked.
+- MT940, MT942 and the securities messages: documents joined without the
+  line end between them (`-:20:`) are messages of their own; the second one
+  was read as a part of the first, with its account and currency.
 - MT940: `IBAN+` and `BIC+` fill a missing IBAN and BIC also beside an old
   account number and bank code. Text without a keyword behind a valid IBAN,
   BIC or purpose code (`PURP+`) is remittance text instead of a part of the

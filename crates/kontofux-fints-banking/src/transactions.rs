@@ -3,11 +3,13 @@
 //! `kontofux-fints-formats`, with a flat view for "one line per
 //! transaction", sorted by what each entry says it is.
 
+use kontofux_fints::feedback::FeedbackSet;
 use kontofux_fints::op::{Payload, StatementDocuments};
 use kontofux_fints_formats::bridge::{self, Slot};
 use kontofux_fints_formats::{Diagnostic, Entry, EntryStatus, Format, Limits, Severity, Statement, Transaction};
 
 use crate::error::{Error, Gap};
+use crate::pending::PendingList;
 use crate::period::Period;
 
 /// The transactions of an account, read from the statements the bank sent.
@@ -26,6 +28,9 @@ use crate::period::Period;
 /// status: [`Transactions::booked`] holds the booked entries of all
 /// documents, [`Transactions::pending`] the announced ones,
 /// [`Transactions::information`] those for information only (camt `INFO`).
+/// Where an entry has no status, the document's part of the answer decides:
+/// booked or not booked; an unknown one in the part not booked is pending,
+/// in the booked part information.
 ///
 /// Pages and documents are joined in the bank's order: the oldest statement
 /// first, as the bank delivers them.
@@ -42,6 +47,16 @@ pub struct Transactions {
     /// The bank's retention period moved the start the application asked
     /// for.
     pub(crate) shortened: bool,
+    pub(crate) pending_list: PendingList,
+    /// The bank's own list is among the pending statements. Gaps of theirs
+    /// are the list's then ([`Transactions::statement_gaps`]). Those of the
+    /// statement's own pending document have none, as the list would not
+    /// have been asked for; except for a period in the past, whose pending
+    /// document does not count: an entry of it that could not be read is
+    /// only in [`Statement::unreadable`] and the diagnostics.
+    pub(crate) listed: bool,
+    /// What the bank said on its list, where it was asked for.
+    pub(crate) pending_feedback: FeedbackSet,
 }
 
 impl Transactions {
@@ -63,11 +78,72 @@ impl Transactions {
             let statements = transactions.read_document(document, limits, Slot::Booked)?;
             transactions.booked.extend(statements);
         }
+        let in_booked = transactions.inconsistencies;
         for document in &pending {
             let statements = transactions.read_document(document, limits, Slot::Pending)?;
             transactions.pending.extend(statements);
         }
+        // A field without a document in it says nothing about pending
+        // transactions; a document without entries says there are none.
+        if !transactions.pending.is_empty() {
+            let inconsistencies = transactions.inconsistencies.saturating_sub(in_booked);
+            let gaps = gaps_of(transactions.pending.iter(), inconsistencies);
+            transactions.pending_list = PendingList::in_statement(gaps);
+        } else if transactions.pending_entries().next().is_some() {
+            transactions.pending_list = PendingList::in_statement(transactions.gaps());
+        }
         Ok(transactions)
+    }
+
+    /// Reads the bank's own list of pending transactions, an MT942; `None`
+    /// is an empty list.
+    ///
+    /// # Errors
+    ///
+    /// As [`Transactions::read`].
+    pub(crate) fn read_pending(document: Option<&Payload>, limits: &Limits) -> Result<Self, Error> {
+        let mut transactions = Self { listed: true, ..Self::default() };
+        if let Some(document) = document {
+            transactions.pending = transactions.read_document(document, limits, Slot::Pending)?;
+        }
+        Ok(transactions)
+    }
+
+    /// Whether the bank's own list can add to what the statement says: it
+    /// names no pending transaction, and its part for them has no gap that
+    /// could hide one.
+    pub(crate) fn names_none_pending(&self) -> bool {
+        matches!(self.pending_list, PendingList::NotRequested | PendingList::InStatement)
+            && self.pending_entries().next().is_none()
+    }
+
+    /// Adds the bank's own list to a statement that named no pending
+    /// transactions, its diagnostics within `max_diagnostics`. Its
+    /// contradictions stay with the list ([`PendingList::Incomplete`]). What
+    /// the statement's pending document held besides (entries for
+    /// information only) stays.
+    pub(crate) fn add_listed(&mut self, listed: Self, max_diagnostics: usize) {
+        self.pending.extend(listed.pending);
+        self.pending_list = listed.pending_list;
+        self.listed = true;
+        self.pending_feedback = listed.pending_feedback;
+        self.suppressed = self.suppressed.saturating_add(listed.suppressed);
+        for diagnostic in listed.diagnostics {
+            self.keep(diagnostic, max_diagnostics);
+        }
+    }
+
+    /// Notes that the bank's own list did not come, because of `error`.
+    ///
+    /// With `none_stands`, a statement that said there are none keeps its
+    /// word, as it would without a list: a bank that does not give the list
+    /// answers so every time, and an application must not keep a pending
+    /// transaction for ever because of it.
+    pub(crate) fn list_failed(&mut self, list: PendingList, none_stands: bool, error: &Error) {
+        if !(none_stands && self.pending_list == PendingList::InStatement) {
+            self.pending_list = list;
+        }
+        self.pending_feedback = error.feedback().cloned().unwrap_or_default();
     }
 
     /// The statements of one document, the slot of the answer deciding the
@@ -104,15 +180,16 @@ impl Transactions {
     /// What the statements lack: the entries the readers could not read,
     /// and contradictions that say an entry may be missing or misread.
     pub(crate) fn gaps(&self) -> Vec<Gap> {
-        let count: usize = self.all_statements().map(|statement| statement.unreadable().len()).sum();
-        let mut gaps = Vec::new();
-        if count > 0 {
-            gaps.push(Gap::UnreadableEntries { count });
+        gaps_of(self.all_statements(), self.inconsistencies)
+    }
+
+    /// As [`Transactions::gaps`], without those of the bank's own list of
+    /// pending transactions, which [`PendingList::Incomplete`] names.
+    pub(crate) fn statement_gaps(&self) -> Vec<Gap> {
+        match self.listed {
+            true => gaps_of(self.booked.iter(), self.inconsistencies),
+            false => self.gaps(),
         }
-        if self.inconsistencies > 0 {
-            gaps.push(Gap::Inconsistent { count: self.inconsistencies });
-        }
-        gaps
     }
 
     fn all_statements(&self) -> impl Iterator<Item = &Statement> {
@@ -144,7 +221,8 @@ impl Transactions {
     }
 
     /// The transactions the bank announces but has not booked yet (MT942,
-    /// or camt entries with status `PDNG`), one item per transaction.
+    /// camt entries with status `PDNG`, and those of the pending document
+    /// without a status the reader knows), one item per transaction.
     pub fn pending(&self) -> impl Iterator<Item = Transaction<'_>> {
         self.with_status(EntryStatus::Pending)
     }
@@ -176,6 +254,35 @@ impl Transactions {
     /// The statements of the documents of transactions not booked yet.
     pub fn pending_statements(&self) -> &[Statement] {
         &self.pending
+    }
+
+    /// Whether [`Transactions::pending`] is all the bank says is pending
+    /// now: **only then may an application that keeps pending transactions
+    /// remove one that is no longer named.**
+    ///
+    /// They came with the statement or from the bank's own list, without a
+    /// gap ([`PendingList::InStatement`], [`PendingList::Listed`]), and the
+    /// period asked for reaches today. Never for a period that ended in the
+    /// past: a statement names none for it, and what was booked since is not
+    /// in it, so that a pending transaction would vanish without its
+    /// booking.
+    pub fn pending_is_complete(&self) -> bool {
+        // An end is kept only where it lies in the past (`Period::within`).
+        matches!(self.pending_list, PendingList::InStatement | PendingList::Listed) && self.period.to().is_none()
+    }
+
+    /// Where the pending transactions come from, or why they are not all
+    /// the bank has. Whether one that is no longer named is gone says
+    /// [`Transactions::pending_is_complete`].
+    pub fn pending_list(&self) -> &PendingList {
+        &self.pending_list
+    }
+
+    /// The bank's return codes on its own list of pending transactions, of
+    /// all its pages or of its refusal; empty where it was not asked. They
+    /// are not among those of the reply, which are about the statement.
+    pub fn pending_feedback(&self) -> &FeedbackSet {
+        &self.pending_feedback
     }
 
     /// What the readers noticed and tolerated in the bank's documents, at
@@ -217,6 +324,19 @@ impl Transactions {
     }
 }
 
+/// The gaps of `statements` with this many contradictions.
+fn gaps_of<'a>(statements: impl Iterator<Item = &'a Statement>, inconsistencies: usize) -> Vec<Gap> {
+    let count: usize = statements.map(|statement| statement.unreadable().len()).sum();
+    let mut gaps = Vec::new();
+    if count > 0 {
+        gaps.push(Gap::UnreadableEntries { count });
+    }
+    if inconsistencies > 0 {
+        gaps.push(Gap::Inconsistent { count: inconsistencies });
+    }
+    gaps
+}
+
 #[cfg(test)]
 mod tests {
     use kontofux_fints::op::{Booked, PayloadFormat, StatementCollector, StatementPage};
@@ -246,6 +366,21 @@ mod tests {
         assert_eq!(transactions.booked().map(cents).collect::<Vec<_>>(), [Some(-50)]);
         assert_eq!(transactions.pending().map(cents).collect::<Vec<_>>(), [Some(-200)]);
         assert!(transactions.gaps().is_empty());
+    }
+
+    #[test]
+    fn a_gap_in_the_booked_document_leaves_the_pending_one_complete() {
+        // The closing balance of BOOKED is 0.50.
+        let disagrees = [&BOOKED[..BOOKED.len() - 10], b"EUR0,40\r\n-"].concat();
+        let transactions = Transactions::read(documents(&disagrees, Some(PENDING)), &Limits::default()).unwrap();
+        assert_eq!(transactions.gaps(), [Gap::Inconsistent { count: 1 }]);
+        assert_eq!(transactions.pending_list(), &PendingList::InStatement);
+
+        // The sum of the pending debits says 3.00, the entry 2.00.
+        let sum = String::from_utf8(PENDING.to_vec()).unwrap().replace(":90D:1EUR2,00", ":90D:1EUR3,00");
+        let transactions = Transactions::read(documents(BOOKED, Some(sum.as_bytes())), &Limits::default()).unwrap();
+        let gaps = vec![Gap::Inconsistent { count: 1 }];
+        assert_eq!(transactions.pending_list(), &PendingList::Incomplete { gaps });
     }
 
     #[test]

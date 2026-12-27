@@ -152,10 +152,12 @@ pub fn kontofux_fints_banking::blocking::Bank<T, S>::balance(&mut self, &kontofu
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::depot_transactions(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints_banking::DepotActivity, kontofux_fints::op::securities::turnovers::DepotTransactions>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::holdings(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints_banking::Holdings, kontofux_fints::op::securities::depot::DepotStatement>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::instant_status(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, &kontofux_fints::types::OrderId) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints::op::instant::InstantPaymentStatus, kontofux_fints::op::instant::InstantStatus>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::pending_transactions(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints_banking::Transactions, kontofux_fints::op::pending::PendingTransactions>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::securities_orders(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::op::securities::status::SecuritiesOrderState>, kontofux_fints::op::securities::status::SecuritiesOrders>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::statement_documents(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints_banking::Documents, kontofux_fints::op::electronic::ElectronicStatements>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::statement_overview(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::op::electronic::overview::StatementSummary>, kontofux_fints::op::electronic::overview::StatementOverview>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::transactions(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints_banking::Transactions, kontofux_fints::op::statement::Statement>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::transactions_with_pending(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints_banking::Transactions, kontofux_fints::op::statement::Statement>
 impl<T: kontofux_fints::blocking::Transport, S: kontofux_fints::blocking::Store> kontofux_fints_banking::blocking::Bank<T, S>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::acknowledge(&mut self, kontofux_fints::types::IntentId) -> core::result::Result<bool, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::discard_challenge(&mut self) -> core::result::Result<bool, kontofux_fints_banking::Error>
@@ -252,10 +254,12 @@ pub async fn kontofux_fints_banking::client::Bank<T, S>::balance(&mut self, &kon
 pub async fn kontofux_fints_banking::client::Bank<T, S>::depot_transactions(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::client::Stepped<kontofux_fints_banking::DepotActivity, kontofux_fints::op::securities::turnovers::DepotTransactions>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::holdings(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<kontofux_fints_banking::Holdings, kontofux_fints::op::securities::depot::DepotStatement>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::instant_status(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, &kontofux_fints::types::OrderId) -> kontofux_fints_banking::client::Stepped<kontofux_fints::op::instant::InstantPaymentStatus, kontofux_fints::op::instant::InstantStatus>
+pub async fn kontofux_fints_banking::client::Bank<T, S>::pending_transactions(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<kontofux_fints_banking::Transactions, kontofux_fints::op::pending::PendingTransactions>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::securities_orders(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::op::securities::status::SecuritiesOrderState>, kontofux_fints::op::securities::status::SecuritiesOrders>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::statement_documents(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<kontofux_fints_banking::Documents, kontofux_fints::op::electronic::ElectronicStatements>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::statement_overview(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::op::electronic::overview::StatementSummary>, kontofux_fints::op::electronic::overview::StatementOverview>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::transactions(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::client::Stepped<kontofux_fints_banking::Transactions, kontofux_fints::op::statement::Statement>
+pub async fn kontofux_fints_banking::client::Bank<T, S>::transactions_with_pending(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account, kontofux_fints_banking::Period) -> kontofux_fints_banking::client::Stepped<kontofux_fints_banking::Transactions, kontofux_fints::op::statement::Statement>
 impl<T: kontofux_fints::client::Transport, S: kontofux_fints::client::Store> kontofux_fints_banking::client::Bank<T, S>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::acknowledge(&mut self, kontofux_fints::types::IntentId) -> core::result::Result<bool, kontofux_fints_banking::Error>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::discard_challenge(&mut self) -> core::result::Result<bool, kontofux_fints_banking::Error>
@@ -377,6 +381,8 @@ pub use kontofux_fints_banking::ops::OperationKind
 pub use kontofux_fints_banking::ops::Paged
 pub use kontofux_fints_banking::ops::Payload
 pub use kontofux_fints_banking::ops::PayloadFormat
+pub use kontofux_fints_banking::ops::PendingTransactions
+pub use kontofux_fints_banking::ops::PendingTransactionsPage
 pub use kontofux_fints_banking::ops::PendingTransfer
 pub use kontofux_fints_banking::ops::PriceQuality
 pub use kontofux_fints_banking::ops::ReceiptStatus
@@ -659,6 +665,26 @@ impl core::hash::Hash for kontofux_fints_banking::OrderKind
 pub fn kontofux_fints_banking::OrderKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for kontofux_fints_banking::OrderKind
 impl core::marker::StructuralPartialEq for kontofux_fints_banking::OrderKind
+#[non_exhaustive] pub enum kontofux_fints_banking::PendingList
+pub kontofux_fints_banking::PendingList::Failed(kontofux_fints_banking::PendingFailure)
+pub kontofux_fints_banking::PendingList::InStatement
+pub kontofux_fints_banking::PendingList::Incomplete
+pub kontofux_fints_banking::PendingList::Incomplete::gaps: alloc::vec::Vec<kontofux_fints_banking::Gap>
+pub kontofux_fints_banking::PendingList::Listed
+pub kontofux_fints_banking::PendingList::NotOffered
+pub kontofux_fints_banking::PendingList::NotPermitted
+pub kontofux_fints_banking::PendingList::NotRequested
+pub kontofux_fints_banking::PendingList::TanRequired
+impl core::clone::Clone for kontofux_fints_banking::PendingList
+pub fn kontofux_fints_banking::PendingList::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banking::PendingList
+impl core::cmp::PartialEq for kontofux_fints_banking::PendingList
+pub fn kontofux_fints_banking::PendingList::eq(&self, &Self) -> bool
+impl core::default::Default for kontofux_fints_banking::PendingList
+pub fn kontofux_fints_banking::PendingList::default() -> Self
+impl core::fmt::Debug for kontofux_fints_banking::PendingList
+pub fn kontofux_fints_banking::PendingList::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banking::PendingList
 #[non_exhaustive] pub enum kontofux_fints_banking::Speed
 pub kontofux_fints_banking::Speed::Instant
 pub kontofux_fints_banking::Speed::Standard
@@ -926,6 +952,20 @@ pub fn kontofux_fints_banking::Payment::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_banking::Payment
 pub fn kontofux_fints_banking::Payment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_banking::Payment
+pub struct kontofux_fints_banking::PendingFailure
+impl kontofux_fints_banking::PendingFailure
+pub fn kontofux_fints_banking::PendingFailure::dialog(&self) -> kontofux_fints::error::fate::DialogFate
+pub fn kontofux_fints_banking::PendingFailure::remedy(&self) -> kontofux_fints::error::fate::Remedy
+impl core::clone::Clone for kontofux_fints_banking::PendingFailure
+pub fn kontofux_fints_banking::PendingFailure::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banking::PendingFailure
+impl core::cmp::PartialEq for kontofux_fints_banking::PendingFailure
+pub fn kontofux_fints_banking::PendingFailure::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banking::PendingFailure
+pub fn kontofux_fints_banking::PendingFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for kontofux_fints_banking::PendingFailure
+pub fn kontofux_fints_banking::PendingFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banking::PendingFailure
 pub struct kontofux_fints_banking::Period
 impl kontofux_fints_banking::Period
 pub fn kontofux_fints_banking::Period::all() -> Self
@@ -965,6 +1005,9 @@ pub fn kontofux_fints_banking::Transactions::future(&self) -> impl core::iter::t
 pub fn kontofux_fints_banking::Transactions::information(&self) -> impl core::iter::traits::iterator::Iterator<Item = kontofux_fints_formats::model::flat::Transaction<'_>>
 pub fn kontofux_fints_banking::Transactions::pending(&self) -> impl core::iter::traits::iterator::Iterator<Item = kontofux_fints_formats::model::flat::Transaction<'_>>
 pub fn kontofux_fints_banking::Transactions::pending_entries(&self) -> impl core::iter::traits::iterator::Iterator<Item = &kontofux_fints_formats::model::entry::Entry>
+pub fn kontofux_fints_banking::Transactions::pending_feedback(&self) -> &kontofux_fints::feedback::set::FeedbackSet
+pub fn kontofux_fints_banking::Transactions::pending_is_complete(&self) -> bool
+pub fn kontofux_fints_banking::Transactions::pending_list(&self) -> &kontofux_fints_banking::PendingList
 pub fn kontofux_fints_banking::Transactions::pending_statements(&self) -> &[kontofux_fints_formats::model::Statement]
 pub fn kontofux_fints_banking::Transactions::period(&self) -> kontofux_fints_banking::Period
 pub fn kontofux_fints_banking::Transactions::shortened(&self) -> bool
@@ -1033,6 +1076,8 @@ impl kontofux_fints_banking::Request for kontofux_fints::op::electronic::overvie
 pub type kontofux_fints::op::electronic::overview::StatementOverview::Value = <kontofux_fints::op::electronic::overview::StatementOverview as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::instant::InstantStatus
 pub type kontofux_fints::op::instant::InstantStatus::Value = <kontofux_fints::op::instant::InstantStatus as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::pending::PendingTransactions
+pub type kontofux_fints::op::pending::PendingTransactions::Value = kontofux_fints_banking::Transactions
 impl kontofux_fints_banking::Request for kontofux_fints::op::pin::ChangePin
 pub type kontofux_fints::op::pin::ChangePin::Value = kontofux_fints::security::credentials::Credentials
 impl kontofux_fints_banking::Request for kontofux_fints::op::pin::LockPin

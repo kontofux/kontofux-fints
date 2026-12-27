@@ -70,13 +70,19 @@ pub fn format_of(payload: &Payload) -> Option<Format> {
 /// [`ReadError::NotRecognised`] for a payload of another format; otherwise the errors of the reader
 /// it uses.
 pub fn read_statements(payload: &Payload, limits: &Limits) -> Result<Read<Vec<Statement>>, ReadError> {
+    read_noting(payload, limits).map(|(read, _)| read)
+}
+
+/// [`read_statements`] with the camt entries whose status is not the bank's
+/// word.
+fn read_noting(payload: &Payload, limits: &Limits) -> Result<(Read<Vec<Statement>>, camt::UnstatedEntries), ReadError> {
     match format_of(payload) {
-        Some(Format::Mt940 | Format::Mt942) => mt940::read(payload.bytes(), limits),
+        Some(Format::Mt940 | Format::Mt942) => Ok((mt940::read(payload.bytes(), limits)?, Vec::new())),
         Some(Format::Iso20022(schema))
             if matches!(schema.message(), Message::Camt052 | Message::Camt053 | Message::Camt054) =>
         {
             if camt::SUPPORTED.contains(&schema) {
-                camt::read(payload.bytes(), limits)
+                camt::read_noting(payload.bytes(), limits)
             } else {
                 Err(ReadError::UnsupportedSchema(schema.to_string()))
             }
@@ -87,10 +93,13 @@ pub fn read_statements(payload: &Payload, limits: &Limits) -> Result<Read<Vec<St
 
 /// As [`read_statements`], for a document the bank delivered in `slot` of
 /// its answer: the slot decides the status of MT940/MT942 entries, a
-/// document of the pending slot holds no booked entry, and a camt entry of
-/// the booked slot without a status of its own is booked [Messages
-/// C.2.1.1.1, C.2.3.1.1.1]. An explicit camt status is
-/// kept otherwise (a booked camt document may announce pending entries).
+/// document of the pending slot holds no booked entry, and a camt entry
+/// without a status of its own is booked in the booked slot and pending in
+/// the pending one [Messages C.2.1.1.1, C.2.3.1.1.1]. In the pending slot
+/// so is one whose status the reader does not know; in the booked slot that
+/// stays information, since it is not known to be on the account. A camt
+/// status the reader knows is kept otherwise (a booked camt document may
+/// announce pending entries; `INFO` and `FUTR` stay in both).
 /// Each statement whose entries the slot changed gets a
 /// [`DiagnosticKind::StatusFromSlot`](crate::DiagnosticKind::StatusFromSlot).
 ///
@@ -98,9 +107,9 @@ pub fn read_statements(payload: &Payload, limits: &Limits) -> Result<Read<Vec<St
 ///
 /// As [`read_statements`].
 pub fn read_statements_in(payload: &Payload, limits: &Limits, slot: Slot) -> Result<Read<Vec<Statement>>, ReadError> {
-    let mut read = read_statements(payload, limits)?;
+    let (mut read, unstated) = read_noting(payload, limits)?;
     let swift = matches!(format_of(payload), Some(Format::Mt940 | Format::Mt942));
-    slot::apply(&mut read, slot, swift, limits);
+    slot::apply(&mut read, &unstated, slot, swift, limits);
     Ok(read)
 }
 

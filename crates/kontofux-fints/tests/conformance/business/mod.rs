@@ -19,6 +19,7 @@
 //! | [Messages C.2.1.2] Saldenabfrage | HKSAL, HISAL, HISALS (6, 7, 8) | [`balance`] |
 //! | [Messages C.2.1.1.1] Kontoumsätze MT940/MT942 | HKKAZ, HIKAZ, HIKAZS (6, 7) | [`statement`] |
 //! | [Messages C.2.3.1.1] Kontoumsätze camt.052 | HKCAZ, HICAZ, HICAZS (1) | [`camt`] |
+//! | [Messages C.2.1.1.5] Vormerkposten MT942 | HKVMK, HIVMK, HIVMKS (1) | [`pending`] |
 //! | [Formals B.6.3] Aufsetzpunkt, code 3040, 9210 | touchdown in HIRMS and the requests | [`touchdown`] |
 //! | [Messages C.10.2.1] SEPA-Einzelüberweisung | HKCCS, HICCSS (1) | [`transfer`] |
 //! | [Messages C.10.2.9, C.10.3.5] Instant Payment, single and batch | HKIPZ, HIIPZ, HIIPZS, HKIPM, HIIPM, HIIPMS (1, 2) | [`instant`] |
@@ -44,6 +45,7 @@ mod electronic;
 pub(crate) mod exchanges;
 mod instant;
 mod older;
+mod pending;
 mod scheduled;
 mod securities;
 mod standing;

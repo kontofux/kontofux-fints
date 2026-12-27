@@ -62,7 +62,9 @@ developer guide is `../kontofux-fints/docs/GUIDE.md`.
   of their own.
 - **Reading.** Accounts, balances, transactions (in the format the bank
   offers, across pages and challenges, joined and read into typed entries;
-  `booked()` holds booked entries only), electronic statements, depots,
+  `booked()` holds booked entries only), the pending transactions some
+  banks name only in a list of their own (`transactions_with_pending`,
+  which says whether they are all), electronic statements, depots,
   orders the bank holds. A result that is not all the bank holds is
   `Error::Incomplete`, with what was read inside.
 - **Orders in two steps.** `prepare_*` checks everything that needs no I/O

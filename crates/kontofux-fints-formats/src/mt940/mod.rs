@@ -132,7 +132,8 @@
 //! Tolerated and reported as [`Diagnostic`](crate::Diagnostic)s, with
 //! everything else read as usual: line ends other than CR LF (LF alone, and
 //! the `@@` of older FinTS servers) as [`DiagnosticKind::Structure`]; a
-//! missing `-` after the last message, also `Structure`; a line inside a
+//! missing `-` after the last message, also `Structure`; a missing line end
+//! between the `-` of one document and the next (`-:20:`), `Structure`; a line inside a
 //! field that starts with a hyphen (wrapped text such as `-11-18`, or a
 //! lone `-` that no message start follows), which continues its field
 //! rather than end the message, `Structure`; an amount of `:61:` without
@@ -193,6 +194,7 @@ pub use crate::swift::Encoding;
 use crate::diag::{Limits, Read, ReadError};
 use crate::model::Statement;
 use crate::swift;
+use crate::swift::lexer::MessageStart;
 #[cfg(doc)]
 use crate::{
     diag::DiagnosticKind,
@@ -227,16 +229,15 @@ pub fn read_with_encoding(
     limits: &Limits,
 ) -> Result<Read<Vec<Statement>>, ReadError> {
     let mut entries = swift::EntryCount::new(limits);
-    swift::read(document, encoding, limits, starts_statement, |message, recorder| {
+    swift::read(document, encoding, limits, START, |message, recorder| {
         message::statement(&message, &mut entries, recorder)
     })
 }
 
 /// A message starts with `:20:` ([DK 8.2.1]): where the end marker of the
 /// one before is missing, the next `:20:` ends it.
-fn starts_statement(tag: &str, _rest: &str) -> bool {
-    tag == ":20:"
-}
+/// After it comes `:21:` or the account.
+const START: MessageStart = MessageStart { starts: |tag, _| tag == ":20:", second: &[":21:", ":25:", ":25P:"] };
 
 #[cfg(test)]
 mod tests {

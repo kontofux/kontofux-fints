@@ -43,6 +43,7 @@ mod login;
 mod methods;
 mod parity;
 mod payee;
+mod pending;
 mod reach;
 mod securities;
 mod services;

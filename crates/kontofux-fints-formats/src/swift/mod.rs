@@ -22,13 +22,13 @@ use crate::diag::{LimitKind, Limits, Read, ReadError, Recorder};
 /// length before anything is decoded, then the number of messages, the
 /// length of a field (in the lexer) and the diagnostics kept.
 ///
-/// `starts_message` names the field that starts a message, so that a
-/// message whose end marker is missing ends where the next one starts.
+/// `start` names the field that starts a message, so that a message whose
+/// end marker is missing ends where the next one starts.
 pub(crate) fn read<T>(
     document: &[u8],
     encoding: Encoding,
     limits: &Limits,
-    starts_message: MessageStart,
+    start: MessageStart,
     mut each: impl FnMut(Message<'_>, &mut Recorder) -> Result<T, ReadError>,
 ) -> Result<Read<Vec<T>>, ReadError> {
     if document.len() > limits.max_len {
@@ -36,7 +36,7 @@ pub(crate) fn read<T>(
     }
     let text = text::decode(document, encoding);
     let mut recorder = Recorder::new(limits);
-    let mut lexer = Lexer::new(&text, limits, starts_message);
+    let mut lexer = Lexer::new(&text, limits, start);
     let mut values = Vec::new();
     loop {
         // Findings of the lexer belong to the message it is reading.

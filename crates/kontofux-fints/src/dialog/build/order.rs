@@ -10,7 +10,7 @@ use crate::dialog::segments::{hktan, hktan_version, invalid, medium};
 use crate::dialog::vop::{SentVop, VopRequest};
 use crate::dialog::{Authenticated, Dialog};
 use crate::env::Env;
-use crate::error::Error;
+use crate::error::{Error, NotOffered};
 use crate::security::{Credentials, Sealing};
 use crate::state::AccessState;
 use crate::types::SegmentId;
@@ -24,7 +24,8 @@ use crate::v3::wire::SegmentBuf;
 ///
 /// A transaction `HIPINS` exempts still gets `HKTAN` where a rule says so
 /// ([`Quirk::AuthoriseAlways`]) or the bank answered it with 9075 before
-/// (Consorsbank, HypoVereinsbank).
+/// (Consorsbank, HypoVereinsbank). A plan that must not need the user is
+/// refused where it would get one ([`Plan::unattended`]).
 pub(crate) fn execute(
     dialog: &Dialog<Authenticated>,
     plan: &Plan,
@@ -32,8 +33,11 @@ pub(crate) fn execute(
     credentials: &Credentials,
     env: &mut Env<'_>,
 ) -> Result<Built, Error> {
-    let tan_required = authorisation_needed(dialog, plan.authorised, state);
-    let tan = match dialog.method.is_two_step() && tan_required {
+    let with_tan = dialog.method.is_two_step() && authorisation_needed(dialog, plan.authorised, state);
+    if with_tan && plan.unattended {
+        return Err(Error::NotOffered(NotOffered::AuthenticationRequired { segment: plan.authorised }));
+    }
+    let tan = match with_tan {
         true => Some(OrderTan {
             version: hktan_version(state, dialog.method, &dialog.context),
             medium: medium(state, dialog.method, false)?,
@@ -49,7 +53,8 @@ pub(crate) fn execute(
         order: plan.order,
         kept: Vec::new(),
     };
-    let built = order_message(dialog, message, credentials, env)?;
+    let mut built = order_message(dialog, message, credentials, env)?;
+    built.sent.unattended = plan.unattended;
     within_bank_limit(&built, state)?;
     Ok(built)
 }

@@ -8,6 +8,7 @@
 //! | [`Transfer`], [`DirectDebit`], [`DebitCollection`], [`BatchOptions`] | orders in plain fields |
 //! | [`PreparedOrder`], [`OrderSummary`], [`FieldConversion`] | what will be sent, before it is |
 //! | [`Transactions`], [`Documents`], [`Holdings`], [`DepotActivity`] | what the bank sent, read |
+//! | [`PendingList`] | where the pending transactions come from, and whether they are all |
 //! | [`Error`], [`FieldError`], [`Incomplete`] | why a call failed, and what was read anyway |
 //! | [`PayeeReport`] | a Verification of Payee per transaction |
 //! | [`ops`] | the protocol library's operations, for [`blocking::Bank::execute`] and as challenge types |
@@ -39,6 +40,7 @@ mod listed;
 mod orders;
 mod pages;
 mod payee;
+mod pending;
 mod period;
 mod plan;
 mod session;
@@ -83,6 +85,7 @@ pub use crate::orders::{
     OrderSummary, Payment, PreparedOrder, Speed, Transfer,
 };
 pub use crate::payee::{PayeeReport, PayeeResult};
+pub use crate::pending::{PendingFailure, PendingList};
 pub use crate::period::Period;
 pub use crate::plan::Request;
 pub use crate::transactions::Transactions;
@@ -103,13 +106,14 @@ pub mod ops {
         DepotTransactions, DepotTransactionsPage, DirectDebit, DocumentFormat, ElectronicStatement,
         ElectronicStatements, ImportantInformation, InformationKind, InformationRef, InstantPaymentStatus,
         InstantStatus, LockPin, Login, MobileRegistration, ModifyDirectDebit, ModifyScheduledTransfer,
-        ModifyStandingOrder, Operation, OperationKind, Paged, Payload, PayloadFormat, PendingTransfer, PriceQuality,
-        ReceiptStatus, ReferenceKind, RegisterMobile, Removal, RemoveTanMedium, ScheduleUnit, ScheduledDebit,
-        ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrder,
-        SecuritiesOrderReceipt, SecuritiesOrderRef, SecuritiesOrderState, SecuritiesOrderStatus, SecuritiesOrders,
-        SecurityRef, SepaDocument, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
-        StatementPage, StatementReceipt, StatementSummary, SuspendStandingOrder, Suspension, Synchronize,
-        SynchronizeTanGenerator, TanMedia, TargetMarketCriterion, UnlockPin,
+        ModifyStandingOrder, Operation, OperationKind, Paged, Payload, PayloadFormat, PendingTransactions,
+        PendingTransactionsPage, PendingTransfer, PriceQuality, ReceiptStatus, ReferenceKind, RegisterMobile, Removal,
+        RemoveTanMedium, ScheduleUnit, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer,
+        ScheduledTransfers, SecuritiesOrder, SecuritiesOrderReceipt, SecuritiesOrderRef, SecuritiesOrderState,
+        SecuritiesOrderStatus, SecuritiesOrders, SecurityRef, SepaDocument, StandingOrder, StandingOrderSchedule,
+        StandingOrders, Statement, StatementOverview, StatementPage, StatementReceipt, StatementSummary,
+        SuspendStandingOrder, Suspension, Synchronize, SynchronizeTanGenerator, TanMedia, TargetMarketCriterion,
+        UnlockPin,
     };
     pub use kontofux_fints::payload::RequestedExecution;
 }

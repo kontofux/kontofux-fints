@@ -288,8 +288,8 @@ incomplete).
 ### 9.1 Shape
 
 An operation is a plain value describing one business transaction; it implements the engine's
-`Operation` trait (§7). The set covers reading (accounts, balances, statements, electronic
-statements), payments (single, instant, scheduled, batch, standing orders, SEPA direct debits CORE
+`Operation` trait (§7). The set covers reading (accounts, balances, statements, the bank's list of
+pending transactions, electronic statements), payments (single, instant, scheduled, batch, standing orders, SEPA direct debits CORE
 and B2B, with their listings, changes and deletions), the securities business [Messages C.4],
 PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
 
@@ -305,6 +305,10 @@ PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
   one message [R 37] are not planned: they complicate every error and SCA path, and most banks
   allow one order needing a TAN per message.
 - A confirmation the bank asks for (securities, 3060) is a new order, not an engine step (§19.1).
+- **A read nobody waits for must not reach the user's phone.** Only a request with `HKTAN` can make
+  the bank ask for a TAN or an approval. `PendingTransactions::without_tan` (`Plan::unattended`) is
+  refused before sending where it would carry one (`NotOffered::AuthenticationRequired`), and not
+  repeated with one after a 9075 against `HIPINS` (§14.2), so it never returns a challenge.
 
 ### 9.2 Pagination
 
@@ -316,7 +320,10 @@ knows how to continue (`Paged::continue_from`). The drivers' `Pages` wrap the lo
 challenge continues them. `op::PageCursor` serves callers that spread the pages over calls of
 their own, as the facade does. MT940 fragments may be cut anywhere and are concatenated; camt
 pages carry complete documents and must not be joined (`op::Booked`, `op::StatementCollector`). A
-`Statement` names the camt versions the application reads; without them camt is not requested.
+`Statement` names the camt versions the application reads; without them camt is not requested. The
+pending transactions a bank lists on request only (`HKVMK`, `op::PendingTransactions`) are one
+MT942, joined likewise; the request names one account, never "Alle Konten", because `HIVMK` does
+not say whose items it holds.
 
 ### 9.3 Payload formats stay outside the core (`payload`)
 
@@ -689,8 +696,8 @@ Rules (`QuirkRule`: a `Match`, the quirks, a note) are owned data in one `QuirkT
 ones plus any the application adds at run time; a bank code never appears in protocol code. Rules
 have a text form (`bank:280:76030080`, `authorise-always:HKKAZ`), also their `serde` form. Rules
 can match **observed behaviour** (`Match::Observed(Symptom)`): a read refused with 9075 without
-`HKTAN` is recorded in `AccessState::observed`, sent once more with it, and later reads carry it at
-once, for any bank that behaves so. A quirk only selects among standard-conforming alternatives;
+`HKTAN` is recorded in `AccessState::observed`, sent once more with it (unless it must not need the
+user, §9.1), and later reads carry it at once, for any bank that behaves so. A quirk only selects among standard-conforming alternatives;
 applied quirks are reported in `Reply::quirks`.
 
 The built-in rules (`compat::builtin`, each with its evidence):
@@ -829,7 +836,11 @@ rustdoc documents every call with a runnable example):
   challenge; `execute` runs any core operation in the same dialog; a login refused for the system
   id (9391) synchronises once and logs in again.
 - **Reading** follows touchdown points, joins and reads the documents, and is complete or
-  `Error::Incomplete` carrying what was read.
+  `Error::Incomplete` carrying what was read. `transactions_with_pending` is two requests in one
+  plan: the statement, then the bank's own list of pending transactions where the statement named
+  none (also in a pending document of its own). Once the statement is read, no way out of the plan loses it: what became of the list is a
+  value beside the transactions (`PendingList`), so that an application never takes "could not ask"
+  for "none there" and drops what it kept.
 - **Orders in two steps** (§21 item 22): `prepare_*` checks everything that needs
   no I/O (capability, permission, capacity, names in the DK set, lead days, unique end-to-end ids)
   and converts the purpose to the EPC basic set by default; the `PreparedOrder` shows summary and

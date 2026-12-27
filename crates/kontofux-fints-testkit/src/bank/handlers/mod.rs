@@ -103,6 +103,7 @@ static HANDLERS: &[&dyn Handler] = &[
     &scheduled::DeleteScheduledTransfer,
     &statement::Mt940,
     &statement::Camt,
+    &statement::Pending,
     &debit::DirectDebit,
     &debit::B2bDirectDebit,
     &debit::BatchDirectDebit,

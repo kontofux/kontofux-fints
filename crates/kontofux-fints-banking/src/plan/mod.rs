@@ -13,7 +13,7 @@ mod facade;
 mod single;
 
 use kontofux_fints::feedback::Reply;
-use kontofux_fints::op::{Login, Operation, Synchronize, TanMedia};
+use kontofux_fints::op::{Login, Operation, PendingTransactions, Synchronize, TanMedia};
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::sca::{Challenge, Resume, Step};
 
@@ -45,6 +45,10 @@ pub enum Call<O: Operation> {
     Resynchronize,
     /// `execute` in the open dialog.
     Execute(O),
+    /// `execute` of the bank's list of pending transactions in the open
+    /// dialog, beside the call's own operation; fed back as
+    /// [`Fed::Listed`].
+    List(PendingTransactions),
     /// `manage`: the operation in a dialog of its own.
     Manage(O),
     /// `resume` with the answer to a challenge.
@@ -60,6 +64,8 @@ pub enum Fed<O: Operation> {
     Stepped(Outcome<O::Output, O>),
     /// Whether [`Call::Resynchronize`] synchronised without the user.
     Synchronized(Result<bool, kontofux_fints::Error>),
+    /// The result of [`Call::List`].
+    Listed(Outcome<<PendingTransactions as Operation>::Output, PendingTransactions>),
     /// The end of the dialog, and the credentials it was ended with.
     Ended(Result<Reply<()>, kontofux_fints::Error>, Option<Credentials>),
 }
@@ -99,6 +105,15 @@ pub trait Steps<O: Request>: Send + 'static {
     /// The result of [`Call::Resynchronize`]; only plans that make that
     /// call receive it.
     fn synchronized(&mut self, _result: Result<bool, kontofux_fints::Error>) -> Result<Turn<O>, Error> {
+        Err(Error::Busy)
+    }
+
+    /// The result of [`Call::List`]; only plans that make that call receive
+    /// it.
+    fn listed(
+        &mut self,
+        _outcome: Outcome<<PendingTransactions as Operation>::Output, PendingTransactions>,
+    ) -> Result<Turn<O>, Error> {
         Err(Error::Busy)
     }
 
@@ -202,6 +217,7 @@ pub(crate) fn feed<O: Request>(facade: &mut Facade, mut plan: Plan<O>, fed: Fed<
         },
         Fed::Stepped(Err(error)) => plan.failed(error),
         Fed::Synchronized(result) => plan.synchronized(result),
+        Fed::Listed(outcome) => plan.listed(outcome),
         Fed::Ended(result, credentials) => plan.ended(result, credentials),
     };
     match turn {

@@ -3,7 +3,7 @@
 
 use super::details::{self, Booking};
 use super::values::{self, ENTRY, ENTRY_DETAILS, text};
-use super::{Context, Kind};
+use super::{Context, Kind, Unstated};
 use super::{amounts, raw};
 use crate::diag::{DiagnosticKind, Recorder, Unreadable};
 use crate::model::{Batch, Entry, EntryStatus, MoreEntry, TransactionDetails, boxed};
@@ -70,29 +70,46 @@ fn more(node: &Node, recorder: &mut Recorder) -> MoreEntry {
     }
 }
 
+/// The status the bank states, in the place of either version, or one of
+/// the codes as a term of its own (`Prtry`). Blank is none; any other term is
+/// a status the reader does not know.
+fn stated(node: &Node) -> Result<EntryStatus, Unstated> {
+    match node.value_at_any(&[&["Sts", "Cd"], &["Sts"], &["Sts", "Prtry"]]) {
+        Some("BOOK") => Ok(EntryStatus::Booked),
+        Some("PDNG") => Ok(EntryStatus::Pending),
+        Some("INFO") => Ok(EntryStatus::Information),
+        Some("FUTR") => Ok(EntryStatus::Future),
+        Some(_) => Err(Unstated::Unknown),
+        None => Err(Unstated::Missing),
+    }
+}
+
+/// Why [`status`] is the reader's and not the bank's word, where it is: for
+/// a caller that knows more about the document (`bridge::Slot`).
+pub(super) fn unstated(node: &Node) -> Option<Unstated> {
+    stated(node).err()
+}
+
 /// `RvslInd`: `true` (or `1`, the other spelling of an XML boolean).
 fn reversal(node: &Node) -> bool {
     matches!(node.value_at(&["RvslInd"]), Some("true" | "1"))
 }
 
 /// `Sts` (version 02) or `Sts/Cd` (version 08): `BOOK`, `PDNG`, `INFO`
-/// and `FUTR` ([DK 7.2.6]). An unknown status is reported and the entry
-/// taken for information only: it is not known to be on the account. A
-/// missing one is reported as well; in a camt.053, which "contains booked
-/// transactions only" ([DK 7.2]), the entry is booked, in a camt.052 or
-/// camt.054, which carry pending entries too ([DK 7.3.3]), it is for
-/// information.
+/// and `FUTR` ([DK 7.2.6]), also where the bank writes the code as a term of
+/// its own (`Sts/Prtry`). An unknown status is reported and the entry taken
+/// for information only: it is not known to be on the account. A missing one
+/// is reported as well; in a camt.053, which "contains booked transactions
+/// only" ([DK 7.2]), the entry is booked, in a camt.052 or camt.054, which
+/// carry pending entries too ([DK 7.3.3]), it is for information.
 fn status(node: &Node, kind: Kind, recorder: &mut Recorder) -> EntryStatus {
-    match node.value_at_any(&[&["Sts", "Cd"], &["Sts"]]) {
-        Some("BOOK") => EntryStatus::Booked,
-        Some("PDNG") => EntryStatus::Pending,
-        Some("INFO") => EntryStatus::Information,
-        Some("FUTR") => EntryStatus::Future,
-        Some(_) => {
+    match stated(node) {
+        Ok(status) => status,
+        Err(Unstated::Unknown) => {
             recorder.report(DiagnosticKind::UnknownCode, Some(node.line), "Ntry/Sts");
             EntryStatus::Information
         }
-        None => {
+        Err(Unstated::Missing) => {
             recorder.report(DiagnosticKind::MissingField, Some(node.line), "Ntry/Sts");
             match kind {
                 Kind::Statement => EntryStatus::Booked,

@@ -98,6 +98,22 @@ fn an_entry_for_information_only_is_information() {
 }
 
 #[test]
+fn a_status_in_the_banks_own_term_is_its_code_or_unknown() {
+    // `Sts` is a choice of `Cd` and `Prtry`: a bank that writes the code
+    // into the second means the code.
+    let status = |term: &str| {
+        let own = format!("<Prtry>{term}</Prtry>");
+        let read = read_bytes(&variant("camt/camt052_v08_pending.xml", "<Cd>PDNG</Cd>", &own)).unwrap();
+        (entry(&read.value[0], 0).status(), read.diagnostics.len())
+    };
+    assert_eq!(status("BOOK"), (EntryStatus::Booked, 0));
+    assert_eq!(status("PDNG"), (EntryStatus::Pending, 0));
+    assert_eq!(status("INFO"), (EntryStatus::Information, 0));
+    assert_eq!(status("FUTR"), (EntryStatus::Future, 0));
+    assert_eq!(status("VORGEMERKT"), (EntryStatus::Information, 1), "unknown, and reported");
+}
+
+#[test]
 fn a_future_entry_is_future() {
     // [DK 7.2.6] FUTR: "Entry is on the books of the account servicer and
     // value will be applied to the account owner at a future date and
