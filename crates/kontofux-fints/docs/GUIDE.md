@@ -136,7 +136,8 @@ represent, or an answer the bank cut without a continuation point make it `Error
 which carries what was read (`Incomplete::into_partial`). A statement answer without data and
 without 3010 "no entries" is an error, not an empty period. `booked()` holds the booked entries
 only; the part of the bank's answer decides for MT940/MT942 ("gebuchte" / "nicht gebuchte
-Umsätze"), a camt entry by its own status. The bank's retention period can move the start of the
+Umsätze"), a camt entry by its own status, or by its part of the answer where it has none (in the
+pending part also where the status is unknown). The bank's retention period can move the start of the
 period asked for: `Transactions::period()` says which period was read and
 `Transactions::shortened()` whether it is shorter than asked; show it. "Today" is the bank's
 (German civil time of `SystemClock`).

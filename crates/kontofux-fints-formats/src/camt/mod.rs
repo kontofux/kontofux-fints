@@ -102,7 +102,8 @@
 //! [`EntryStatus::Future`]). A missing status is reported
 //! ([`DiagnosticKind::MissingField`]) and makes the entry of a camt.053,
 //! which has booked entries only, booked, that of a camt.052 or camt.054
-//! information. An entry without a readable
+//! information; where the part of the bank's answer the document came in is
+//! known, it decides (`bridge::read_statements_in`). An entry without a readable
 //! amount and credit/debit indicator cannot be read: the statement records
 //! it, with its text ([`Statement::unreadable`],
 //! [`Unreadable::content`](crate::Unreadable::content),
@@ -171,14 +172,28 @@ pub const SUPPORTED: [Schema; 6] = [
 /// broken beyond what the reader tolerates, or beyond `limits`. What is read despite deviations
 /// comes with its diagnostics instead.
 pub fn read(document: &[u8], limits: &Limits) -> Result<Read<Vec<Statement>>, ReadError> {
+    read_noting(document, limits).map(|(read, _)| read)
+}
+
+/// [`read`] with the entries whose status is not the bank's word.
+pub(crate) fn read_noting(
+    document: &[u8],
+    limits: &Limits,
+) -> Result<(Read<Vec<Statement>>, UnstatedEntries), ReadError> {
     if document.len() > limits.max_len {
         return Err(ReadError::TooLarge(LimitKind::Len));
     }
     let document = xml::utf8(document)?;
     let mut xml = Reader::new(&document, limits);
     xml::check_root(&xml.root()?, &SUPPORTED)?;
-    let mut walk =
-        Walk { recorder: Recorder::new(limits), statements: Vec::new(), entries: 0, created_at: None, limits };
+    let mut walk = Walk {
+        recorder: Recorder::new(limits),
+        statements: Vec::new(),
+        entries: 0,
+        unstated: Vec::new(),
+        created_at: None,
+        limits,
+    };
     while let Some(start) = xml.next_child()? {
         let kind = match start.name.as_str() {
             "BkToCstmrStmt" => Kind::Statement,
@@ -197,8 +212,23 @@ pub fn read(document: &[u8], limits: &Limits) -> Result<Read<Vec<Statement>>, Re
         walk.message(&mut xml, kind)?;
     }
     xml.finish()?;
-    Ok(walk.recorder.finish(walk.statements))
+    Ok((walk.recorder.finish(walk.statements), walk.unstated))
 }
+
+/// Why the status of an entry is not the bank's word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unstated {
+    /// The entry has none, or an empty one.
+    Missing,
+    /// The reader does not know its code.
+    Unknown,
+}
+
+/// The entries without a status the reader knows, by the position of their
+/// statement and their own, in document order. Kept apart from the
+/// diagnostics, whose number is bounded: what depends on it must hold for
+/// every entry.
+pub(crate) type UnstatedEntries = Vec<((usize, usize), Unstated)>;
 
 /// Which message a document is: its statements are booked by definition,
 /// its reports and notifications may announce entries.
@@ -225,6 +255,7 @@ struct Walk<'a> {
     recorder: Recorder,
     statements: Vec<Statement>,
     entries: usize,
+    unstated: UnstatedEntries,
     /// When the message was created (`GrpHdr/CreDtTm`).
     created_at: Option<DateTime>,
     limits: &'a Limits,
@@ -290,7 +321,12 @@ impl Walk<'_> {
             self.recorder.at_entry(Some(result.entries.len()));
             let context = Context { kind, account: &result.account };
             match entry::entry(&node, &context, &mut self.recorder) {
-                Ok(entry) => result.entries.push(entry),
+                Ok(entry) => {
+                    if let Some(why) = entry::unstated(&node) {
+                        self.unstated.push(((self.statements.len(), result.entries.len()), why));
+                    }
+                    result.entries.push(entry);
+                }
                 Err(unreadable) => result.unreadable.push(unreadable),
             }
             self.recorder.at_entry(None);

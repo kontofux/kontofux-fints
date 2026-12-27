@@ -9,7 +9,7 @@ use kontofux_fints::setup::Setup;
 use kontofux_fints::state::AccessState;
 use kontofux_fints::transport::Delivery;
 use kontofux_fints::types::SegmentId;
-use kontofux_fints_banking::statement::{EntryStatus, Limits};
+use kontofux_fints_banking::statement::{DiagnosticKind, EntryStatus, Limits};
 use kontofux_fints_banking::{
     DialogFate, Error, Gap, NotOffered, PendingFailure, PendingList, Period, Remedy, Step, Transactions,
 };
@@ -83,6 +83,8 @@ both_facades!(
     a_pending_document_of_the_statement_wins,
     a_pending_document_without_entries_wins_too,
     a_pending_entry_in_a_booked_document_wins_too,
+    a_pending_camt_entry_without_a_usable_status_is_pending,
+    a_booked_camt_entry_without_a_usable_status_is_as_before,
     a_field_without_a_document_says_nothing,
     an_empty_pending_document_for_a_past_period_says_nothing_about_now,
     pending_transactions_of_a_statement_with_gaps_are_not_complete,
@@ -176,6 +178,67 @@ fn a_pending_entry_in_a_booked_document_wins_too<F: Flavour>() {
 
     assert_eq!((pending(&transactions), transactions.pending_list()), (vec![Some(-3000)], &PendingList::InStatement));
     assert_eq!(mock.ledger().submissions(VMK), 0);
+}
+
+/// A camt.052 of `version` (02 or 08) with one debit for each of `statuses`
+/// (1.00, 2.00, …): the code, or `None` for an entry without `Sts`.
+fn camt(version: &str, statuses: &[Option<&str>]) -> Vec<u8> {
+    let entry = |(index, code): (usize, &Option<&str>)| {
+        let status = match code {
+            None => String::new(),
+            Some(code) if version == "02" => format!("<Sts>{code}</Sts>"),
+            Some(code) => format!("<Sts><Cd>{code}</Cd></Sts>"),
+        };
+        let amount = index + 1;
+        format!("<Ntry><Amt Ccy=\"EUR\">{amount}.00</Amt><CdtDbtInd>DBIT</CdtDbtInd>{status}</Ntry>")
+    };
+    let entries: String = statuses.iter().enumerate().map(entry).collect();
+    format!(
+        "<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.052.001.{version}\"><BkToCstmrAcctRpt>\
+         <Rpt><Id>R</Id>{entries}</Rpt></BkToCstmrAcctRpt></Document>"
+    )
+    .into_bytes()
+}
+
+/// Missing, empty, unknown, for information, for a future date.
+const ODD_STATUSES: [Option<&str>; 5] = [None, Some(""), Some("XXXX"), Some("INFO"), Some("FUTR")];
+
+/// A bank that delivers `booked` and `pending` in camt.052 of `version`, and
+/// has a list of its own.
+fn camt_bank(version: &str, booked: Vec<u8>, pending: Vec<u8>) -> Scenario {
+    let schema = if version == "02" { fixtures::camt_052_v2() } else { fixtures::camt_052() };
+    let statement = MockStatement::camt(fixtures::iban(fixtures::IBAN), schema.clone(), vec![booked]).pending(pending);
+    Scenario::new().camt_schemas(vec![schema]).statement(statement).pending_items(items(1))
+}
+
+fn a_pending_camt_entry_without_a_usable_status_is_pending<F: Flavour>() {
+    // The part of the answer says "not booked": what the bank forgot to
+    // say, or says in a code nobody knows, must reach the user. No error:
+    // the document deviates, nothing is missing.
+    for version in ["02", "08"] {
+        let scenario = camt_bank(version, camt(version, &[Some("BOOK")]), camt(version, &ODD_STATUSES));
+
+        let (mock, _bank, transactions) = fetch::<F>(scenario);
+
+        assert_eq!(pending(&transactions), [Some(-100), Some(-200), Some(-300)], "{version}");
+        assert_eq!((transactions.information().count(), transactions.future().count()), (1, 1));
+        assert_eq!((transactions.booked().count(), transactions.pending_list()), (1, &PendingList::InStatement));
+        let kinds: Vec<_> = transactions.diagnostics().iter().map(|diagnostic| diagnostic.kind).collect();
+        use DiagnosticKind::{MissingField, StatusFromSlot, UnknownCode};
+        assert_eq!(kinds, [MissingField, MissingField, UnknownCode, StatusFromSlot], "{version}");
+        assert_eq!(mock.ledger().submissions(VMK), 0, "the same ones could be in the list");
+    }
+}
+
+fn a_booked_camt_entry_without_a_usable_status_is_as_before<F: Flavour>() {
+    for version in ["02", "08"] {
+        let scenario = camt_bank(version, camt(version, &ODD_STATUSES), camt(version, &[Some("PDNG")]));
+
+        let (_mock, _bank, transactions) = fetch::<F>(scenario);
+
+        assert_eq!((transactions.booked().count(), pending(&transactions)), (2, vec![Some(-100)]), "{version}");
+        assert_eq!((transactions.information().count(), transactions.future().count()), (2, 1));
+    }
 }
 
 fn a_field_without_a_document_says_nothing<F: Flavour>() {

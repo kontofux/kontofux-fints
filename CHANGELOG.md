@@ -81,6 +81,13 @@ For those who built from an earlier commit; nothing of the API was removed.
   and others paid back and the bank gives no total; they were added up.
 - camt: an amount or a rate that cannot be read is reported also in
   `AmtDtls` and `Chrgs`.
+- camt: an entry of the pending part of a statement answer ("Nicht
+  gebuchte camt-Umsätze") without a status, or with one the reader does not
+  know, is pending; it was information only, and an application that shows
+  booked and pending transactions did not show it. `INFO` and `FUTR` stay
+  what they are, and the diagnostics still name the deviation. In both
+  parts the status an entry gets no longer depends on how many diagnostics
+  are kept.
 - MT940: `IBAN+` and `BIC+` fill a missing IBAN and BIC also beside an old
   account number and bank code. Text without a keyword behind a valid IBAN,
   BIC or purpose code (`PURP+`) is remittance text instead of a part of the

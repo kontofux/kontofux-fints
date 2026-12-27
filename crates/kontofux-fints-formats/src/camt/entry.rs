@@ -3,7 +3,7 @@
 
 use super::details::{self, Booking};
 use super::values::{self, ENTRY, ENTRY_DETAILS, text};
-use super::{Context, Kind};
+use super::{Context, Kind, Unstated};
 use super::{amounts, raw};
 use crate::diag::{DiagnosticKind, Recorder, Unreadable};
 use crate::model::{Batch, Entry, EntryStatus, MoreEntry, TransactionDetails, boxed};
@@ -70,6 +70,21 @@ fn more(node: &Node, recorder: &mut Recorder) -> MoreEntry {
     }
 }
 
+/// The text of the status, in the place of either version; blank is none.
+fn status_code(node: &Node) -> Option<&str> {
+    node.value_at_any(&[&["Sts", "Cd"], &["Sts"]])
+}
+
+/// Why [`status`] is the reader's and not the bank's word, where it is: for
+/// a caller that knows more about the document (`bridge::Slot`).
+pub(super) fn unstated(node: &Node) -> Option<Unstated> {
+    match status_code(node) {
+        Some("BOOK" | "PDNG" | "INFO" | "FUTR") => None,
+        Some(_) => Some(Unstated::Unknown),
+        None => Some(Unstated::Missing),
+    }
+}
+
 /// `RvslInd`: `true` (or `1`, the other spelling of an XML boolean).
 fn reversal(node: &Node) -> bool {
     matches!(node.value_at(&["RvslInd"]), Some("true" | "1"))
@@ -83,7 +98,7 @@ fn reversal(node: &Node) -> bool {
 /// camt.054, which carry pending entries too ([DK 7.3.3]), it is for
 /// information.
 fn status(node: &Node, kind: Kind, recorder: &mut Recorder) -> EntryStatus {
-    match node.value_at_any(&[&["Sts", "Cd"], &["Sts"]]) {
+    match status_code(node) {
         Some("BOOK") => EntryStatus::Booked,
         Some("PDNG") => EntryStatus::Pending,
         Some("INFO") => EntryStatus::Information,

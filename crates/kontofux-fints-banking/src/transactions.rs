@@ -28,6 +28,9 @@ use crate::period::Period;
 /// status: [`Transactions::booked`] holds the booked entries of all
 /// documents, [`Transactions::pending`] the announced ones,
 /// [`Transactions::information`] those for information only (camt `INFO`).
+/// Where an entry has no status, the document's part of the answer decides:
+/// booked or not booked; an unknown one in the part not booked is pending,
+/// in the booked part information.
 ///
 /// Pages and documents are joined in the bank's order: the oldest statement
 /// first, as the bank delivers them.
@@ -197,7 +200,8 @@ impl Transactions {
     }
 
     /// The transactions the bank announces but has not booked yet (MT942,
-    /// or camt entries with status `PDNG`), one item per transaction.
+    /// camt entries with status `PDNG`, and those of the pending document
+    /// without a status the reader knows), one item per transaction.
     pub fn pending(&self) -> impl Iterator<Item = Transaction<'_>> {
         self.with_status(EntryStatus::Pending)
     }
