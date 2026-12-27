@@ -5,7 +5,7 @@
 
 use kontofux_fints::Error;
 use kontofux_fints::error::{DoubtReason, EncodeError, NotOffered, ProtocolError};
-use kontofux_fints::feedback::{Diagnostic, Incomplete, Reply};
+use kontofux_fints::feedback::{Diagnostic, Incomplete, Reply, ReturnCode};
 use kontofux_fints::op::{
     ChangeExemptionOrder, CreateExemptionOrder, DeleteExemptionOrder, ExemptionAccounts, ExemptionKind, ExemptionOrder,
     ExemptionOrderDetails, ExemptionOrders, MaritalStatus,
@@ -13,7 +13,9 @@ use kontofux_fints::op::{
 use kontofux_fints::state::{Availability, Service};
 use kontofux_fints::transport::Delivery;
 use kontofux_fints::types::{Amount, Currency, Date, OrderId, SegmentId};
-use kontofux_fints_testkit::bank::{At, Fault, MockBank, MockExemptionOrder, Reshape, Sca, Scenario, Transaction};
+use kontofux_fints_testkit::bank::{
+    At, Fault, MockBank, MockExemptionOrder, Reshape, Sca, Scenario, Target, Transaction,
+};
 use kontofux_fints_testkit::fixtures::{self, date, euros};
 
 use crate::support::flow::{self, challenge, done, run, session};
@@ -70,6 +72,7 @@ both_drivers!(
     an_order_the_bank_did_not_describe_enough_is_not_deleted,
     a_certificate_can_be_neither_changed_nor_deleted,
     the_banks_refusals_are_rejections_not_doubts,
+    a_deletion_that_found_no_entry_is_in_doubt_not_done,
     a_lost_answer_leaves_the_order_in_doubt,
     the_permission_belongs_to_the_user_and_not_to_an_account,
 );
@@ -362,6 +365,24 @@ fn the_banks_refusals_are_rejections_not_doubts<F: Flavour>() {
         assert!(rejection.feedback().iter().any(|code| code.text() == text), "{error:?}");
     }
     assert!(executed(&bank).is_empty() && access.orders_in_doubt().is_empty());
+}
+
+fn a_deletion_that_found_no_entry_is_in_doubt_not_done<F: Flavour>() {
+    // [Messages C.9.1.4] 3010 alone for HKFRL, once without HKTAN and once
+    // with the TAN waived (3076).
+    let hkfrl = Target::Segment(DELETE.segment());
+    for sca in [Sca::NotRequired, Sca::Exempt] {
+        let edits = [Reshape::Clear(hkfrl), Reshape::add(hkfrl, ReturnCode::NO_ENTRIES)];
+        let scenario = exempted().sca(DELETE, sca).reshape(At::Transaction(DELETE), edits);
+        let (bank, mut access) = session::<F>(scenario);
+        let order = listed(&mut access).into_value().remove(0);
+
+        let op = DeleteExemptionOrder::new(fixtures::account(), &order);
+        let error = access.execute(&fixtures::credentials(), op).unwrap_err();
+
+        assert!(matches!(&error, Error::InDoubt(doubt) if doubt.reason() == DoubtReason::AnswerOpen), "{error:?}");
+        assert_eq!((bank.ledger().submissions(DELETE), access.orders_in_doubt().len()), (1, 1));
+    }
 }
 
 fn a_lost_answer_leaves_the_order_in_doubt<F: Flavour>() {

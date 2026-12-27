@@ -149,6 +149,40 @@ fn an_order_without_hktan_the_bank_wants_authorised_is_not_executed() {
 }
 
 #[test]
+fn an_order_the_bank_has_no_entry_for_needs_a_success_of_its_own() {
+    // [Messages C.9.1.3, C.9.1.4] 3010 "Es liegen keine Einträge vor" in the
+    // answer to a change or deletion: a warning, which says nothing was done.
+    let open = Decision::InDoubt(DoubtReason::AnswerOpen);
+    let without = |entries: Codes<'_>| {
+        let feedback = codes(entries);
+        decide(&Facts { hktan: None, ..order(&feedback) })
+    };
+    for scope in [Some(ORDER), None] {
+        assert_eq!(without(&[(10, None), (3010, scope)]), open, "{scope:?}");
+        assert_eq!(decide_order(&[(10, None), (3010, scope), (3076, Some(HKTAN))]), open, "{scope:?}");
+        assert_eq!(decide_order(&[(3060, None), (3010, scope), (3076, None)]), open, "{scope:?}");
+        assert_eq!(decide_order(&[(10, None), (3010, scope), (20, Some(HKTAN))]), open, "{scope:?}");
+        // The order's own success or result says what became of it.
+        let done: Codes<'_> = &[(10, None), (3010, scope), (20, Some(ORDER))];
+        assert_eq!((without(done), decide_order(done)), (Decision::Executed, Decision::Executed), "{scope:?}");
+        let feedback = codes(&[(10, None), (3010, scope), (3076, Some(HKTAN))]);
+        assert_eq!(decide(&Facts { result: true, ..order(&feedback) }), Decision::Executed, "{scope:?}");
+    }
+    // After the TAN the HKTAN carries the order.
+    let answer = |entries: Codes<'_>| {
+        let feedback = codes(entries);
+        decide(&Facts { asked: Asked::TanAnswer { order: true }, segments: &[HKTAN], ..order(&feedback) })
+    };
+    assert_eq!(answer(&[(10, None), (3010, Some(HKTAN))]), open);
+    assert_eq!(answer(&[(10, None), (20, Some(HKTAN))]), Decision::Executed);
+    // For a request without an order it is the answer: nothing there.
+    let feedback = codes(&[(10, None), (3010, Some(ORDER))]);
+    assert_eq!(decide(&Facts { asked: Asked::Read, hktan: None, ..order(&feedback) }), Decision::Executed);
+    // 3010 for another segment says nothing of the order.
+    assert_eq!(without(&[(10, None), (3010, Some(PAYEE))]), Decision::Executed);
+}
+
+#[test]
 fn an_order_without_hktan_but_with_an_open_payee_check_needs_a_code_of_its_own() {
     // The bank received the message well (0010) and may hold the order for
     // the check: until that is settled, only a success for the order says

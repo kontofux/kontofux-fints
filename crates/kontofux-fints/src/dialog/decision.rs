@@ -14,7 +14,7 @@
 //! | 3 | a `HITAN` answering `HKTAN` process 4 with a real order reference, without 3076 anywhere [PINTAN B.4.3.3 (A), B.6.1] | challenge |
 //! | 3 | a status request answered without error, success code, 3045 or result [PINTAN B.4.2.2] | approval still pending |
 //! | 4 | 3945 for any segment or the message: the `HKTAN` is void [VOP E.8.1 (5)] | rejected, not executed |
-//! | 5 | the strict order verdict ([`FeedbackSet::order_verdict`]): a code that accepts the order, and with `HKTAN` or an open payee check a success code (class 0) of the order or of the `HKTAN`, or 3076 anywhere while the check asks for no decision [Formals B.7.5.2; VOP E.8.1 (2)] | executed; otherwise in doubt (warnings alone) |
+//! | 5 | the strict order verdict ([`FeedbackSet::order_verdict`]): a code that accepts the order, and with `HKTAN` or an open payee check a success code (class 0) of the order or of the `HKTAN`, or 3076 anywhere while the check asks for no decision [Formals B.7.5.2; VOP E.8.1 (2)]; for an order the bank has no entry for (3010) only a success code of its own | executed; otherwise in doubt (warnings alone) |
 //! | 5 | a read: the verdict of its segments ([`FeedbackSet::verdict`]) | executed, rejected or undecided |
 //!
 //! For the status request of a decoupled approval every outcome but
@@ -347,11 +347,30 @@ fn read_verdict(facts: &Facts<'_>) -> Decision {
 /// authorisation the request had no `HKTAN` for ([`authorisation_open`]).
 /// For the same reason 3076 accepts no order
 /// whose check asks for a decision ([`payee_open`]): a bank that waives the
-/// TAN and executes the order says 3091 with it [VOP E.8.1 (2)].
+/// TAN and executes the order says 3091 with it [VOP E.8.1 (2)]. And
+/// nothing but a success code of its own accepts an order that found
+/// nothing to act on ([`found_nothing`]).
 fn explicitly_accepted(facts: &Facts<'_>) -> bool {
+    if found_nothing(facts) {
+        return false;
+    }
     let held = facts.payee_segment.is_some_and(|number| payee_open(facts.feedback, number));
     let for_message = facts.hktan.is_none() && facts.payee_settled && !authorisation_open(facts.feedback);
     for_message || succeeded(facts) || (exempt(facts) && !held) || facts.result
+}
+
+/// Whether the bank says "Es liegen keine Einträge vor" (3010 [Codes B.3])
+/// for an order, by its segment or the message, without a success code for
+/// it and without its result: the change or deletion of an entry the bank
+/// does not have [Messages C.9.1.3, C.9.1.4]. Neither the success of the
+/// message or the `HKTAN` nor a waived TAN then says that anything was done.
+fn found_nothing(facts: &Facts<'_>) -> bool {
+    let for_message =
+        facts.feedback.iter().any(|item| item.scope() == Scope::Message && item.code() == ReturnCode::NO_ENTRIES);
+    let empty = |number: &u16| {
+        (for_message || has_for(facts.feedback, *number, ReturnCode::NO_ENTRIES)) && !facts.feedback.succeeds(*number)
+    };
+    !facts.result && facts.segments.iter().any(empty)
 }
 
 /// Whether a code anywhere says that the user has yet to authorise the

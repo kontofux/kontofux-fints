@@ -756,7 +756,8 @@ every failure of a status request) becomes `InDoubt` with the error as its cause
 `DoubtReason`. What a readable answer means is one decision table (`dialog::decision`, documented
 row by row with citations): hard refusals first, then the payee check, then a demand on the user,
 then 3945, and only then the strict order verdict: an order sent with `HKTAN` or with a payee check
-is executed only on a code that accepts it or its `HKTAN`, or 3076. An order without `HKTAN` that
+is executed only on a code that accepts it or its `HKTAN`, or 3076; one the bank has no entry for
+(3010, a deletion of something gone) only on a success code of its own. An order without `HKTAN` that
 the bank holds for its payee check (3090, no code for the order) is confirmed like one whose `HKTAN`
 is void. **Acceptance is never the fall-through.**
 
