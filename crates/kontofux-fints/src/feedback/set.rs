@@ -255,6 +255,14 @@ impl FeedbackSet {
         self.for_segment(segment).any(|item| item.code.class() == Class::Success && !never_accepts(item.code))
     }
 
+    /// Whether one success code for `segment` is about the order itself: as
+    /// [`FeedbackSet::succeeds`], but the TAN, the approval or the PIN being
+    /// valid says nothing of the order (0090, 0900, 0901 [Codes B.2]).
+    pub(crate) fn order_succeeds(&self, segment: u16) -> bool {
+        let of_order = |code: ReturnCode| !never_accepts(code) && !matches!(code.get(), 90 | 900 | 901);
+        self.for_segment(segment).any(|item| item.code.class() == Class::Success && of_order(item.code))
+    }
+
     /// Appends one return code.
     pub fn push(&mut self, feedback: Feedback) {
         self.items.push(feedback);

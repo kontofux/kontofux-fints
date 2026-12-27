@@ -174,6 +174,17 @@ fn an_order_the_bank_has_no_entry_for_needs_a_success_of_its_own() {
         decide(&Facts { asked: Asked::TanAnswer { order: true }, segments: &[HKTAN], ..order(&feedback) })
     };
     assert_eq!(answer(&[(10, None), (3010, Some(HKTAN))]), open);
+    // [Codes B.2] 0900 "TAN gültig", 0901 "PIN gültig" and 0090 "TAN OK" are
+    // not about the order.
+    for valid in [900, 901, 90] {
+        for scope in [Some(HKTAN), None] {
+            let nothing: Codes<'_> = &[(10, None), (valid, Some(HKTAN)), (3010, scope)];
+            assert_eq!(answer(nothing), open, "{valid} {scope:?}");
+            let done: Codes<'_> = &[(10, None), (valid, Some(HKTAN)), (20, Some(HKTAN)), (3010, scope)];
+            assert_eq!(answer(done), Decision::Executed, "{valid} {scope:?}");
+        }
+    }
+    assert_eq!(answer(&[(10, None), (900, Some(HKTAN))]), Decision::Executed, "without 3010 as before");
     assert_eq!(answer(&[(10, None), (20, Some(HKTAN))]), Decision::Executed);
     // For a request without an order it is the answer: nothing there.
     let feedback = codes(&[(10, None), (3010, Some(ORDER))]);

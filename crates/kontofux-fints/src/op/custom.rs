@@ -31,7 +31,8 @@ use crate::v3::wire::SegmentBuf;
 /// carries an [`OrderIntent`](crate::dialog::OrderIntent), is recorded
 /// ahead of sending by a driver with a store, and an answer that is lost
 /// or cannot be read leaves it in doubt ([`Error::InDoubt`]) instead
-/// of being retried.
+/// of being retried. So is a request for a list that the bank answers only
+/// with 3010 ("no entries"): for an order it would mean that nothing was done.
 ///
 /// A persisted challenge of a custom request records the request segment's
 /// identifier and version, so it loads only as the challenge of a

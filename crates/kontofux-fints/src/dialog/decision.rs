@@ -363,12 +363,14 @@ fn explicitly_accepted(facts: &Facts<'_>) -> bool {
 /// for an order, by its segment or the message, without a success code for
 /// it and without its result: the change or deletion of an entry the bank
 /// does not have [Messages C.9.1.3, C.9.1.4]. Neither the success of the
-/// message or the `HKTAN` nor a waived TAN then says that anything was done.
+/// message or the `HKTAN` nor a waived TAN nor a valid one (0900,
+/// [`FeedbackSet::order_succeeds`]) then says that anything was done.
 fn found_nothing(facts: &Facts<'_>) -> bool {
     let for_message =
         facts.feedback.iter().any(|item| item.scope() == Scope::Message && item.code() == ReturnCode::NO_ENTRIES);
     let empty = |number: &u16| {
-        (for_message || has_for(facts.feedback, *number, ReturnCode::NO_ENTRIES)) && !facts.feedback.succeeds(*number)
+        (for_message || has_for(facts.feedback, *number, ReturnCode::NO_ENTRIES))
+            && !facts.feedback.order_succeeds(*number)
     };
     !facts.result && facts.segments.iter().any(empty)
 }
