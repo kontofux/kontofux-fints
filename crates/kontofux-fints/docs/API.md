@@ -477,7 +477,9 @@ The facade follows §3.1–§3.6 with these decisions:
   account a call takes is named only to a bank that asks for it. A change sends exactly the elements
   the bank lets be changed; one that would change another is `Error::NotOffered`, never sent in part.
   Removing the whole list at once ("Alle Einträge") is not offered, because the segment demands the id
-  of one entry with it. `OrderSummary::trusted_payee` shows the entry and what it becomes; the
+  of one entry with it. An entry counts for the login that listed it; where the list was read in the dialog,
+  submitting an order on an entry the last one does not have unchanged is refused
+  (`Field::TrustedPayee`). `OrderSummary::trusted_payee` shows the entry and what it becomes; the
   documentation of the calls says that payments may then need no TAN.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.

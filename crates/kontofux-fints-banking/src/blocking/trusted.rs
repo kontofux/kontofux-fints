@@ -68,8 +68,10 @@ impl<T, S> Bank<T, S> {
     /// shows what is sent. `account` as for [`Bank::trusted_payees`].
     ///
     /// Submitted like every order ([`Bank::submit`]); the receipt names the
-    /// bank's id of the entry, if the bank returns one. Whether it was added
-    /// after an unclear answer ([`Error::InDoubt`]) the list tells.
+    /// bank's id of the entry, if the bank returns one. After an unclear
+    /// answer ([`Error::InDoubt`]) a list that has the entry settles the
+    /// doubt; one without it does not, because the bank may carry the order
+    /// out later.
     ///
     /// # Errors
     ///
@@ -111,6 +113,16 @@ impl<T, S> Bank<T, S> {
     /// the bank just listed, to `details`. What was said for
     /// [`Bank::prepare_add_trusted_payee`] holds for the new account, too.
     ///
+    /// `entry` counts only for the login that listed it ([`TrustedPayee`]).
+    /// Where the list was read in the open dialog, [`Bank::submit`] refuses
+    /// an entry the last one does not have unchanged
+    /// ([`Field::TrustedPayee`](crate::Field::TrustedPayee)); where none
+    /// was, nothing is compared, so read it first.
+    ///
+    /// `details` are the whole new entry: without
+    /// [`called`](TrustedPayeeDetails::called) it gets the payee's name, so
+    /// carry the entry's own name over to keep it.
+    ///
     /// Few banks offer it, and one may let only a part be changed
     /// ([`Capabilities::trusted_payee_changes`](crate::Capabilities::trusted_payee_changes));
     /// removing the entry and adding it anew does the same.
@@ -136,8 +148,12 @@ impl<T, S> Bank<T, S> {
     /// # let account = bank.known_accounts()[0].clone();
     /// # let new_iban = fixtures::iban(fixtures::SECOND_IBAN);
     /// if let Step::Done(reply) = bank.trusted_payees(&credentials, &account)? {
-    ///     let moved = TrustedPayeeDetails::new("Max Vermieter", new_iban);
-    ///     let order = bank.prepare_change_trusted_payee(&account, &reply.value()[0], &moved, None)?;
+    ///     let entry = &reply.value()[0];
+    ///     let mut moved = TrustedPayeeDetails::new("Max Vermieter", new_iban);
+    ///     if let Some(entry_name) = entry.entry_name() {
+    ///         moved = moved.called(entry_name);
+    ///     }
+    ///     let order = bank.prepare_change_trusted_payee(&account, entry, &moved, None)?;
     ///     let step = bank.submit(&credentials, order)?;
     /// }
     /// # Ok::<(), kontofux_fints_banking::Error>(())
@@ -153,7 +169,9 @@ impl<T, S> Bank<T, S> {
     }
 
     /// Prepares the removal of an entry of the trusted payees (`HKPWL`):
-    /// payments to it need a TAN again like any other.
+    /// payments to it need a TAN again like any other. `entry` as for
+    /// [`Bank::prepare_change_trusted_payee`]: of this login, and as the last
+    /// list of the dialog has it.
     ///
     /// # Errors
     ///

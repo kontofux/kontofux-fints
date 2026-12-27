@@ -1,0 +1,127 @@
+//! The entries the bank listed in the open dialog that an order may name
+//! by the bank's id (the trusted payees).
+//!
+//! An id counts only for the login that listed it, and a short one (`1`,
+//! `2`) means another entry with another login. Where the application read
+//! the list in the dialog, an order on an entry that is not in it as shown
+//! is refused before it is sent.
+
+use kontofux_fints::feedback::{Diagnostic, Reply};
+use kontofux_fints::op::{ChangeTrustedPayee, OrderReceipt, Paged, RemoveTrustedPayee, TrustedPayee, TrustedPayees};
+
+use crate::error::incomplete::reported;
+use crate::error::{Error, Field, FieldError, FieldProblem};
+use crate::orders::{PreparedOrder, listed_payee};
+use crate::pages::List;
+use crate::plan::{Call, Facade, Need, Plan, Request, Single, Start, Steps, Turn, sealed};
+
+/// The entries of the last list read in the open dialog, if one was.
+pub(crate) struct Entries<T>(Option<Read<T>>);
+
+struct Read<T> {
+    entries: Vec<T>,
+    /// Whether every entry of the list could be read.
+    complete: bool,
+}
+
+impl<T> Default for Entries<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<T: Clone> Entries<T> {
+    /// Forgets the list: its dialog is closed, or a new one is being read,
+    /// and whatever becomes of that, the older one no longer counts.
+    pub(crate) fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    fn keep(&mut self, entries: &[T], diagnostics: &[Diagnostic]) {
+        self.0 = Some(Read { entries: entries.to_vec(), complete: reported(diagnostics).is_empty() });
+    }
+
+    /// Refuses an order on an entry the list does not have as the order
+    /// shows it (`same`). Without a list there is nothing to compare.
+    fn check(&self, field: Field, same: impl Fn(&T) -> bool) -> Result<(), FieldError> {
+        match &self.0 {
+            Some(read) if !read.entries.iter().any(same) => {
+                let problem = if read.complete { FieldProblem::NotListed } else { FieldProblem::ListIncomplete };
+                Err(FieldError::new(field, problem))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// The part of the facade's state that keeps a list.
+type Kept<T> = fn(&mut Facade) -> &mut Entries<T>;
+
+/// The plan of a listing whose entries later orders of the dialog name.
+struct Listing<O: Request, T> {
+    list: Plan<O>,
+    kept: Kept<T>,
+}
+
+impl<O: Request<Value = Vec<T>>, T: Clone + 'static> Steps<O> for Listing<O, T> {
+    fn answer(&mut self, reply: Reply<O::Output>) -> Result<Turn<O>, Error> {
+        self.list.answer(reply)
+    }
+
+    fn begin(&self, facade: &mut Facade) {
+        (self.kept)(facade).clear();
+    }
+
+    fn remember(&self, reply: &Reply<Vec<T>>, facade: &mut Facade) {
+        (self.kept)(facade).keep(reply.value(), reply.diagnostics());
+    }
+}
+
+/// The call that lists what `request` asks for, all pages, and keeps the
+/// entries for the orders of the dialog.
+fn list<O, T>(request: O, max_pages: u32, kept: Kept<T>) -> Result<Start<O>, Error>
+where
+    O: Paged<Output = Vec<T>> + Request<Value = Vec<T>>,
+    T: Clone + Send + 'static,
+{
+    let Start { need, plan, call } = List::start(request, max_pages)?;
+    Ok(Start { need, plan: Box::new(Listing { list: plan, kept }), call })
+}
+
+/// `trusted_payees`.
+pub(crate) fn trusted_payees(request: TrustedPayees, max_pages: u32) -> Result<Start<TrustedPayees>, Error> {
+    list(request, max_pages, |facade| &mut facade.trusted)
+}
+
+/// Declares orders on an entry of a list that is kept in `$kept`: refused
+/// where the list does not have the entry of the order (`$entry`) as shown,
+/// a listed one read as an order keeps it (`$listed`).
+macro_rules! on_entries {
+    ($($op:ty: $kept:ident, $field:expr, $entry:ident as $listed:path;)+) => {
+        $(
+            impl sealed::Sealed for $op {
+                fn alone() -> Option<Plan<Self>> {
+                    Some(Box::new(Single::new()))
+                }
+
+                fn submission(order: PreparedOrder<Self>, facade: &Facade, _: u32) -> Result<Start<Self>, Error> {
+                    let shown = order.order.$entry();
+                    facade.$kept.check($field, |listed| $listed(listed) == *shown)?;
+                    Ok(Start::new(Need::Open, Single::new(), Call::Execute(order.order)))
+                }
+            }
+
+            impl Request for $op {
+                type Value = OrderReceipt;
+            }
+        )+
+    };
+}
+
+on_entries! {
+    ChangeTrustedPayee: trusted, Field::TrustedPayee, entry as listed_payee;
+    RemoveTrustedPayee: trusted, Field::TrustedPayee, entry as listed_payee;
+}
+
+/// The trusted payees of the last list read in the dialog.
+pub(crate) type TrustedEntries = Entries<TrustedPayee>;

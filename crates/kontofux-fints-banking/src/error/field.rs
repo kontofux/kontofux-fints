@@ -20,6 +20,8 @@ pub enum Field {
     PayeeIban,
     /// The BIC of the payee's bank.
     PayeeBic,
+    /// The entry of the trusted payees an order changes or removes.
+    TrustedPayee,
     /// The user's own name for an entry of the trusted payees.
     EntryName,
     /// The name of the creditor of a direct debit: the user, or for a debit
@@ -59,6 +61,7 @@ impl Field {
             Self::PayeeName => "the payee's name",
             Self::PayeeIban => "the payee's IBAN",
             Self::PayeeBic => "the payee's BIC",
+            Self::TrustedPayee => "the entry of the trusted payees",
             Self::EntryName => "the name of the trusted payee's entry",
             Self::CreditorName => "the creditor's name",
             Self::CreditorIban => "the creditor's IBAN",
@@ -113,9 +116,11 @@ pub enum FieldProblem {
     NotEuro,
     /// The bank does not list the account, or not with this BIC, among those
     /// a transfer of this kind may go to
-    /// ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts)).
+    /// ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts));
+    /// or the last list read in the dialog does not have the entry an order
+    /// changes or removes as the order shows it: read the list again.
     NotListed,
-    /// The account is not among those of [`FieldProblem::NotListed`] that
+    /// The account or entry is not among those of [`FieldProblem::NotListed`] that
     /// could be read, but the bank's list had entries that could not: it
     /// may be one of them.
     ListIncomplete,
@@ -175,10 +180,8 @@ impl fmt::Display for FieldError {
             FieldProblem::Duplicate => f.write_str(" repeats another transaction's"),
             FieldProblem::TooMany { max } => write!(f, ": the bank accepts at most {max}"),
             FieldProblem::NotEuro => f.write_str(" is not in euro"),
-            FieldProblem::NotListed => f.write_str(" is not among the accounts the bank lists for such a transfer"),
-            FieldProblem::ListIncomplete => f.write_str(
-                " cannot be confirmed: the bank's list of accounts for such a transfer was read incompletely",
-            ),
+            FieldProblem::NotListed => f.write_str(" is not among those the bank listed"),
+            FieldProblem::ListIncomplete => f.write_str(" cannot be confirmed: the bank's list was read incompletely"),
             FieldProblem::NotAllowed => f.write_str(" is not allowed here"),
         }
     }

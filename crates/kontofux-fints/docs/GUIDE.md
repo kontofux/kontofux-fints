@@ -731,9 +731,16 @@ promises that: it handles the challenge that comes or does not come, as for ever
 The list belongs to the user, not to an account: `Service::TrustedPayees` and its siblings
 (`AddTrustedPayee`, `ChangeTrustedPayee`, `RemoveTrustedPayee`) say whether the bank offers each of the
 orders, and the account passed is named only to a bank that asks for one. The bank can change the list
-on other ways: read it again before changing or removing an entry. Some banks let only a part of an
+on other ways: read it again before changing or removing an entry. An entry counts only for the login
+that listed it: a bank may count its ids `1`, `2`, and with another login the same id is another entry,
+so an application with several logins keeps the entries apart. Where the list was read in the open
+dialog, `submit` refuses a change or removal of an entry the last list does not have unchanged
+(`Field::TrustedPayee`, `FieldProblem::NotListed`); without a list in the dialog nothing is compared.
+A change replaces the whole entry: carry the user's name for it over with `called(..)`, or it gets the
+payee's name. Some banks let only a part of an
 entry be changed (`capabilities().trusted_payee_changes()`); removing it and adding it again does the same.
-After `Error::InDoubt` the list shows what became of the order.
+After `Error::InDoubt` a list that shows the change settles the doubt; an unchanged one proves nothing,
+because the bank may carry the order out later. Never submit it again on your own.
 
 ### With the core
 

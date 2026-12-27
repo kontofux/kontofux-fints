@@ -10,7 +10,7 @@ use kontofux_fints::op::{
 };
 use kontofux_fints::state::{Availability, Service, TanNeed};
 use kontofux_fints::transport::Delivery;
-use kontofux_fints::types::{Bic, OrderId, SegmentId};
+use kontofux_fints::types::{AccountRef, Bic, OrderId, SegmentId};
 use kontofux_fints_testkit::bank::{At, Fault, MockBank, MockTrustedPayee, Reshape, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 
@@ -52,6 +52,7 @@ both_drivers!(
     the_list_is_read_across_pages_in_both_versions,
     a_payee_is_added_changed_and_removed_each_with_a_tan,
     the_users_account_is_named_only_to_a_bank_that_wants_it,
+    a_bank_that_does_not_say_gets_no_account,
     a_change_touches_only_what_the_bank_lets_be_changed,
     a_removal_names_what_the_bank_asks_for,
     names_are_never_cut_or_empty,
@@ -145,6 +146,18 @@ fn the_users_account_is_named_only_to_a_bank_that_wants_it<F: Flavour>() {
     }
 }
 
+fn a_bank_that_does_not_say_gets_no_account<F: Flavour>() {
+    // The parameter is optional in version 1 of HIPWES.
+    let hipwes = SegmentId::from_static("HIPWES");
+    let silent = Reshape::Bytes { segment: hipwes, find: b"+0+J".to_vec(), replace: b"+0".to_vec() };
+    let wanting = Scenario::new().segment_versions(ADD, &[1]).trusted_payees_need_account(true);
+    let (bank, mut access) = session::<F>(wanting.reshape(At::Message(1), [silent]));
+    // This bank then refuses the order; what was sent is what counts.
+    let refused = run(&mut access, AddTrustedPayee::new(fixtures::account(), landlord()));
+    assert!(matches!(refused, Err(Error::Rejected(_))), "{refused:?}");
+    assert!(!last_sent(&bank, "HKPWE").contains(&fixtures::IBAN[12..]));
+}
+
 fn a_change_touches_only_what_the_bank_lets_be_changed<F: Flavour>() {
     let (bank, mut access) = session::<F>(trusting().trusted_payee_changes(true, false, false));
     let changes = access.state().capabilities().trusted_payee_changes().unwrap();
@@ -154,8 +167,14 @@ fn a_change_touches_only_what_the_bank_lets_be_changed<F: Flavour>() {
 
     let other_name = TrustedPayeeDetails::new("Erika Vermieterin", fixtures::iban(fixtures::PAYEE_IBAN));
     let other_account = TrustedPayeeDetails::new("Max Vermieter", fixtures::iban(fixtures::SECOND_IBAN));
+    // A BIC the bank did not list could not be sent, so it is refused and
+    // not shown as if it were.
+    let bare = TrustedPayee::from_id(entry.id().clone())
+        .with_name("Max Vermieter")
+        .with_account(AccountRef::sepa(fixtures::iban(fixtures::PAYEE_IBAN), None));
+    let new_bic = landlord().with_bic(Bic::parse("TESTDEFF").unwrap());
     let unknown = TrustedPayee::from_id(entry.id().clone());
-    for (entry, details) in [(&entry, other_name), (&entry, other_account), (&unknown, landlord())] {
+    for (entry, details) in [(&entry, other_name), (&entry, other_account), (&bare, new_bic), (&unknown, landlord())] {
         let op = ChangeTrustedPayee::new(fixtures::account(), entry, details.called("Wohnung"));
         let error = access.execute(&fixtures::credentials(), op).unwrap_err();
         assert!(matches!(error, Error::NotOffered(NotOffered::NotAllowed { .. })), "{error:?}");

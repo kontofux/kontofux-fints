@@ -8,6 +8,7 @@ use kontofux_fints::op::{
 use kontofux_fints::state::Account;
 use kontofux_fints::types::OrderId;
 
+use crate::entries;
 use crate::error::Error;
 use crate::listed;
 use crate::pages::List;
@@ -114,7 +115,7 @@ pub(crate) fn returnable_debits(
 
 /// The user's trusted payees (`HKPWB`).
 pub(crate) fn trusted_payees(account: &Account, max_pages: u32) -> Result<Start<TrustedPayees>, Error> {
-    List::start(TrustedPayees::of(account), max_pages)
+    entries::trusted_payees(TrustedPayees::of(account), max_pages)
 }
 
 /// `op` alone in the open dialog: a request, a deletion, a cancellation.

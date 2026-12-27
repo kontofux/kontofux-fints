@@ -76,7 +76,7 @@ pub(crate) fn change_trusted_payee(
     reference: Option<OrderRef>,
 ) -> Result<PreparedOrder<ChangeTrustedPayee>, Error> {
     ready.capacity()?;
-    prepare(ready, account, TrustedOrder::Change(kept(entry), named(details)), reference)
+    prepare(ready, account, TrustedOrder::Change(listed_payee(entry), named(details)), reference)
 }
 
 /// `prepare_remove_trusted_payee`.
@@ -87,7 +87,7 @@ pub(crate) fn remove_trusted_payee(
     reference: Option<OrderRef>,
 ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error> {
     ready.capacity()?;
-    prepare(ready, account, TrustedOrder::Remove(kept(entry)), reference)
+    prepare(ready, account, TrustedOrder::Remove(listed_payee(entry)), reference)
 }
 
 fn prepare<O: Request<Value = OrderReceipt>>(
@@ -106,8 +106,9 @@ fn named(details: &TrustedPayeeDetails) -> TrustedPayeeDetails {
     details.clone().called(entry_name)
 }
 
-/// The entry with what an order can name of its account: IBAN and BIC.
-fn kept(entry: &TrustedPayee) -> TrustedPayee {
+/// The entry as an order on it names and shows it: of its account IBAN and
+/// BIC.
+pub(crate) fn listed_payee(entry: &TrustedPayee) -> TrustedPayee {
     let mut kept = TrustedPayee::from_id(entry.id().clone());
     if let Some(entry_name) = entry.entry_name() {
         kept = kept.with_entry_name(entry_name);

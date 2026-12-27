@@ -19,6 +19,7 @@ both_facades!(
     names_that_cannot_be_sent_are_refused_by_field,
     a_listed_name_outside_the_payment_characters_can_stay,
     what_the_bank_does_not_let_be_changed_is_refused_when_prepared,
+    an_entry_the_last_list_does_not_have_unchanged_is_not_touched,
     a_lost_answer_is_in_doubt,
 );
 
@@ -186,6 +187,51 @@ fn what_the_bank_does_not_let_be_changed_is_refused_when_prepared<F: Flavour>() 
     let refused = bank.prepare_remove_trusted_payee(&account, &bare, None);
     assert!(matches!(refused, Err(Error::Other(_))), "{refused:?}");
     assert_eq!(messages(&mock), sent);
+}
+
+fn an_entry_the_last_list_does_not_have_unchanged_is_not_touched<F: Flavour>() {
+    // Another login has another payee under the same id.
+    let other = MockTrustedPayee::new("T-1", "Erika Vermieterin", fixtures::iban(fixtures::SECOND_IBAN));
+    let (_mock, mut elsewhere) = logged_in::<F>(Scenario::new().trusted_payee(other));
+    let foreign = listed(&mut elsewhere).remove(0);
+    let (mock, mut bank) = logged_in::<F>(trusting());
+    let account = flow::first_account(&mut bank);
+    let own = listed(&mut bank).remove(0);
+    let bare = TrustedPayee::from_id(own.id().clone());
+    let sent = messages(&mock);
+    let new = details("Max Vermieter").called("Wohnung");
+    for entry in [&foreign, &bare] {
+        let change = bank.prepare_change_trusted_payee(&account, entry, &new, None).unwrap();
+        let remove = bank.prepare_remove_trusted_payee(&account, entry, None).unwrap();
+        let errors = [
+            bank.submit(&fixtures::credentials(), change).unwrap_err(),
+            bank.submit(&fixtures::credentials(), remove).unwrap_err(),
+        ];
+        for error in errors {
+            let Error::Field(found) = &error else { panic!("{error:?}") };
+            assert_eq!((found.field(), found.problem()), (Field::TrustedPayee, &FieldProblem::NotListed));
+        }
+    }
+    assert_eq!(messages(&mock), sent, "nothing was sent");
+    assert!(bank.orders_in_doubt().is_empty());
+
+    // The entry changed: an order that shows the old one is refused until
+    // the list is read again.
+    let change = bank.prepare_change_trusted_payee(&account, &own, &new, None).unwrap();
+    let step = bank.submit(&fixtures::credentials(), change).unwrap();
+    finish(&mut bank, step).unwrap();
+    let current = listed(&mut bank).remove(0);
+    let stale = bank.prepare_remove_trusted_payee(&account, &own, None).unwrap();
+    assert!(matches!(bank.submit(&fixtures::credentials(), stale), Err(Error::Field(_))));
+
+    // In a dialog in which no list was read nothing is compared.
+    bank.logout(&fixtures::credentials()).unwrap();
+    let step = bank.login(&fixtures::credentials()).unwrap();
+    finish(&mut bank, step).unwrap();
+    let remove = bank.prepare_remove_trusted_payee(&account, &current, None).unwrap();
+    let step = bank.submit(&fixtures::credentials(), remove).unwrap();
+    finish(&mut bank, step).unwrap();
+    assert!(listed(&mut bank).is_empty());
 }
 
 fn a_lost_answer_is_in_doubt<F: Flavour>() {

@@ -630,6 +630,7 @@ pub kontofux_fints_banking::Field::PayeeIban
 pub kontofux_fints_banking::Field::PayeeName
 pub kontofux_fints_banking::Field::Purpose
 pub kontofux_fints_banking::Field::Transactions
+pub kontofux_fints_banking::Field::TrustedPayee
 impl core::clone::Clone for kontofux_fints_banking::Field
 pub fn kontofux_fints_banking::Field::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_banking::Field
@@ -1195,8 +1196,8 @@ pub type kontofux_fints::op::transfer::CreditTransfer::Value = <kontofux_fints::
 impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::AddTrustedPayee
 pub type kontofux_fints::op::trusted::AddTrustedPayee::Value = <kontofux_fints::op::trusted::AddTrustedPayee as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::ChangeTrustedPayee
-pub type kontofux_fints::op::trusted::ChangeTrustedPayee::Value = <kontofux_fints::op::trusted::ChangeTrustedPayee as kontofux_fints::dialog::operation::Operation>::Output
+pub type kontofux_fints::op::trusted::ChangeTrustedPayee::Value = kontofux_fints::op::receipt::OrderReceipt
 impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::RemoveTrustedPayee
-pub type kontofux_fints::op::trusted::RemoveTrustedPayee::Value = <kontofux_fints::op::trusted::RemoveTrustedPayee as kontofux_fints::dialog::operation::Operation>::Output
+pub type kontofux_fints::op::trusted::RemoveTrustedPayee::Value = kontofux_fints::op::receipt::OrderReceipt
 impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::TrustedPayees
 pub type kontofux_fints::op::trusted::TrustedPayees::Value = <kontofux_fints::op::trusted::TrustedPayees as kontofux_fints::dialog::operation::Operation>::Output

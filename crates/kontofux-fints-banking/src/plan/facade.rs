@@ -15,6 +15,7 @@ use kontofux_fints::types::Timestamp;
 use kontofux_fints_formats::Limits;
 
 use super::{Need, Plan, Request};
+use crate::entries::TrustedEntries;
 use crate::error::Error;
 use crate::internal::Recipients;
 
@@ -55,6 +56,8 @@ pub struct Facade {
     pub(crate) limits: Limits,
     /// The recipient accounts the bank listed in the open dialog.
     pub(crate) recipients: Recipients,
+    /// The trusted payees the bank listed in the open dialog.
+    pub(crate) trusted: TrustedEntries,
     suspended: Option<Suspended>,
     exchanges: u64,
     saved: Option<u64>,
@@ -62,7 +65,15 @@ pub struct Facade {
 
 impl Facade {
     pub(crate) fn new(clock: SharedClock, limits: Limits) -> Self {
-        Self { clock, limits, recipients: Recipients::default(), suspended: None, exchanges: 0, saved: None }
+        Self {
+            clock,
+            limits,
+            recipients: Recipients::default(),
+            trusted: TrustedEntries::default(),
+            suspended: None,
+            exchanges: 0,
+            saved: None,
+        }
     }
 
     /// Admits a new call in the dialog state `dialog`: nothing while a
@@ -91,6 +102,7 @@ impl Facade {
     fn tidy(&mut self, dialog: DialogState) {
         if dialog == DialogState::Closed {
             self.recipients.clear();
+            self.trusted.clear();
         }
         if dialog != DialogState::Suspended {
             self.suspended = None;

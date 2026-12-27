@@ -121,6 +121,11 @@ impl Operation for TrustedPayees {
 paged_by_touchdown!(TrustedPayees);
 
 /// A payee the user trusts, as the bank lists it (`HIPWB`).
+///
+/// **It counts only for the login that listed it.** The entry does not know
+/// which one that was, and banks may count their ids `1`, `2`: used with
+/// another login it changes or removes whatever that login has under the
+/// id. An application with several logins keeps the entries apart.
 #[derive(Clone, PartialEq, Eq)]
 pub struct TrustedPayee {
     id: OrderId,
@@ -130,8 +135,8 @@ pub struct TrustedPayee {
 }
 
 impl TrustedPayee {
-    /// An entry the application kept by the bank's id. It may have changed
-    /// since; list the entries before a change ("Vor der Änderung sollte
+    /// An entry the application kept by the bank's id, for the login that
+    /// listed it ([`TrustedPayee`]). It may have changed since; list the entries before a change ("Vor der Änderung sollte
     /// eine Abholung des aktuellen Bestandes beim Kreditinstitut …
     /// erfolgen" [Messages C.11.4.2.1]).
     pub fn from_id(id: OrderId) -> Self {
@@ -180,11 +185,12 @@ impl TrustedPayee {
         self.account.as_ref()
     }
 
-    /// Whether the entry is for another account than `iban` and `bic`: a
-    /// BIC only one side names is no difference.
+    /// Whether the details name another account than the entry: also where
+    /// they name a BIC the bank did not list. Details without a BIC claim
+    /// nothing of it.
     fn differs_from(&self, iban: &Iban, bic: Option<&Bic>) -> bool {
         let Some(account) = &self.account else { return true };
-        account.iban() != Some(iban) || account.bic().zip(bic).is_some_and(|(listed, new)| listed != new)
+        account.iban() != Some(iban) || (bic.is_some() && account.bic() != bic)
     }
 }
 
@@ -533,13 +539,13 @@ impl Operation for RemoveTrustedPayee {
     }
 }
 
-/// The user's own account for a bank that asks for one, or does not say;
-/// absent where it needs none, because version 2 of the segments then
-/// forbids it.
+/// The user's own account for a bank that asks for one ("Eigene
+/// Kontoverbindung erforderlich"); nothing for any other, also where the
+/// bank does not say.
 fn own_account(account: &AccountRef, required: Option<bool>, cx: &PlanCx<'_>) -> Result<Option<Kti>, Error> {
     match required {
-        Some(false) => Ok(None),
-        Some(true) | None => kti(account, cx).map(Some),
+        Some(true) => kti(account, cx).map(Some),
+        Some(false) | None => Ok(None),
     }
 }
 

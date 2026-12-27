@@ -37,6 +37,7 @@ mod depot;
 #[cfg_attr(docsrs, doc(cfg(feature = "directory")))]
 pub mod directory;
 mod documents;
+mod entries;
 mod error;
 mod internal;
 mod listed;
