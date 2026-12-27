@@ -4,7 +4,7 @@
 use std::sync::OnceLock;
 
 use kontofux_fints::dialog::{Authenticated, Dialog, Exec, Login, Operation, Paged, Transmit};
-use kontofux_fints::op::{CreditTransfer, StandingOrderSchedule, Statement, StatementFormat};
+use kontofux_fints::op::{CreditTransfer, PendingTransactions, StandingOrderSchedule, Statement, StatementFormat};
 use kontofux_fints::sca::Challenge;
 use kontofux_fints::state::AccessState;
 use kontofux_fints::types::{Amount, Currency, Decimal, TanMethodId};
@@ -86,6 +86,23 @@ pub(super) fn statement_next_page(answer: &[u8]) -> bool {
     let next = november(StatementFormat::Mt940).continue_from(touchdown);
     let Ok(transmit) = executed.dialog.execute(next, &state, &credentials(), &mut env(&mut entropy)) else {
         panic!("the golden next page is sent");
+    };
+    fuzzed(transmit, answer, &mut state, &mut entropy)
+}
+
+/// The list of pending transactions at the bank whose BPD offer it and
+/// whose UPD permit it (`vectors/business/pending-bank`).
+pub(super) fn pending_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/pending-bank/01-bpd.response.fints");
+    let mut state = BANK.get_or_init(|| synchronize(fetch_bpd(bpd))).clone();
+    state.select_tan_method(TanMethodId::new(912).expect("method")).expect("select");
+    let mut entropy = SequenceEntropy::default();
+    let login = vector!("business/pending-bank/03-login.response.fints");
+    let opened = done(golden(open_login(&state, &mut entropy), login, &mut state, &mut entropy));
+    let request = PendingTransactions::of(account()).without_tan();
+    let Ok(transmit) = opened.dialog.execute(request, &state, &credentials(), &mut env(&mut entropy)) else {
+        panic!("the golden request is sent");
     };
     fuzzed(transmit, answer, &mut state, &mut entropy)
 }

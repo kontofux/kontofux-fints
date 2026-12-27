@@ -22,7 +22,8 @@ use kontofux_fints::types::TanMethodId;
 mod business;
 
 use self::business::{
-    batch_total, business, business_login, monthly, november, payee_check, statement_next_page, transfer_tan,
+    batch_total, business, business_login, monthly, november, payee_check, pending_list, statement_next_page,
+    transfer_tan,
 };
 pub(crate) use self::business::{business_state, login_challenge, transfer_challenge};
 use crate::world::{SequenceEntropy, account, credentials, document, env, setup, tan};
@@ -77,11 +78,14 @@ pub enum Stage {
     StandingList,
     /// HKKAZ with the touchdown point of the first page [Formals B.6.3].
     StatementNextPage,
+    /// HKVMK without HKTAN at the bank that lists pending transactions
+    /// [Messages C.2.1.1.5].
+    PendingList,
 }
 
 impl Stage {
     /// Every stage.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::AnonymousInit,
         Self::AnonymousEnd,
         Self::Sync,
@@ -105,6 +109,7 @@ impl Stage {
         Self::StandingCreate,
         Self::StandingList,
         Self::StatementNextPage,
+        Self::PendingList,
     ];
 
     /// The stage of a selector.
@@ -139,6 +144,7 @@ impl Stage {
             Self::StandingCreate => vector!("business/standing-create/02-order.response.fints"),
             Self::StandingList => vector!("business/standing-delete/02-list.response.fints"),
             Self::StatementNextPage => vector!("business/statement-mt940/03-page.response.fints"),
+            Self::PendingList => vector!("business/pending/02-page.response.fints"),
         }
     }
 
@@ -170,6 +176,7 @@ impl Stage {
             Self::StandingCreate => business(CreateStandingOrder::new(account(), document(), monthly()), answer),
             Self::StandingList => business(StandingOrders::of(account()), answer),
             Self::StatementNextPage => statement_next_page(answer),
+            Self::PendingList => pending_list(answer),
         }
     }
 }
@@ -384,7 +391,8 @@ mod tests {
         // leaves a NUL byte at the end of the system id in HISYN. The
         // engine keeps the id as the bank sent it; the state must still
         // load after it was saved.
-        let found = [153, 0, 195, 0, 9, 93, 0, 0, 0, 0, 0, 0, 0, 0, 134, 0, 0, 134, 0, 0, 0, 1, 255, 195, 0];
+        // (The selector: a patch, bit 7, of the stage `Sync`.)
+        let found = [130, 0, 195, 0, 9, 93, 0, 0, 0, 0, 0, 0, 0, 0, 134, 0, 0, 134, 0, 0, 0, 1, 255, 195, 0];
         assert!(engine_receive(&found), "the answer is accepted");
     }
 }
