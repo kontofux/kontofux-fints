@@ -3,7 +3,14 @@
 
 use std::fmt;
 
+use kontofux_fints::op::RecipientAccount;
 use kontofux_fints::types::{Amount, Bic, Iban, OrderRef};
+
+use crate::error::{Field, FieldError, FieldProblem};
+
+/// The most characters of each part of a recipient's name ("Name 1
+/// Empfänger", "Name 2 Empfänger" [Messages D]).
+const NAME_PART: usize = 35;
 
 /// A SEPA credit transfer in plain fields.
 ///
@@ -60,6 +67,33 @@ impl Transfer {
             ordering_name: None,
             reference: None,
         }
+    }
+
+    /// A transfer of `amount` (in euro) to an account the bank lists as
+    /// recipient ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts)),
+    /// with its name, IBAN and BIC, for
+    /// [`prepare_internal_transfer`](crate::blocking::Bank::prepare_internal_transfer).
+    ///
+    /// The bank names the holder of an account it keeps itself, but may
+    /// leave out the name of another one: the transfer then needs one from
+    /// the application ([`Transfer::new`] with the account's IBAN).
+    ///
+    /// # Errors
+    ///
+    /// [`FieldError`] for [`Field::PayeeIban`] where the bank lists the
+    /// account without an IBAN, which a SEPA document cannot name.
+    pub fn to_recipient(recipient: &RecipientAccount, amount: Amount) -> Result<Self, FieldError> {
+        let iban = recipient.account().iban().cloned();
+        let iban = iban.ok_or_else(|| FieldError::new(Field::PayeeIban, FieldProblem::Missing))?;
+        let (first, second) = (recipient.name().unwrap_or_default(), recipient.second_name().unwrap_or_default());
+        // A first part that fills its 35 characters is cut anywhere; the
+        // second one goes on where it ends.
+        let separator = if second.is_empty() || first.chars().count() >= NAME_PART { "" } else { " " };
+        let transfer = Self::new(format!("{first}{separator}{second}"), iban, amount);
+        Ok(match recipient.account().bic() {
+            Some(bic) => transfer.bic(bic.clone()),
+            None => transfer,
+        })
     }
 
     /// What the payee is told ("Verwendungszweck"), at most 140 characters

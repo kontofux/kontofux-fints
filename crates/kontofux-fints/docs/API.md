@@ -239,6 +239,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | statement overview | `statement_overview(account)` (HKKAU) |
 | electronic statements + acknowledgement | `statement_documents(account) -> Documents`; then `acknowledge_documents(&documents)` after the application stored them. Unacknowledged documents are delivered again by the bank: safe |
 | single / instant transfer | `prepare_transfer(account, &transfer, speed)` → `submit` |
+| transfer between the user's own accounts | `recipient_accounts(account)` (HKCUB), `prepare_internal_transfer(account, &transfer)` → `submit` (HKCUM), which sends it only to an account the bank listed in the same dialog (§3.7); `Service::InternalTransfer` |
 | scheduled transfer | `prepare_scheduled_transfer(account, &transfer, date)` checked against lead days; `scheduled_transfers(account)` (each a `Listed` with what it pays), `prepare_change_scheduled`, `prepare_delete_scheduled(&order, reference)` → `submit` (HKCSE, HKCSB, HKCSA, HKCSL) |
 | batch transfer | `prepare_batch(account, &[Transfer], BatchOptions)` → `submit` |
 | VoP | `submit` may return `Step::Challenge(Payee)`; the mandatory notice text is on the challenge |
@@ -453,6 +454,16 @@ The facade follows §3.1–§3.6 with these decisions:
   an application would keep what is gone for ever. A list that was lost, cannot be read or broke off
   after a page is `Failed`, and so is a refusal that ended the dialog, is about the login (also 9030,
   9040) or is for maintenance (9997) or technical reasons (9999).
+- **Internal transfers** ("SEPA-Übertrag" [Messages C.10.2.8.2]) take the same `Transfer` as every other
+  transfer (`Transfer::to_recipient` fills it from the bank's list) and a call of their own, because
+  the bank decides the kind, not the application: `prepare_transfer` never turns into one, nor back.
+  The rule that the recipients are fetched before a transfer is kept by `submit`, not by the
+  application: the facade remembers the lists read in the open dialog (forgotten when it closes);
+  without one it sends `HKCUB` first, without the possibility of a TAN, because the challenge type of
+  `submit` is the order's. An IBAN (or BIC) the list does not have is `Error::Field` (`NotListed`)
+  before the transfer is sent. The payee's name comes from the bank and is converted to the DK set
+  where it is outside it, listed like every conversion. Prepared orders of the kind are kept in
+  format 3 as well: an older version refuses them (`StateError::Corrupt`), it never misreads them.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
@@ -611,7 +622,7 @@ impl Capabilities<'_> {
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

@@ -11,8 +11,8 @@ use std::any::Any;
 
 use kontofux_fints::op::{
     BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DeleteScheduledTransfer, DeleteStandingOrder,
-    DirectDebit as DebitOrder, ModifyScheduledTransfer, ModifyStandingOrder, Payload, ScheduledTransfer,
-    StandingOrderSchedule, SuspendStandingOrder, Suspension,
+    DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, Payload,
+    ScheduledTransfer, StandingOrderSchedule, SuspendStandingOrder, Suspension,
 };
 use kontofux_fints::state::StateError;
 use kontofux_fints::types::{AccountRef, Date, OrderId, OrderRef, SepaDescriptor, Time};
@@ -48,6 +48,8 @@ pub(crate) struct Recipe {
 pub(crate) enum Inputs {
     /// `prepare_transfer`.
     Transfer(Transfer, Speed),
+    /// `prepare_internal_transfer`.
+    Internal(Transfer),
     /// `prepare_scheduled_transfer`.
     Scheduled(Transfer, Date),
     /// `prepare_change_scheduled`: the held transfer by its id.
@@ -91,6 +93,7 @@ pub(crate) struct HeldOrder {
 /// The operation of a written recipe, of whichever kind it is.
 pub(crate) enum AnyOrder {
     Credit(CreditTransfer),
+    Internal(InternalTransfer),
     Scheduled(ScheduledTransfer),
     ChangeScheduled(ModifyScheduledTransfer),
     Batch(BatchTransfer),
@@ -108,6 +111,7 @@ impl AnyOrder {
     pub(crate) fn into<O: 'static>(self) -> Option<O> {
         let order: Box<dyn Any> = match self {
             Self::Credit(order) => Box::new(order),
+            Self::Internal(order) => Box::new(order),
             Self::Scheduled(order) => Box::new(order),
             Self::ChangeScheduled(order) => Box::new(order),
             Self::Batch(order) => Box::new(order),
@@ -143,6 +147,7 @@ impl Recipe {
     pub(crate) fn write(&self) -> Result<Writing, Error> {
         match &self.inputs {
             Inputs::Transfer(transfer, speed) => credit::write_transfer(self, transfer, *speed),
+            Inputs::Internal(transfer) => credit::write_internal(self, transfer),
             Inputs::Scheduled(transfer, date) => credit::write_scheduled(self, transfer, *date),
             Inputs::ChangeScheduled { order_id, transfer, date } => {
                 credit::write_change_scheduled(self, order_id, transfer, *date)

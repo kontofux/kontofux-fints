@@ -57,7 +57,7 @@ pub(in crate::orders) fn decode(bytes: &[u8]) -> Result<Recipe, StateError> {
     })
 }
 
-// Inputs: 1 kind (`transfer`, `scheduled`, `change-scheduled`, `batch`,
+// Inputs: 1 kind (`transfer`, `internal`, `scheduled`, `change-scheduled`, `batch`,
 // `standing`, `change-standing`, `debit`, `debits`, `delete-scheduled`,
 // `delete-standing`, `suspend-standing`), 2 transfer (repeated), 3 instant,
 // 4 date, 5 order id, 6 the held order's schedule, 7 schedule, 8 batch
@@ -69,6 +69,9 @@ fn inputs(out: &mut Writer, inputs: &Inputs) {
     match inputs {
         Inputs::Transfer(transfer, speed) => {
             out.text(1, "transfer").nested(2, |out| write_transfer(out, transfer)).flag(3, *speed == Speed::Instant);
+        }
+        Inputs::Internal(transfer) => {
+            out.text(1, "internal").nested(2, |out| write_transfer(out, transfer));
         }
         Inputs::Scheduled(transfer, date) => {
             out.text(1, "scheduled").nested(2, |out| write_transfer(out, transfer)).text(4, &date.to_string());
@@ -133,6 +136,7 @@ fn read_inputs(bytes: &[u8]) -> Result<Inputs, StateError> {
             let speed = if fields.flag(3)? { Speed::Instant } else { Speed::Standard };
             Inputs::Transfer(transfer, speed)
         }
+        ("internal", Some(transfer), _) if unused(&[3, 4, 5, 6, 7, 8, 9, 10, 11]) => Inputs::Internal(transfer),
         ("scheduled", Some(transfer), _) if unused(&[3, 5, 6, 7, 8, 9, 10, 11]) => Inputs::Scheduled(transfer, date()?),
         ("change-scheduled", Some(transfer), _) if unused(&[3, 6, 7, 8, 9, 10, 11]) => {
             Inputs::ChangeScheduled { order_id: order_id()?, transfer, date: date()? }

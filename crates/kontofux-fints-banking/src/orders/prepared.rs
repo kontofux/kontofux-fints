@@ -11,7 +11,7 @@ use super::bytes;
 use super::recipe::{Recipe, Writing};
 use super::summary::OrderSummary;
 use crate::error::{Error, Field};
-use crate::plan::{Call, Need, Request, Start};
+use crate::plan::{Facade, Request, Start};
 
 /// A text of the order that will be sent other than written: converted to
 /// the basic SEPA character set.
@@ -213,7 +213,7 @@ impl<O> fmt::Debug for PreparedOrder<O> {
     }
 }
 
-/// `submit`: only the binding and the record's capacity are checked again.
+/// `submit`: the call of the order in the open dialog; only the binding and the record's capacity are checked again.
 ///
 /// # Errors
 ///
@@ -224,11 +224,12 @@ pub(crate) fn submit<O: Request>(
     state: &AccessState,
     (accepted, in_doubt, limit): (usize, usize, usize),
     order: PreparedOrder<O>,
+    facade: &Facade,
+    max_pages: u32,
 ) -> Result<Start<O>, Error> {
     if order.recipe.binding != Binding::of(access, state) {
         return Err(Error::Stale);
     }
     super::checks::capacity(accepted, in_doubt, limit)?;
-    let plan = O::alone().ok_or(Error::Busy)?;
-    Ok(Start { need: Need::Open, plan, call: Call::Execute(order.order) })
+    O::submission(order, facade, max_pages)
 }

@@ -1,0 +1,171 @@
+//! Transfers to the accounts the bank keeps as recipients ("SEPA-Übertrag"
+//! [Messages C.10.2.8.2]): listing the accounts, and submitting a transfer
+//! only to one of them.
+//!
+//! "Vor der Überweisung auf ein Empfängerkonto hat eine Abholung des
+//! aktuellen Bestandes zu erfolgen": a transfer goes out only if the bank
+//! named its recipient in this very dialog. Where the application listed
+//! the accounts in it, that list decides ([`Recipients`]); otherwise the
+//! submission fetches the list first ([`Submission`]), never in a way that
+//! could make the bank ask for a TAN, because the only challenge of a
+//! submission is the order's.
+
+use kontofux_fints::feedback::Reply;
+use kontofux_fints::op::{InternalTransfer, OrderReceipt, RecipientAccount, RecipientAccounts};
+use kontofux_fints::sca::Step;
+use kontofux_fints::state::Account;
+use kontofux_fints::types::{AccountRef, Bic};
+
+use crate::error::{Error, Field, FieldError, FieldProblem};
+use crate::orders::{Payment, PreparedOrder};
+use crate::pages::{List, Pages};
+use crate::plan::{Call, Facade, Need, Outcome, Plan, Request, Single, Start, Steps, Turn, sealed};
+
+/// The recipients the bank listed in the open dialog, per account.
+#[derive(Default)]
+pub(crate) struct Recipients(Vec<(AccountRef, Vec<AccountRef>)>);
+
+impl Recipients {
+    /// Forgets every list: the dialog they were read in is closed.
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// Keeps the complete list the bank gave for `account`.
+    fn keep(&mut self, account: AccountRef, listed: &[RecipientAccount]) {
+        self.0.retain(|(known, _)| *known != account);
+        self.0.push((account, listed.iter().map(|recipient| recipient.account().clone()).collect()));
+    }
+
+    /// The list of `account`, if it was read in this dialog.
+    fn of(&self, account: &AccountRef) -> Option<&[AccountRef]> {
+        self.0.iter().find(|(known, _)| same_account(known, account)).map(|(_, listed)| listed.as_slice())
+    }
+}
+
+/// Whether two references name the same account: by IBAN where both have
+/// one.
+fn same_account(one: &AccountRef, other: &AccountRef) -> bool {
+    match (one.iban(), other.iban()) {
+        (Some(one), Some(other)) => one == other,
+        _ => one == other,
+    }
+}
+
+/// Refuses `payee` unless it is one of `listed`, with the BIC the bank
+/// lists where it names one: "Es dürfen nur IBAN und BIC … eingestellt
+/// werden, die den Werten für Empfängerkonten entsprechen" [Messages
+/// C.10.2.8.2.2].
+fn check<'a>(payee: &Payment, listed: impl IntoIterator<Item = &'a AccountRef>) -> Result<(), FieldError> {
+    let not_listed = |field| Err(FieldError::new(field, FieldProblem::NotListed));
+    let Some(found) = listed.into_iter().find(|account| account.iban() == Some(payee.iban())) else {
+        return not_listed(Field::PayeeIban);
+    };
+    match (payee.bic(), found.bic()) {
+        (Some(sent), Some(listed)) if !same_office(sent, listed) => not_listed(Field::PayeeBic),
+        _ => Ok(()),
+    }
+}
+
+/// Whether two BICs name the same office: `XXX` is the primary office, as
+/// is the form of eight characters.
+fn same_office(one: &Bic, other: &Bic) -> bool {
+    let office = |bic: &Bic| bic.as_str().strip_suffix("XXX").unwrap_or(bic.as_str()).to_owned();
+    office(one) == office(other)
+}
+
+/// `recipient_accounts` of `account`.
+pub(crate) fn recipient_accounts(account: &Account, max_pages: u32) -> Result<Start<RecipientAccounts>, Error> {
+    let Start { need, plan, call } = List::start(RecipientAccounts::of(account), max_pages)?;
+    Ok(Start { need, plan: Box::new(Listing { account: account.reference().clone(), list: plan }), call })
+}
+
+/// The plan of `recipient_accounts`: the pages, and the finished list kept
+/// for the transfers of the dialog.
+struct Listing {
+    account: AccountRef,
+    list: Plan<RecipientAccounts>,
+}
+
+impl Steps<RecipientAccounts> for Listing {
+    fn answer(&mut self, reply: Reply<Vec<RecipientAccount>>) -> Result<Turn<RecipientAccounts>, Error> {
+        self.list.answer(reply)
+    }
+
+    fn remember(&self, value: &Vec<RecipientAccount>, facade: &mut Facade) {
+        facade.recipients.keep(self.account.clone(), value);
+    }
+}
+
+impl Request for InternalTransfer {
+    type Value = OrderReceipt;
+}
+
+impl sealed::Sealed for InternalTransfer {
+    fn alone() -> Option<Plan<Self>> {
+        Some(Box::new(Single::new()))
+    }
+
+    /// The transfer itself where the bank listed the recipients in this
+    /// dialog, the list first otherwise.
+    fn submission(order: PreparedOrder<Self>, facade: &Facade, max_pages: u32) -> Result<Start<Self>, Error> {
+        let payee = order.summary.payments.into_iter().next();
+        let payee = payee.ok_or_else(|| FieldError::new(Field::PayeeIban, FieldProblem::Missing))?;
+        if let Some(listed) = facade.recipients.of(order.order.account()) {
+            check(&payee, listed)?;
+            return Ok(Start::new(Need::Open, Single::new(), Call::Execute(order.order)));
+        }
+        let request = RecipientAccounts::of(order.order.account().clone()).without_tan();
+        let (pages, first) = Pages::start(request, max_pages, Vec::new())?;
+        let submission = Submission { asking: Some((order.order, payee, pages)) };
+        Ok(Start::new(Need::Open, submission, Call::Recipients(first)))
+    }
+}
+
+/// The plan of a transfer whose recipients are not known yet: the list,
+/// then the transfer if its recipient is in it. A failure before that is
+/// one of a request that moves no money: the order was not sent.
+struct Submission {
+    /// The transfer, its recipient and the pages of the list; `None` once
+    /// the transfer is on its way.
+    asking: Option<(InternalTransfer, Payment, Pages<RecipientAccounts, Vec<RecipientAccount>>)>,
+}
+
+impl Steps<InternalTransfer> for Submission {
+    fn answer(&mut self, reply: Reply<OrderReceipt>) -> Result<Turn<InternalTransfer>, Error> {
+        Ok(Turn::Done(reply))
+    }
+
+    fn recipients(
+        &mut self,
+        outcome: Outcome<Vec<RecipientAccount>, RecipientAccounts>,
+    ) -> Result<Turn<InternalTransfer>, Error> {
+        let (transfer, payee, mut pages) = self.asking.take().ok_or(Error::Busy)?;
+        // A request `without_tan` never returns a challenge.
+        let Step::Done(reply) = outcome? else { return Err(Error::Busy) };
+        let take = |recipients: &mut Vec<RecipientAccount>, page: Vec<RecipientAccount>| {
+            recipients.extend(page);
+            Ok(())
+        };
+        if let Some(next) = pages.page(reply, take)? {
+            self.asking = Some((transfer, payee, pages));
+            return Ok(Turn::Call(Call::Recipients(next)));
+        }
+        let (listed, _) = pages.finish();
+        check(&payee, listed.iter().map(RecipientAccount::account))?;
+        Ok(Turn::Call(Call::Execute(transfer)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bic_with_and_without_its_primary_office_is_the_same() {
+        let bic = |text| Bic::parse(text).unwrap();
+        assert!(same_office(&bic("TESTDEFF"), &bic("TESTDEFFXXX")));
+        assert!(same_office(&bic("TESTDEFF123"), &bic("TESTDEFF123")));
+        assert!(!same_office(&bic("TESTDEFF"), &bic("TESTDEFF123")));
+    }
+}

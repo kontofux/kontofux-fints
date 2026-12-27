@@ -98,8 +98,12 @@ pub enum FieldProblem {
     /// An amount in another currency than the euro: SEPA payments are in
     /// euro.
     NotEuro,
+    /// The bank does not list the account, or not with this BIC, among those
+    /// a transfer of this kind may go to
+    /// ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts)).
+    NotListed,
     /// Not allowed here (an ordering name of its own for one transfer of a
-    /// batch: the batch has one).
+    /// batch: the batch has one; the user's own account as payee).
     NotAllowed,
 }
 
@@ -154,6 +158,7 @@ impl fmt::Display for FieldError {
             FieldProblem::Duplicate => f.write_str(" repeats another transaction's"),
             FieldProblem::TooMany { max } => write!(f, ": the bank accepts at most {max}"),
             FieldProblem::NotEuro => f.write_str(" is not in euro"),
+            FieldProblem::NotListed => f.write_str(" is not among the accounts the bank lists for such a transfer"),
             FieldProblem::NotAllowed => f.write_str(" is not allowed here"),
         }
     }

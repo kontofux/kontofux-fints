@@ -9,16 +9,17 @@ use kontofux_fints_banking::ops::{
     Accounts, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit, ChangePin,
     CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
     DepotStatement, DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, InstantPaymentStatus,
-    InstantStatus, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation, PendingTransactions,
-    PendingTransfer, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers,
-    SecuritiesOrderState, SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement,
-    StatementOverview, StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia,
+    InstantStatus, InternalTransfer, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation,
+    PendingTransactions, PendingTransfer, RecipientAccounts, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits,
+    ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState, SecuritiesOrders, StandingOrder,
+    StandingOrderSchedule, StandingOrders, Statement, StatementOverview, StatementSummary, SuspendStandingOrder,
+    Suspension, Synchronize, TanMedia,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
     Documents, Effective, Error, Holdings, Intent, IntentId, Listed, OrderId, OrderReceipt, OrderRef, Period, Pin,
-    PreparedOrder, Reply, Request, Resume, Speed, Step, SyncSummary, TanMedium, TanMethod, TanMethodId, Transactions,
-    Transfer,
+    PreparedOrder, RecipientAccount, Reply, Request, Resume, Speed, Step, SyncSummary, TanMedium, TanMethod,
+    TanMethodId, Transactions, Transfer,
 };
 use kontofux_fints_testkit::executor::block_on;
 
@@ -35,6 +36,8 @@ pub trait Facade {
     fn lock_pin(&mut self, c: &Credentials) -> Stepped<(), LockPin>;
     fn accounts(&mut self, c: &Credentials) -> Stepped<Vec<Account>, Accounts>;
     fn balance(&mut self, c: &Credentials, account: &Account) -> Stepped<Balances, Balance>;
+    fn recipient_accounts(&mut self, c: &Credentials, a: &Account)
+    -> Stepped<Vec<RecipientAccount>, RecipientAccounts>;
     fn transactions(&mut self, c: &Credentials, account: &Account, period: Period) -> Stepped<Transactions, Statement>;
     fn transactions_with_pending(
         &mut self,
@@ -93,6 +96,11 @@ pub trait Facade {
     ) -> Stepped<OrderReceipt, CancelDebitBatch>;
     fn prepare_transfer(&mut self, a: &Account, t: &Transfer, s: Speed)
     -> Result<PreparedOrder<CreditTransfer>, Error>;
+    fn prepare_internal_transfer(
+        &mut self,
+        a: &Account,
+        t: &Transfer,
+    ) -> Result<PreparedOrder<InternalTransfer>, Error>;
     fn prepare_scheduled_transfer(
         &mut self,
         a: &Account,
@@ -206,6 +214,13 @@ macro_rules! facade {
             }
             fn balance(&mut self, c: &Credentials, account: &Account) -> Stepped<Balances, Balance> {
                 $run(self.balance(c, account))
+            }
+            fn recipient_accounts(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Stepped<Vec<RecipientAccount>, RecipientAccounts> {
+                $run(self.recipient_accounts(c, a))
             }
             fn transactions(&mut self, c: &Credentials, a: &Account, p: Period) -> Stepped<Transactions, Statement> {
                 $run(self.transactions(c, a, p))
@@ -321,6 +336,13 @@ macro_rules! facade {
                 s: Speed,
             ) -> Result<PreparedOrder<CreditTransfer>, Error> {
                 self.prepare_transfer(a, t, s)
+            }
+            fn prepare_internal_transfer(
+                &mut self,
+                a: &Account,
+                t: &Transfer,
+            ) -> Result<PreparedOrder<InternalTransfer>, Error> {
+                self.prepare_internal_transfer(a, t)
             }
             fn prepare_scheduled_transfer(
                 &mut self,

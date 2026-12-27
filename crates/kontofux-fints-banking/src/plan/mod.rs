@@ -13,7 +13,7 @@ mod facade;
 mod single;
 
 use kontofux_fints::feedback::Reply;
-use kontofux_fints::op::{Login, Operation, PendingTransactions, Synchronize, TanMedia};
+use kontofux_fints::op::{Login, Operation, PendingTransactions, RecipientAccounts, Synchronize, TanMedia};
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::sca::{Challenge, Resume, Step};
 
@@ -49,6 +49,10 @@ pub enum Call<O: Operation> {
     /// dialog, beside the call's own operation; fed back as
     /// [`Fed::Listed`].
     List(PendingTransactions),
+    /// `execute` of the bank's list of recipient accounts in the open
+    /// dialog, before the transfer to one of them; fed back as
+    /// [`Fed::Recipients`].
+    Recipients(RecipientAccounts),
     /// `manage`: the operation in a dialog of its own.
     Manage(O),
     /// `resume` with the answer to a challenge.
@@ -66,6 +70,8 @@ pub enum Fed<O: Operation> {
     Synchronized(Result<bool, kontofux_fints::Error>),
     /// The result of [`Call::List`].
     Listed(Outcome<<PendingTransactions as Operation>::Output, PendingTransactions>),
+    /// The result of [`Call::Recipients`].
+    Recipients(Outcome<<RecipientAccounts as Operation>::Output, RecipientAccounts>),
     /// The end of the dialog, and the credentials it was ended with.
     Ended(Result<Reply<()>, kontofux_fints::Error>, Option<Credentials>),
 }
@@ -117,6 +123,15 @@ pub trait Steps<O: Request>: Send + 'static {
         Err(Error::Busy)
     }
 
+    /// The result of [`Call::Recipients`]; only plans that make that call
+    /// receive it.
+    fn recipients(
+        &mut self,
+        _outcome: Outcome<<RecipientAccounts as Operation>::Output, RecipientAccounts>,
+    ) -> Result<Turn<O>, Error> {
+        Err(Error::Busy)
+    }
+
     /// The result of [`Call::End`]; only plans that make that call receive
     /// it.
     fn ended(
@@ -136,6 +151,10 @@ pub trait Steps<O: Request>: Send + 'static {
     /// Marks the finished value with the number of calls on the access so
     /// far (fetched documents, whose acknowledgement must follow at once).
     fn stamp(&self, _value: &mut O::Value, _exchanges: u64) {}
+
+    /// Keeps in `facade` what later calls of the dialog need of the
+    /// finished, complete value (the bank's list of recipient accounts).
+    fn remember(&self, _value: &O::Value, _facade: &mut Facade) {}
 }
 
 pub(crate) mod sealed {
@@ -151,6 +170,20 @@ pub(crate) mod sealed {
         fn alone() -> Option<super::Plan<Self>>
         where
             Self: super::Request;
+
+        /// The call that submits the prepared `order`: the order itself,
+        /// unless something has to be asked before it.
+        fn submission(
+            order: crate::orders::PreparedOrder<Self>,
+            _facade: &super::Facade,
+            _max_pages: u32,
+        ) -> Result<super::Start<Self>, crate::error::Error>
+        where
+            Self: super::Request,
+        {
+            let plan = Self::alone().ok_or(crate::error::Error::Busy)?;
+            Ok(super::Start { need: super::Need::Open, plan, call: super::Call::Execute(order.order) })
+        }
     }
 }
 
@@ -179,7 +212,7 @@ pub(crate) enum Need {
 }
 
 /// The start of a facade call.
-pub(crate) struct Start<O: Request> {
+pub struct Start<O: Request> {
     pub(crate) need: Need,
     pub(crate) plan: Plan<O>,
     pub(crate) call: Call<O>,
@@ -218,13 +251,18 @@ pub(crate) fn feed<O: Request>(facade: &mut Facade, mut plan: Plan<O>, fed: Fed<
         Fed::Stepped(Err(error)) => plan.failed(error),
         Fed::Synchronized(result) => plan.synchronized(result),
         Fed::Listed(outcome) => plan.listed(outcome),
+        Fed::Recipients(outcome) => plan.recipients(outcome),
         Fed::Ended(result, credentials) => plan.ended(result, credentials),
     };
     match turn {
         Ok(Turn::Call(call)) => Next::Call(plan, call),
         Ok(Turn::Done(mut reply)) => {
             plan.stamp(reply.value_mut(), facade.exchanges());
-            Next::Return(complete(plan.as_ref(), reply).map(Step::Done))
+            let complete = complete(plan.as_ref(), reply);
+            if let Ok(reply) = &complete {
+                plan.remember(reply.value(), facade);
+            }
+            Next::Return(complete.map(Step::Done))
         }
         Err(error) => Next::Return(Err(error)),
     }

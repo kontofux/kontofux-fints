@@ -21,7 +21,9 @@ use kontofux_fints::types::{AccountRef, Date, SegmentId, SepaDescriptor};
 use kontofux_fints_formats::bridge;
 
 pub(crate) use self::checks::DocumentId;
-pub(crate) use self::credit::{batch, change_scheduled, change_standing_order, scheduled, standing_order, transfer};
+pub(crate) use self::credit::{
+    batch, change_scheduled, change_standing_order, internal, scheduled, standing_order, transfer,
+};
 pub use self::debit::{DebitCollection, DirectDebit};
 pub(crate) use self::debit::{debit, debits};
 pub use self::held::Effective;
@@ -74,6 +76,7 @@ impl Ready<'_> {
 fn segment(service: Service) -> SegmentId {
     SegmentId::from_static(match service {
         Service::InstantTransfer => "HKIPZ",
+        Service::InternalTransfer => "HKCUM",
         Service::ScheduledTransfer => "HKCSE",
         Service::BatchTransfer => "HKCCM",
         Service::InstantBatchTransfer => "HKIPM",

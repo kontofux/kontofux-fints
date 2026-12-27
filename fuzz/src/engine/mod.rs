@@ -22,8 +22,8 @@ use kontofux_fints::types::TanMethodId;
 mod business;
 
 use self::business::{
-    batch_total, business, business_login, monthly, november, payee_check, pending_list, statement_next_page,
-    transfer_tan,
+    batch_total, business, business_login, monthly, november, payee_check, pending_list, recipient_list,
+    statement_next_page, transfer_tan,
 };
 pub(crate) use self::business::{business_state, login_challenge, transfer_challenge};
 use crate::world::{SequenceEntropy, account, credentials, document, env, setup, tan};
@@ -81,11 +81,14 @@ pub enum Stage {
     /// HKVMK without HKTAN at the bank that lists pending transactions
     /// [Messages C.2.1.1.5].
     PendingList,
+    /// HKCUB at the bank that keeps recipient accounts [Messages
+    /// C.10.2.8.2.1].
+    RecipientList,
 }
 
 impl Stage {
     /// Every stage.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::AnonymousInit,
         Self::AnonymousEnd,
         Self::Sync,
@@ -110,6 +113,7 @@ impl Stage {
         Self::StandingList,
         Self::StatementNextPage,
         Self::PendingList,
+        Self::RecipientList,
     ];
 
     /// The stage of a selector.
@@ -145,6 +149,7 @@ impl Stage {
             Self::StandingList => vector!("business/standing-delete/02-list.response.fints"),
             Self::StatementNextPage => vector!("business/statement-mt940/03-page.response.fints"),
             Self::PendingList => vector!("business/pending/02-page.response.fints"),
+            Self::RecipientList => vector!("business/internal-list/02-page.response.fints"),
         }
     }
 
@@ -177,6 +182,7 @@ impl Stage {
             Self::StandingList => business(StandingOrders::of(account()), answer),
             Self::StatementNextPage => statement_next_page(answer),
             Self::PendingList => pending_list(answer),
+            Self::RecipientList => recipient_list(answer),
         }
     }
 }

@@ -3,7 +3,7 @@
 use kontofux_fints::client::{Store, Transport};
 use kontofux_fints::env::Clock;
 use kontofux_fints::op::{
-    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DirectDebit as DebitOrder,
+    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DirectDebit as DebitOrder, InternalTransfer,
     ModifyScheduledTransfer, ModifyStandingOrder, OrderReceipt, PendingTransfer, ScheduledTransfer, StandingOrder,
     StandingOrderSchedule,
 };
@@ -41,6 +41,19 @@ impl<T, S> Bank<T, S> {
         speed: Speed,
     ) -> Result<PreparedOrder<CreditTransfer>, Error> {
         orders::transfer(&self.ready()?, account, transfer, speed)
+    }
+
+    /// The async twin of [`blocking::Bank::prepare_internal_transfer`](crate::blocking::Bank::prepare_internal_transfer).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub fn prepare_internal_transfer(
+        &mut self,
+        account: &Account,
+        transfer: &Transfer,
+    ) -> Result<PreparedOrder<InternalTransfer>, Error> {
+        orders::internal(&self.ready()?, account, transfer)
     }
 
     /// The async twin of [`blocking::Bank::prepare_scheduled_transfer`](crate::blocking::Bank::prepare_scheduled_transfer).
@@ -156,7 +169,14 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<OrderReceipt, O> {
         let limit = self.access.setup().limits().max_order_records();
         let record = (self.access.accepted_orders().len(), self.access.orders_in_doubt().len(), limit);
-        let start = orders::submit(self.access.setup().access(), self.access.state(), record, order);
+        let start = orders::submit(
+            self.access.setup().access(),
+            self.access.state(),
+            record,
+            order,
+            &self.facade,
+            self.max_pages(),
+        );
         self.drive(credentials, start).await
     }
 }

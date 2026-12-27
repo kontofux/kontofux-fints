@@ -4,8 +4,8 @@ use kontofux_fints::client::{Store, Transport};
 use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{
     Accounts, AcknowledgeStatements, Balance, Balances, DepotStatement, DepotTransactions, ElectronicStatements,
-    InstantPaymentStatus, InstantStatus, PendingTransactions, SecuritiesOrderState, SecuritiesOrders, Statement,
-    StatementOverview, StatementSummary,
+    InstantPaymentStatus, InstantStatus, PendingTransactions, RecipientAccount, RecipientAccounts,
+    SecuritiesOrderState, SecuritiesOrders, Statement, StatementOverview, StatementSummary,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
@@ -18,7 +18,7 @@ use crate::error::Error;
 use crate::period::Period;
 use crate::plan;
 use crate::transactions::Transactions;
-use crate::{calls, collect, pending};
+use crate::{calls, collect, internal, pending};
 
 impl<T: Transport, S: Store> Bank<T, S> {
     /// The async twin of [`blocking::Bank::accounts`](crate::blocking::Bank::accounts).
@@ -28,6 +28,20 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// As there.
     pub async fn accounts(&mut self, credentials: &Credentials) -> Stepped<Vec<Account>, Accounts> {
         let start = calls::accounts(self.max_pages());
+        self.drive(credentials, start).await
+    }
+
+    /// The async twin of [`blocking::Bank::recipient_accounts`](crate::blocking::Bank::recipient_accounts).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn recipient_accounts(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Stepped<Vec<RecipientAccount>, RecipientAccounts> {
+        let start = internal::recipient_accounts(account, self.max_pages());
         self.drive(credentials, start).await
     }
 

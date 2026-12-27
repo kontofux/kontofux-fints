@@ -5,8 +5,8 @@ use kontofux_fints::blocking::{Store, Transport};
 use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{
     Accounts, AcknowledgeStatements, Balance, Balances, DepotStatement, DepotTransactions, ElectronicStatements,
-    InstantPaymentStatus, InstantStatus, PendingTransactions, SecuritiesOrderState, SecuritiesOrders, Statement,
-    StatementOverview, StatementSummary,
+    InstantPaymentStatus, InstantStatus, PendingTransactions, RecipientAccount, RecipientAccounts,
+    SecuritiesOrderState, SecuritiesOrders, Statement, StatementOverview, StatementSummary,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
@@ -19,7 +19,7 @@ use crate::error::Error;
 use crate::period::Period;
 use crate::plan;
 use crate::transactions::Transactions;
-use crate::{calls, collect, pending};
+use crate::{calls, collect, internal, pending};
 
 impl<T: Transport, S: Store> Bank<T, S> {
     /// The user's SEPA accounts with IBAN and BIC (`HKSPA`), all pages.
@@ -51,6 +51,52 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// ```
     pub fn accounts(&mut self, credentials: &Credentials) -> Stepped<Vec<Account>, Accounts> {
         let start = calls::accounts(self.max_pages());
+        self.drive(credentials, start)
+    }
+
+    /// The accounts the bank accepts as recipients of a transfer from
+    /// `account` within the bank ("SEPA-Übertrag", `HKCUB`), usually the
+    /// user's own there, all pages; an empty list where it keeps none. For
+    /// [`Bank::prepare_internal_transfer`].
+    ///
+    /// The list can change on other ways (on paper, at a terminal): read it
+    /// anew before a transfer rather than keeping it. [`Bank::submit`] sends
+    /// a transfer only to an account of the list read in the same dialog.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotLoggedIn`], [`Error::Busy`], [`Error::NotOffered`],
+    /// nothing sent; [`Error::Incomplete`] where the bank listed accounts
+    /// that cannot be read (the others are inside); the bank's refusals.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, MockRecipientAccount, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::Step;
+    /// # let (own, savings) = (fixtures::iban(fixtures::IBAN), fixtures::iban(fixtures::SECOND_IBAN));
+    /// # let recipient = MockRecipientAccount::new(own, savings, fixtures::HOLDER);
+    /// # let mock = MockBank::new(Scenario::new().recipient_account(recipient));
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// if let Step::Done(reply) = bank.recipient_accounts(&credentials, &account)? {
+    ///     for recipient in reply.value() {
+    ///         println!("{:?} {:?}", recipient.name(), recipient.account().iban());
+    ///     }
+    /// }
+    /// # Ok::<(), kontofux_fints_banking::Error>(())
+    /// ```
+    pub fn recipient_accounts(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Stepped<Vec<RecipientAccount>, RecipientAccounts> {
+        let start = internal::recipient_accounts(account, self.max_pages());
         self.drive(credentials, start)
     }
 

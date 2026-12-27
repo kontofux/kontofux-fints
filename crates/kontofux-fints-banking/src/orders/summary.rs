@@ -20,6 +20,9 @@ pub enum OrderKind {
     Transfer,
     /// A SEPA instant credit transfer.
     InstantTransfer,
+    /// A transfer to one of the accounts the bank keeps as recipients
+    /// ("SEPA-Übertrag").
+    InternalTransfer,
     /// A credit transfer on a later date.
     ScheduledTransfer,
     /// A change of a scheduled transfer.

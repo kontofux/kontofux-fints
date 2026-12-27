@@ -20,6 +20,8 @@ Nothing has been released yet. The first release will contain:
   Payee, accounts, balances, statements with pages (MT940 and camt), the
   list of pending transactions some banks keep beside them (`HKVMK`,
   `PendingTransactions`), electronic statements, single, instant, scheduled and batch transfers,
+  transfers to the accounts the bank keeps as recipients (`HKCUB`, `HKCUM`: `RecipientAccounts`,
+  `InternalTransfer`),
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
   business transactions need a TAN (`Capabilities::service`,
@@ -39,6 +41,12 @@ Nothing has been released yet. The first release will contain:
   `Transactions::pending_is_complete` says whether they are all,
   `Transactions::pending_list` why not, and `pending_transactions` asks for
   the list alone.
+  Transfers between the user's own accounts at a bank ("SEPA-Übertrag",
+  often without a TAN): `recipient_accounts` lists the accounts the bank
+  accepts, `prepare_internal_transfer` prepares a transfer to one of them,
+  and `submit` sends it only if the bank listed the account in the same
+  dialog; `Service::InternalTransfer` says whether the bank offers it and
+  whether it needs a TAN.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The

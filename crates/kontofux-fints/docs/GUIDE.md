@@ -622,6 +622,43 @@ answer at once, and an order whose request may have left is `Error::InDoubt`
 (`DoubtReason::Interrupted`), never "not sent". A token stays cancelled: set a new one before the
 next call (`logout` included).
 
+**Between the user's own accounts.** Many banks have a transaction of its own for transfers to the
+accounts they keep as recipients for an account ("SEPA-Übertrag", `HKCUB` and `HKCUM`
+[Messages C.10.2.8.2]), usually the user's own at the same bank, and often ask for no TAN with it.
+Whether the bank has it for the account, and what its parameters say about a TAN, is
+`capabilities().service(Service::InternalTransfer, Some(&account))`; where it is `NotOffered`, the
+same transfer is an ordinary one (`kontofux-fints-banking/examples/internal.rs`):
+
+```rust
+// The accounts the bank accepts, now: the list can change elsewhere.
+let mut step = bank.recipient_accounts(&credentials, &account)?;
+let recipients = loop {
+    match step {
+        Step::Done(reply) => break reply.into_value(),
+        Step::Challenge(challenge) => step = bank.resume(&credentials, ui.answer(challenge))?,
+    }
+};
+let savings = recipients.first().ok_or("the bank keeps no recipient for this account")?;
+let transfer = Transfer::to_recipient(savings, Amount::eur("200.00")?)?.purpose("Rücklage");
+
+// From here on an order like any other: shown, submitted, recorded.
+let order = bank.prepare_internal_transfer(&account, &transfer)?;
+let mut step = bank.submit(&credentials, order)?;
+```
+
+The bank wants its list fetched before a transfer, because it can change on other ways. So `submit`
+sends the transfer only if the bank named the payee's IBAN (and BIC, where the transfer has one) in
+this dialog: in the list the application read since `login`, or in one `submit` fetches first. An
+account that is not in it is `Error::Field` with `FieldProblem::NotListed`, nothing sent. An
+application that prepares an order in one process and submits it in another therefore need not hand
+the list over. A bank that gives the list only with a TAN is the exception: `submit` refuses
+(`NotOffered::AuthenticationRequired`) until the application has read the list in the same dialog
+and answered its challenge. The transfer has no execution date and is no instant payment; the payee
+is checked (Verification of Payee) only where the bank lists `HKCUM` among the orders that need it.
+
+Do not turn an internal transfer into an ordinary one on your own after an error: only an error whose
+`order_fate()` is `NotExecuted` allows a new attempt of any kind.
+
 Batches (`prepare_batch`), standing orders (`prepare_standing_order`, `standing_orders`,
 `prepare_change_standing_order`, `prepare_suspend_standing_order`, `prepare_delete_standing_order`)
 and direct debits (`prepare_debit`, `prepare_debits`, `scheduled_debits`, `debit_batches`,

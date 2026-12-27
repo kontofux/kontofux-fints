@@ -289,7 +289,7 @@ incomplete).
 
 An operation is a plain value describing one business transaction; it implements the engine's
 `Operation` trait (§7). The set covers reading (accounts, balances, statements, the bank's list of
-pending transactions, electronic statements), payments (single, instant, scheduled, batch, standing orders, SEPA direct debits CORE
+pending transactions, electronic statements), payments (single, instant, internal, scheduled, batch, standing orders, SEPA direct debits CORE
 and B2B, with their listings, changes and deletions), the securities business [Messages C.4],
 PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
 
@@ -846,6 +846,10 @@ rustdoc documents every call with a runnable example):
   and converts the purpose to the EPC basic set by default; the `PreparedOrder` shows summary and
   every conversion *before* submission; the conversion can be switched off; `submit` re-checks only
   its binding (`Error::Stale`) and the capacity.
+- **An internal transfer goes only where the bank says it may** [Messages C.10.2.8.2]: `submit` sends
+  `HKCUM` only if `HICUB` named the payee in the same dialog (read by the application or by the plan
+  itself, before the order and without a TAN). A failure of that list is a failure of a read: the
+  order was never sent and is not in doubt.
 - **Nothing acknowledged is dropped**: electronic statements are handed over before
   `acknowledge_documents`; accepted orders stay until `acknowledge(reply.intent())`.
 - It returns the core's `Step` and `Challenge`, re-exported, and one flat `Error` that keeps the
@@ -989,7 +993,7 @@ through the same ground with the examples' code, and `tests/api/guide` makes the
 same order and checks the results. The core's examples are in `crates/kontofux-fints/examples/`
 (`setup`, `statement`, `transfer`, `resume`, `store`, plus `challenges`, `securities`, `services`);
 the stable application API has `banking-setup`, `banking-read`, `banking-transfer`,
-`banking-scheduled` and `banking-services`, and `kontofux-fints-keys` has `keyfile`. An application
+`banking-scheduled`, `banking-internal` and `banking-services`, and `kontofux-fints-keys` has `keyfile`. An application
 starts with the banking examples.
 
 ### 18.1 First-time setup (async)

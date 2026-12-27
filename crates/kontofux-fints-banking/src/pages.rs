@@ -176,6 +176,7 @@ macro_rules! listing {
 
 listing!(
     kontofux_fints::op::Accounts,
+    kontofux_fints::op::RecipientAccounts,
     kontofux_fints::op::StatementOverview,
     kontofux_fints::op::ScheduledDebits,
     kontofux_fints::op::DebitBatches,

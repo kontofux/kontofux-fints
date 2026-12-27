@@ -61,7 +61,7 @@ for answer in \
     business/transfer/03-tan business/vop-close-match/02-order business/instant/02-order \
     business/scheduled/02-order business/batch/02-order business/standing-create/02-order \
     business/standing-delete/02-list business/statement-mt940/03-page \
-    business/pending/02-page; do
+    business/pending/02-page business/internal-list/02-page; do
     prefixed engine_receive "raw-$stage" "$(printf '%03o' "$stage")" "$core/$answer.response.fints"
     prefixed engine_receive "patch-$stage" "$(printf '%03o' $((stage + 128)))"
     stage=$((stage + 1))

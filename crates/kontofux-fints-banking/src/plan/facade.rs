@@ -16,6 +16,7 @@ use kontofux_fints_formats::Limits;
 
 use super::{Need, Plan, Request};
 use crate::error::Error;
+use crate::internal::Recipients;
 
 /// One clock for the access and the facade: the access dates its messages,
 /// the facade its documents and checks execution dates.
@@ -49,9 +50,11 @@ enum Suspended {
 }
 
 /// The state of a `Bank` beside its access.
-pub(crate) struct Facade {
+pub struct Facade {
     pub(crate) clock: SharedClock,
     pub(crate) limits: Limits,
+    /// The recipient accounts the bank listed in the open dialog.
+    pub(crate) recipients: Recipients,
     suspended: Option<Suspended>,
     exchanges: u64,
     saved: Option<u64>,
@@ -59,7 +62,7 @@ pub(crate) struct Facade {
 
 impl Facade {
     pub(crate) fn new(clock: SharedClock, limits: Limits) -> Self {
-        Self { clock, limits, suspended: None, exchanges: 0, saved: None }
+        Self { clock, limits, recipients: Recipients::default(), suspended: None, exchanges: 0, saved: None }
     }
 
     /// Admits a new call in the dialog state `dialog`: nothing while a
@@ -82,9 +85,13 @@ impl Facade {
         }
     }
 
-    /// Forgets a suspended call whose challenge was dropped: the access
-    /// closed its dialog then.
+    /// Forgets a suspended call whose challenge was dropped (the access
+    /// closed its dialog then), and with a closed dialog what was read in
+    /// it.
     fn tidy(&mut self, dialog: DialogState) {
+        if dialog == DialogState::Closed {
+            self.recipients.clear();
+        }
         if dialog != DialogState::Suspended {
             self.suspended = None;
         }
