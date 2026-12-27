@@ -30,8 +30,11 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// # Errors
     ///
     /// [`Error::NotLoggedIn`], [`Error::Busy`], [`Error::NotOffered`],
-    /// nothing sent; [`Error::NotOffered`] also where the bank cut a list
-    /// that its version of the request cannot continue; the bank's refusals.
+    /// nothing sent; the bank's refusals; [`Error::Incomplete`] with the
+    /// orders that were read where the bank cut the list and its version of
+    /// the request cannot continue it
+    /// ([`Gap::CutWithoutContinuation`](crate::Gap::CutWithoutContinuation)):
+    /// asking for fewer years may help.
     ///
     /// # Examples
     ///
@@ -118,15 +121,24 @@ impl<T, S> Bank<T, S> {
     }
 
     /// Prepares a change of an exemption order (`HKFRN`), one the bank just
-    /// listed: `details` replace all of it. What was said for
-    /// [`Bank::prepare_exemption_order`] holds here, too.
+    /// listed. What was said for [`Bank::prepare_exemption_order`] holds here,
+    /// too.
+    ///
+    /// `details` replace the amount, the period and the marital status, all
+    /// three: carry over what stays, the last day
+    /// ([`until`](ExemptionOrderDetails::until)) as well, or the order holds
+    /// until it is revoked. An order valid for several years can be listed
+    /// once for each; entries with the same id are one order, and changing
+    /// or deleting one of them affects all of it.
     ///
     /// `order` counts only for the login that listed it
     /// ([`ExemptionOrder`]). Where the list was read in the open dialog,
     /// [`Bank::submit`] refuses an order the last one does not have
     /// unchanged ([`Field::ExemptionOrder`](crate::Field::ExemptionOrder)),
     /// so read the years it is valid in last; where none was read, nothing
-    /// is compared.
+    /// is compared. An order on an exemption order uses the entry up: before
+    /// the next one, also after a refusal or a wrong TAN, read the list
+    /// again.
     ///
     /// Compare the new amount with what was already used
     /// ([`ExemptionOrder::used`]): the bank refuses a lower one.
@@ -135,14 +147,15 @@ impl<T, S> Bank<T, S> {
     ///
     /// As [`Bank::prepare_exemption_order`]; [`Error::NotOffered`] also for
     /// a certificate, and for an order the bank listed without its id or
-    /// amount.
+    /// amount, or whose bank is unclear
+    /// ([`ExemptionOrder::bank_is_unclear`]).
     ///
     /// # Examples
     ///
     /// ```
     /// # use kontofux_fints_testkit::{bank::{MockBank, MockExemptionOrder, Scenario}, env::FixedClock, fixtures};
     /// # use kontofux_fints_banking::blocking::Bank;
-    /// use kontofux_fints_banking::{Amount, ExemptionOrderDetails, MaritalStatus, Step};
+    /// use kontofux_fints_banking::{Amount, ExemptionOrderDetails, Step};
     /// # let listed = MockExemptionOrder::new("F-1", fixtures::euros(80_000), fixtures::date(1, 1));
     /// # let mock = MockBank::new(Scenario::new().exemption_order(listed));
     /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
@@ -154,7 +167,11 @@ impl<T, S> Bank<T, S> {
     /// if let Step::Done(reply) = bank.exemption_orders(&credentials, &[])? {
     ///     let order = &reply.value()[0];
     ///     let amount = Amount::eur("500").expect("an amount");
-    ///     let details = ExemptionOrderDetails::new(amount, order.valid_from(), MaritalStatus::Single);
+    ///     let status = order.marital_status().expect("listed; ask the user otherwise");
+    ///     let mut details = ExemptionOrderDetails::new(amount, order.valid_from(), status);
+    ///     if let Some(end) = order.valid_to() {
+    ///         details = details.until(end);
+    ///     }
     ///     let change = bank.prepare_change_exemption_order(&account, order, &details, None)?;
     ///     let step = bank.submit(&credentials, change)?;
     /// }
@@ -172,10 +189,11 @@ impl<T, S> Bank<T, S> {
 
     /// Prepares the deletion of an exemption order (`HKFRL`): the bank
     /// withholds tax on investment income from then on. `order` as for
-    /// [`Bank::prepare_change_exemption_order`]; `partner_consent` says that
-    /// the user acts with the partner's agreement, which a joint order needs
-    /// and only an explicit act of the user may state. For another order it
-    /// is not sent.
+    /// [`Bank::prepare_change_exemption_order`]: entries of several years
+    /// with one id are deleted together. `partner_consent` says that the user
+    /// acts with the partner's agreement, which a joint order needs and only
+    /// an explicit act of the user may state. For another order it is not
+    /// sent.
     ///
     /// # Errors
     ///

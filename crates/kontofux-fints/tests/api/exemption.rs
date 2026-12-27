@@ -63,7 +63,8 @@ both_drivers!(
     a_cut_list_that_cannot_be_continued_is_no_complete_list,
     the_years_are_asked_for_and_checked,
     all_institutions_are_asked_for_where_the_bank_lets_one,
-    an_order_of_an_institution_without_a_bank_code_is_not_touched,
+    an_order_whose_bank_is_unclear_is_not_touched,
+    an_order_without_a_bank_code_of_the_only_bank_goes_to_it,
     an_entry_the_library_does_not_know_is_left_out_and_said,
     an_answer_with_neither_orders_nor_3010_is_no_empty_list,
     an_order_is_submitted_changed_and_deleted_each_with_a_tan,
@@ -127,11 +128,15 @@ fn a_cut_list_that_cannot_be_continued_is_no_complete_list<F: Flavour>() {
         let credentials = fixtures::credentials();
         let mut pages = access.pages(&credentials, ExemptionOrders::all());
         let first = done(<F::Access<_> as Driver>::next_page(&mut pages).unwrap());
-        assert_eq!(first.value().len(), 1);
-        let next = <F::Access<_> as Driver>::next_page(&mut pages).unwrap();
-        assert!(matches!(next, Err(Error::NotOffered(NotOffered::NotAllowed { .. }))), "{next:?}");
+        assert_eq!((first.value().len(), first.touchdown()), (1, None));
+        let cut = Diagnostic::Incomplete(Incomplete::CutWithoutContinuation);
+        assert_eq!(first.diagnostics(), [cut]);
+        assert!(<F::Access<_> as Driver>::next_page(&mut pages).is_none());
         drop(pages);
         assert_eq!(bank.ledger().submissions(LIST), 1);
+        // Fewer years fit into one answer.
+        let reply = run(&mut access, ExemptionOrders::all().in_years([2025])).unwrap();
+        assert_eq!((reply.value().len(), reply.diagnostics()), (1, [].as_slice()));
     }
 }
 
@@ -162,20 +167,31 @@ fn all_institutions_are_asked_for_where_the_bank_lets_one<F: Flavour>() {
     assert_eq!(names, [Some("Testbank"), Some("Testfonds")]);
 }
 
-fn an_order_of_an_institution_without_a_bank_code_is_not_touched<F: Flavour>() {
-    let order = MockExemptionOrder::new("F-2", euros(30_000), date(1, 1)).at_institution(2);
-    let code = format!("+280:{}+2+", fixtures::BANK_CODE).into_bytes();
-    // The second one is an institution the parameters do not name.
-    for (id, shown) in [(b'2', "Testfonds"), (b'7', "7")] {
-        let replace = vec![b'+', b'+', id, b'+'];
-        let edit = Reshape::Bytes { segment: SegmentId::from_static("HIFRD"), find: code.clone(), replace };
+fn an_order_whose_bank_is_unclear_is_not_touched<F: Flavour>() {
+    let order = MockExemptionOrder::new("F-2", euros(30_000), date(1, 1));
+    let listed_bank = |institution: &str| format!("+280:{}+{institution}+", fixtures::BANK_CODE).into_bytes();
+    let several = [(1, "Testbank"), (2, "Testfonds")];
+    // An institution without its bank code, one the parameters do not name,
+    // neither of both where there are several, and an unreadable bank code.
+    let cases = [
+        (Some(2), "++2+", several.as_slice(), Some("Testfonds")),
+        (Some(2), "++7+", &several, Some("7")),
+        (None, "+++", &several, None),
+        (None, "+280:1234567X++", &[], None),
+    ];
+    for (institution, replace, institutions, shown) in cases {
+        let (order, find) = match institution {
+            Some(id) => (order.clone().at_institution(id), listed_bank(&id.to_string())),
+            None => (order.clone(), listed_bank("")),
+        };
+        let edit = Reshape::Bytes { segment: SegmentId::from_static("HIFRD"), find, replace: replace.into() };
         let scenario = Scenario::new()
-            .exemption_institutions(&[(1, "Testbank"), (2, "Testfonds")])
-            .exemption_order(order.clone())
+            .exemption_institutions(institutions)
+            .exemption_order(order)
             .reshape(At::Transaction(LIST), [edit]);
         let (bank, mut access) = session::<F>(scenario);
         let entry = listed(&mut access).into_value().remove(0);
-        assert_eq!((entry.institution(), entry.bank()), (Some(shown), None));
+        assert_eq!((entry.institution(), entry.bank(), entry.bank_is_unclear()), (shown, None, true), "{replace}");
         let sent = flow::messages(&bank);
         let credentials = fixtures::credentials();
         let change = ChangeExemptionOrder::new(fixtures::account(), &entry, single(100));
@@ -187,6 +203,17 @@ fn an_order_of_an_institution_without_a_bank_code_is_not_touched<F: Flavour>() {
         }
         assert_eq!(flow::messages(&bank), sent);
     }
+}
+
+fn an_order_without_a_bank_code_of_the_only_bank_goes_to_it<F: Flavour>() {
+    let find = format!("+280:{}++", fixtures::BANK_CODE).into_bytes();
+    let edit = Reshape::Bytes { segment: SegmentId::from_static("HIFRD"), find, replace: b"+++".to_vec() };
+    let (bank, mut access) = session::<F>(exempted().reshape(At::Transaction(LIST), [edit]));
+    let entry = listed(&mut access).into_value().remove(0);
+    assert_eq!((entry.bank(), entry.bank_is_unclear()), (None, false));
+    run(&mut access, DeleteExemptionOrder::new(fixtures::account(), &entry)).unwrap();
+    let sent = String::from_utf8_lossy(bank.ledger().sent("HKFRL").last().unwrap()).into_owned();
+    assert!(sent.contains(&format!("280:{}+", fixtures::BANK_CODE)), "the user's bank: {sent}");
 }
 
 fn an_entry_the_library_does_not_know_is_left_out_and_said<F: Flavour>() {

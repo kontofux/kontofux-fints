@@ -4,8 +4,8 @@
 
 use kontofux_fints_banking::ops::{ChangeExemptionOrder, CreateExemptionOrder, DeleteExemptionOrder};
 use kontofux_fints_banking::{
-    Amount, Date, Error, ExemptionOrder, ExemptionOrderDetails, Field, FieldProblem, MaritalStatus, OrderFate, OrderId,
-    OrderKind, PreparedOrder, Request, Step,
+    Amount, Challenge, Date, Error, ExemptionOrder, ExemptionOrderDetails, Field, FieldProblem, Gap, MaritalStatus,
+    OrderFate, OrderId, OrderKind, PreparedOrder, Request, Step,
 };
 use kontofux_fints_testkit::bank::{At, Fault, MockBank, MockExemptionOrder, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures::{self, date, euros};
@@ -20,6 +20,7 @@ both_facades!(
     what_cannot_be_sent_is_refused_by_field,
     what_the_bank_did_not_describe_enough_is_refused_when_prepared,
     an_order_the_last_list_does_not_have_unchanged_is_not_touched,
+    a_second_order_from_the_same_list_is_refused,
     a_list_that_was_read_in_part_is_said_to_be,
     a_lost_answer_is_in_doubt,
 );
@@ -279,6 +280,43 @@ fn an_order_the_last_list_does_not_have_unchanged_is_not_touched<F: Flavour>() {
     assert!(listed(&mut bank).is_empty());
 }
 
+fn a_second_order_from_the_same_list_is_refused<F: Flavour>() {
+    // One order, listed for two periods, and another.
+    let earlier = MockExemptionOrder::new("F-1", euros(50_000), Date::new(2025, 1, 1).unwrap());
+    let other = MockExemptionOrder::new("F-2", euros(100), date(1, 1));
+    let scenario = Scenario::new()
+        .exemption_order(earlier.until(Date::new(2025, 12, 31).unwrap()))
+        .exemption_order(exempted())
+        .exemption_order(other);
+    let (mock, mut bank) = logged_in::<F>(scenario);
+    let account = flow::first_account(&mut bank);
+    let entries = listed(&mut bank);
+    // The user gives the first order up at the TAN: the list is used up all
+    // the same.
+    let first = bank.prepare_change_exemption_order(&account, &entries[1], &single(90_000), None).unwrap();
+    let step = bank.submit(&fixtures::credentials(), first).unwrap();
+    let Step::Challenge(Challenge::Tan(challenge)) = step else { panic!("a TAN is asked for") };
+    let error = bank.resume(&fixtures::credentials(), challenge.cancel()).unwrap_err();
+    assert!(matches!(error, Error::Cancelled), "{error:?}");
+    let sent = messages(&mock);
+    for entry in &entries[..2] {
+        let second = bank.prepare_delete_exemption_order(&account, entry, false, None).unwrap();
+        let error = bank.submit(&fixtures::credentials(), second).unwrap_err();
+        let Error::Field(found) = &error else { panic!("{error:?}") };
+        assert_eq!((found.field(), found.problem()), (Field::ExemptionOrder, &FieldProblem::NotListed));
+    }
+    assert_eq!(messages(&mock), sent);
+    // An order on another entry is not affected, and a new list brings the
+    // first back.
+    let delete = bank.prepare_delete_exemption_order(&account, &entries[2], false, None).unwrap();
+    let step = bank.submit(&fixtures::credentials(), delete).unwrap();
+    finish(&mut bank, step).unwrap();
+    let entry = listed(&mut bank).remove(1);
+    let delete = bank.prepare_delete_exemption_order(&account, &entry, false, None).unwrap();
+    let step = bank.submit(&fixtures::credentials(), delete).unwrap();
+    finish(&mut bank, step).unwrap();
+}
+
 fn a_list_that_was_read_in_part_is_said_to_be<F: Flavour>() {
     let year = |year| MockExemptionOrder::new("F-1", euros(100), Date::new(year, 1, 1).unwrap());
     let scenario = Scenario::new().exemption_order(year(2025)).exemption_order(year(2026));
@@ -289,7 +327,16 @@ fn a_list_that_was_read_in_part_is_said_to_be<F: Flavour>() {
     let cut = scenario.entries_per_page(transaction, 1).segment_versions(transaction, &[3]);
     let (_mock, mut bank) = logged_in::<F>(cut);
     let read = bank.exemption_orders(&fixtures::credentials(), &[]);
-    assert!(matches!(read, Err(Error::NotOffered(_))), "{read:?}");
+    let Err(Error::Incomplete(incomplete)) = read else { panic!("{read:?}") };
+    assert_eq!(incomplete.gaps(), [Gap::CutWithoutContinuation]);
+    assert_eq!(incomplete.into_partial::<Vec<ExemptionOrder>>().unwrap().value().len(), 1);
+    // An order that is not in this part may be in the rest.
+    let account = flow::first_account(&mut bank);
+    let other = ExemptionOrder::new(OrderId::new("F-9").unwrap(), date(1, 1), euros(100))
+        .with_marital_status(MaritalStatus::Single);
+    let order = bank.prepare_delete_exemption_order(&account, &other, false, None).unwrap();
+    let error = bank.submit(&fixtures::credentials(), order).unwrap_err();
+    assert!(matches!(&error, Error::Field(found) if *found.problem() == FieldProblem::ListIncomplete), "{error:?}");
 }
 
 fn a_lost_answer_is_in_doubt<F: Flavour>() {

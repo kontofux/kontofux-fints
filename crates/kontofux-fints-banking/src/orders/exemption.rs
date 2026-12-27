@@ -110,11 +110,12 @@ fn prepare<O: Request<Value = OrderReceipt>>(
 }
 
 /// The order as an order on it names and shows it; `None` for one that no
-/// order can name: a certificate, or one without the bank's id, an amount
-/// or, held at one of several institutions, the bank code.
+/// order can name: a certificate, or one without the bank's id or an
+/// amount, or that may be held at another institution
+/// ([`ExemptionOrder::bank_is_unclear`]).
 fn named(order: &ExemptionOrder) -> Option<ExemptionOrder> {
     let amount = order.amount().filter(|_| order.kind() == ExemptionKind::Order)?;
-    if order.institution().is_some() && order.bank().is_none() {
+    if order.bank_is_unclear() {
         return None;
     }
     let mut named = ExemptionOrder::new(order.id()?.clone(), order.valid_from(), amount);
@@ -134,7 +135,7 @@ fn named(order: &ExemptionOrder) -> Option<ExemptionOrder> {
 }
 
 fn changeable(order: &ExemptionOrder, segment: SegmentId) -> Result<ExemptionOrder, Error> {
-    let what = "a change or deletion of a certificate, or of an exemption order the bank lists without id, amount or bank code";
+    let what = "a change or deletion of a certificate, or of an exemption order the bank lists without its id, amount or institution's bank code";
     named(order).ok_or(Error::NotOffered(NotOffered::NotAllowed { segment, what }))
 }
 

@@ -27,7 +27,9 @@ use crate::v3::segment::{EncodeError, Family, Segment};
 
 /// Lists the exemption orders the bank holds (`HKFRD`), and with version 4
 /// the certificates of the tax office, too. The bank may cut the list into
-/// pages.
+/// pages. Versions 2 and 3 cannot ask for the next one: such a reply is
+/// [`Incomplete::CutWithoutContinuation`](crate::feedback::Incomplete), and
+/// asking for fewer years ([`ExemptionOrders::in_years`]) may bring the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExemptionOrders {
     years: Vec<u16>,
@@ -82,8 +84,8 @@ impl Operation for ExemptionOrders {
 
     /// `HKFRD` for the years, without naming an account; with "Alle
     /// Institute" where the bank answers for several and lets one ask for
-    /// all. Reading, not an order. Versions 2 and 3 cannot be continued: a
-    /// list the bank cuts in them is refused, not read in part.
+    /// all. Reading, not an order. Versions 2 and 3 have no field for a
+    /// touchdown point, and no reply in them names one.
     fn plan(&self, cx: &PlanCx<'_>) -> Result<Plan, Error> {
         let version = cx.version::<Hkfrd>()?;
         cx.permitted_to_user(Hkfrd::ID)?;
@@ -122,13 +124,21 @@ impl Operation for ExemptionOrders {
     /// neither is
     /// [`MissingSegment`](crate::error::ProtocolError::MissingSegment). An
     /// entry of a kind the library does not know, or that names an account
-    /// it cannot represent, is left out and the reply marked incomplete.
+    /// it cannot represent, is left out and the reply marked incomplete; so
+    /// is one the bank cut in a version that cannot continue it.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<ExemptionOrder>, Error> {
         let institutions =
             answer.parameters::<HifrdsV4>().map(|hifrds| hifrds.parameters.institutions).unwrap_or_default();
         let mut read: Vec<Option<ExemptionOrder>> = Vec::new();
-        read.extend(answer.responses::<HifrdV2>()?.into_iter().map(ExemptionOrder::from_v2));
-        read.extend(answer.responses::<HifrdV3>()?.into_iter().map(ExemptionOrder::from_v3));
+        read.extend(
+            answer.responses::<HifrdV2>()?.into_iter().map(|hifrd| ExemptionOrder::from_v2(hifrd, &institutions)),
+        );
+        read.extend(
+            answer.responses::<HifrdV3>()?.into_iter().map(|hifrd| ExemptionOrder::from_v3(hifrd, &institutions)),
+        );
+        if !read.is_empty() {
+            answer.cannot_continue();
+        }
         read.extend(
             answer.responses::<HifrdV4>()?.into_iter().map(|hifrd| ExemptionOrder::from_v4(hifrd, &institutions)),
         );
@@ -238,6 +248,8 @@ impl ExemptionAccounts {
 pub struct ExemptionOrder {
     kind: ExemptionKind,
     bank: Option<BankCode>,
+    /// See [`ExemptionOrder::bank_is_unclear`].
+    bank_unclear: bool,
     institution: Option<String>,
     valid_from: Date,
     valid_to: Option<Date>,
@@ -261,6 +273,7 @@ impl ExemptionOrder {
         Self {
             kind: ExemptionKind::Order,
             bank: None,
+            bank_unclear: false,
             institution: None,
             valid_from,
             valid_to: None,
@@ -279,6 +292,7 @@ impl ExemptionOrder {
     #[must_use]
     pub fn at_bank(mut self, bank: BankCode) -> Self {
         self.bank = Some(bank);
+        self.bank_unclear = false;
         self
     }
 
@@ -314,10 +328,16 @@ impl ExemptionOrder {
         self.bank.as_ref()
     }
 
+    /// Whether the bank answers for several institutions and did not say, in
+    /// a way the library can read, at which one this order is held. Such an
+    /// order cannot be changed or deleted by FinTS: the request would go to
+    /// the user's own bank, where the id may be another order's.
+    pub fn bank_is_unclear(&self) -> bool {
+        self.bank_unclear
+    }
+
     /// The name of the institution ("Institutsname"), where the bank
-    /// answers for several; its number if the bank did not name it. Where
-    /// the answer does not say which [`bank`](Self::bank) that is, the order
-    /// cannot be changed or deleted by FinTS.
+    /// answers for several; its number if the bank did not name it.
     pub fn institution(&self) -> Option<&str> {
         self.institution.as_deref()
     }
@@ -375,10 +395,11 @@ impl ExemptionOrder {
         &self.accounts
     }
 
-    fn from_v2(hifrd: HifrdV2) -> Option<Self> {
+    fn from_v2(hifrd: HifrdV2, institutions: &[Institution]) -> Option<Self> {
         Some(Self {
             kind: ExemptionKind::Order,
             bank: hifrd.bank.as_ref().and_then(bank_code),
+            bank_unclear: bank_unclear(hifrd.bank.as_ref(), false, institutions),
             institution: None,
             valid_from: hifrd.valid_from,
             valid_to: hifrd.valid_to,
@@ -393,10 +414,11 @@ impl ExemptionOrder {
         })
     }
 
-    fn from_v3(hifrd: HifrdV3) -> Option<Self> {
+    fn from_v3(hifrd: HifrdV3, institutions: &[Institution]) -> Option<Self> {
         Some(Self {
             kind: ExemptionKind::Order,
             bank: hifrd.bank.as_ref().and_then(bank_code),
+            bank_unclear: bank_unclear(hifrd.bank.as_ref(), false, institutions),
             institution: None,
             valid_from: hifrd.valid_from,
             valid_to: hifrd.valid_to,
@@ -424,6 +446,7 @@ impl ExemptionOrder {
         Some(Self {
             kind,
             bank: hifrd.bank.as_ref().and_then(bank_code),
+            bank_unclear: bank_unclear(hifrd.bank.as_ref(), hifrd.institution.is_some(), institutions),
             institution,
             valid_from: hifrd.valid_from,
             valid_to: hifrd.valid_to,
@@ -622,8 +645,9 @@ impl Operation for CreateExemptionOrder {
 }
 
 /// Changes an exemption order (`HKFRN`): the bank replaces what it holds
-/// under the order's id. Not every bank offers it; deleting the order and
-/// submitting a new one does the same.
+/// under the order's id: the amount, the period and the marital status.
+/// Entries of several years with one id are one order. Not every bank
+/// offers it; deleting the order and submitting a new one does the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChangeExemptionOrder {
     account: AccountRef,
@@ -790,20 +814,30 @@ fn consent(status: MaritalStatus, agreed: bool) -> Result<Option<bool>, Error> {
 }
 
 /// The bank's id of an order that can be changed or deleted: a certificate
-/// cannot, nor an order the bank gave no id, nor one of another institution
-/// the bank did not say the bank code of: the order would go to the user's
-/// own bank, where the id may be another order's.
+/// cannot, nor an order the bank gave no id, nor one that may be held at
+/// another institution ([`ExemptionOrder::bank_is_unclear`]).
 fn changeable(order: &ExemptionOrder, segment: SegmentId) -> Result<An<99>, Error> {
     if order.kind != ExemptionKind::Order {
         let what = "changing or deleting a certificate of the tax office";
         return Err(Error::NotOffered(NotOffered::NotAllowed { segment, what }));
     }
-    if order.institution.is_some() && order.bank.is_none() {
-        let what = "changing or deleting an exemption order of an institution without its bank code";
+    if order.bank_unclear {
+        let what = "changing or deleting an exemption order without the bank code of its institution";
         return Err(Error::NotOffered(NotOffered::NotAllowed { segment, what }));
     }
     let id = order.id().ok_or(missing("order_id"))?;
     An::new(id.as_str()).map_err(|_| invalid("order_id"))
+}
+
+/// Whether an entry with this `kik` leaves open which bank holds it: the
+/// `kik` names a bank code the library cannot read, or none although the
+/// entry has an institution's number (`institution`) or the bank answers for
+/// more than one.
+fn bank_unclear(kik: Option<&Kik>, institution: bool, institutions: &[Institution]) -> bool {
+    match kik.filter(|kik| kik.code.is_some()) {
+        Some(kik) => bank_code(kik).is_none(),
+        None => institution || institutions.len() > 1,
+    }
 }
 
 /// The bank an order goes to: the one the bank listed the order with, else

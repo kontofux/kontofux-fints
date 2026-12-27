@@ -23,7 +23,7 @@ use crate::v3::segment::pintan::Hitan;
 use crate::v3::segment::{DecodeCx, EncodeError, Family, Segment, codec};
 use crate::v3::wire::{RawSegment, SegmentBuf, Writer};
 
-use super::answer::unreadable;
+use super::answer::{Continuation, continuation, unreadable};
 
 /// One segment of a plan, written at the number the engine gives it.
 ///
@@ -364,6 +364,15 @@ impl AnswerCx<'_, '_> {
     pub(crate) fn left_out(&mut self, segment: SegmentId, count: usize) {
         if count > 0 {
             self.diagnostics.push(Diagnostic::Incomplete(Incomplete::left_out(segment, count)));
+        }
+    }
+
+    /// Records, where the bank says that more follows (3040), that no request
+    /// continues this answer: the reply is
+    /// [`Incomplete::CutWithoutContinuation`] and names no touchdown point.
+    pub(crate) fn cannot_continue(&mut self) {
+        if continuation(self.feedback, self.refers_to) != Continuation::None {
+            self.diagnostics.push(Diagnostic::Incomplete(Incomplete::CutWithoutContinuation));
         }
     }
 

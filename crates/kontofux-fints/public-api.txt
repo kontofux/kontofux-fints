@@ -2436,6 +2436,7 @@ pub fn kontofux_fints::op::ExemptionOrder::accounts(&self) -> &kontofux_fints::o
 pub fn kontofux_fints::op::ExemptionOrder::amount(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
 pub fn kontofux_fints::op::ExemptionOrder::at_bank(self, kontofux_fints_types::bank::BankCode) -> Self
 pub fn kontofux_fints::op::ExemptionOrder::bank(&self) -> core::option::Option<&kontofux_fints_types::bank::BankCode>
+pub fn kontofux_fints::op::ExemptionOrder::bank_is_unclear(&self) -> bool
 pub fn kontofux_fints::op::ExemptionOrder::id(&self) -> core::option::Option<&kontofux_fints::types::OrderId>
 pub fn kontofux_fints::op::ExemptionOrder::institution(&self) -> core::option::Option<&str>
 pub fn kontofux_fints::op::ExemptionOrder::kind(&self) -> kontofux_fints::op::ExemptionKind
