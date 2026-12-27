@@ -58,6 +58,20 @@ impl Checked {
         Ok(name.to_owned())
     }
 
+    /// A name only the bank and the user see: what an element holds
+    /// (ISO 8859-1 without control characters), at most 70 characters, not
+    /// empty.
+    pub(crate) fn text(&self, field: Field, text: &str) -> Result<(), FieldError> {
+        if text.trim().is_empty() {
+            return Err(self.error(field, FieldProblem::Missing));
+        }
+        let held = |character: char| matches!(u32::from(character), 0x20..=0x7E | 0xA0..=0xFF);
+        if let Some((position, character)) = text.chars().enumerate().find(|(_, character)| !held(*character)) {
+            return Err(self.error(field, FieldProblem::Character { character, position }));
+        }
+        self.length(field, text, NAME_MAX)
+    }
+
     /// The ordering party's name: `own` checked as written; otherwise the
     /// account holder's name from the bank, converted where it is outside
     /// the DK set. It is the user's own name, which the bank replaces with

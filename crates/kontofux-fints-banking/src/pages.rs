@@ -189,5 +189,6 @@ listing!(
     kontofux_fints::op::ScheduledDebits,
     kontofux_fints::op::DebitBatches,
     kontofux_fints::op::ReturnableDebits,
+    kontofux_fints::op::TrustedPayees,
     kontofux_fints::op::SecuritiesOrders,
 );

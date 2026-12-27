@@ -13,6 +13,7 @@ mod recipe;
 mod returned;
 mod summary;
 mod transfer;
+mod trusted;
 
 use kontofux_fints::error::{NotOffered, SetupRequired};
 use kontofux_fints::op::{Payload, PayloadFormat};
@@ -37,6 +38,8 @@ pub use self::returned::DebitReturnSummary;
 pub(crate) use self::returned::return_debit;
 pub use self::summary::{CollectionSummary, DebitMandate, OrderKind, OrderSummary, Payment};
 pub use self::transfer::{BatchOptions, Speed, Transfer};
+pub use self::trusted::TrustedPayeeSummary;
+pub(crate) use self::trusted::{add_trusted_payee, change_trusted_payee, remove_trusted_payee};
 use crate::error::Error;
 use crate::plan::Request;
 

@@ -23,7 +23,7 @@ mod business;
 
 use self::business::{
     batch_total, business, business_login, monthly, november, payee_check, pending_list, recipient_list,
-    returnable_list, statement_next_page, transfer_tan,
+    returnable_list, statement_next_page, transfer_tan, trusted_list,
 };
 pub(crate) use self::business::{business_state, login_challenge, transfer_challenge};
 use crate::world::{SequenceEntropy, account, credentials, document, env, setup, tan};
@@ -87,11 +87,13 @@ pub enum Stage {
     /// HKDSB at the bank that takes back direct debits [Messages
     /// C.10.2.5.3].
     ReturnableList,
+    /// HKPWB at the bank that keeps trusted payees [Messages C.11.4.3].
+    TrustedList,
 }
 
 impl Stage {
     /// Every stage.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::AnonymousInit,
         Self::AnonymousEnd,
         Self::Sync,
@@ -118,6 +120,7 @@ impl Stage {
         Self::PendingList,
         Self::RecipientList,
         Self::ReturnableList,
+        Self::TrustedList,
     ];
 
     /// The stage of a selector.
@@ -155,6 +158,7 @@ impl Stage {
             Self::PendingList => vector!("business/pending/02-page.response.fints"),
             Self::RecipientList => vector!("business/internal-list/02-page.response.fints"),
             Self::ReturnableList => vector!("business/return-list/02-list.response.fints"),
+            Self::TrustedList => vector!("business/trust-list/02-list.response.fints"),
         }
     }
 
@@ -189,6 +193,7 @@ impl Stage {
             Self::PendingList => pending_list(answer),
             Self::RecipientList => recipient_list(answer),
             Self::ReturnableList => returnable_list(answer),
+            Self::TrustedList => trusted_list(answer),
         }
     }
 }

@@ -104,6 +104,9 @@ pub use kontofux_fints_banking::TanRefusal
 pub use kontofux_fints_banking::Time
 pub use kontofux_fints_banking::Timestamp
 pub use kontofux_fints_banking::Touchdown
+pub use kontofux_fints_banking::TrustedPayee
+pub use kontofux_fints_banking::TrustedPayeeChanges
+pub use kontofux_fints_banking::TrustedPayeeDetails
 pub use kontofux_fints_banking::Unsettled
 pub use kontofux_fints_banking::UserId
 pub use kontofux_fints_banking::VirtualDate
@@ -136,6 +139,10 @@ pub fn kontofux_fints_banking::blocking::Bank<T, S>::state_changed(&self) -> boo
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::tan_medium_required(&self) -> bool
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::tan_method_required(&self) -> bool
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::tan_methods(&self) -> &[kontofux_fints::state::methods::TanMethod]
+impl<T, S> kontofux_fints_banking::blocking::Bank<T, S>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_add_trusted_payee(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints::op::trusted::TrustedPayeeDetails, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::trusted::AddTrustedPayee>, kontofux_fints_banking::Error>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_change_trusted_payee(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints::op::trusted::TrustedPayee, &kontofux_fints::op::trusted::TrustedPayeeDetails, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::trusted::ChangeTrustedPayee>, kontofux_fints_banking::Error>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_remove_trusted_payee(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints::op::trusted::TrustedPayee, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::trusted::RemoveTrustedPayee>, kontofux_fints_banking::Error>
 impl<T, S> kontofux_fints_banking::blocking::Bank<T, S>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_batch(&mut self, &kontofux_fints::state::user::Account, &[kontofux_fints_banking::Transfer], kontofux_fints_banking::BatchOptions) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::batch::BatchTransfer>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::prepare_change_scheduled(&mut self, &kontofux_fints::op::scheduled::list::PendingTransfer, &kontofux_fints_banking::Transfer, kontofux_fints_types::date::Date) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::scheduled::change::ModifyScheduledTransfer>, kontofux_fints_banking::Error>
@@ -191,6 +198,8 @@ pub fn kontofux_fints_banking::blocking::Bank<T, S>::resume<O: kontofux_fints_ba
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::resume_execute<O: kontofux_fints::dialog::operation::Operation>(&mut self, &kontofux_fints::security::credentials::Credentials, kontofux_fints::sca::pending::Resume<O>) -> core::result::Result<kontofux_fints::sca::Step<kontofux_fints::feedback::reply::Reply<<O as kontofux_fints::dialog::operation::Operation>::Output>, O>, kontofux_fints_banking::Error>
 impl<T: kontofux_fints::blocking::Transport, S: kontofux_fints::blocking::Store> kontofux_fints_banking::blocking::Bank<T, S>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::submit<O: kontofux_fints_banking::Request<Value = kontofux_fints::op::receipt::OrderReceipt>>(&mut self, &kontofux_fints::security::credentials::Credentials, kontofux_fints_banking::PreparedOrder<O>) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints::op::receipt::OrderReceipt, O>
+impl<T: kontofux_fints::blocking::Transport, S: kontofux_fints::blocking::Store> kontofux_fints_banking::blocking::Bank<T, S>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::trusted_payees(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::op::trusted::TrustedPayee>, kontofux_fints::op::trusted::TrustedPayees>
 impl<T> kontofux_fints_banking::blocking::Bank<T, kontofux_fints::store::MemoryStore>
 pub fn kontofux_fints_banking::blocking::Bank<T, kontofux_fints::store::MemoryStore>::builder(kontofux_fints::setup::Setup, T) -> kontofux_fints_banking::blocking::BankBuilder<T, kontofux_fints::store::MemoryStore>
 impl<T, S> core::fmt::Debug for kontofux_fints_banking::blocking::Bank<T, S>
@@ -242,6 +251,10 @@ pub fn kontofux_fints_banking::client::Bank<T, S>::state_changed(&self) -> bool
 pub fn kontofux_fints_banking::client::Bank<T, S>::tan_medium_required(&self) -> bool
 pub fn kontofux_fints_banking::client::Bank<T, S>::tan_method_required(&self) -> bool
 pub fn kontofux_fints_banking::client::Bank<T, S>::tan_methods(&self) -> &[kontofux_fints::state::methods::TanMethod]
+impl<T, S> kontofux_fints_banking::client::Bank<T, S>
+pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_add_trusted_payee(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints::op::trusted::TrustedPayeeDetails, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::trusted::AddTrustedPayee>, kontofux_fints_banking::Error>
+pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_change_trusted_payee(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints::op::trusted::TrustedPayee, &kontofux_fints::op::trusted::TrustedPayeeDetails, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::trusted::ChangeTrustedPayee>, kontofux_fints_banking::Error>
+pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_remove_trusted_payee(&mut self, &kontofux_fints::state::user::Account, &kontofux_fints::op::trusted::TrustedPayee, core::option::Option<kontofux_fints::types::OrderRef>) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::trusted::RemoveTrustedPayee>, kontofux_fints_banking::Error>
 impl<T, S> kontofux_fints_banking::client::Bank<T, S>
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_batch(&mut self, &kontofux_fints::state::user::Account, &[kontofux_fints_banking::Transfer], kontofux_fints_banking::BatchOptions) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::batch::BatchTransfer>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::client::Bank<T, S>::prepare_change_scheduled(&mut self, &kontofux_fints::op::scheduled::list::PendingTransfer, &kontofux_fints_banking::Transfer, kontofux_fints_types::date::Date) -> core::result::Result<kontofux_fints_banking::PreparedOrder<kontofux_fints::op::scheduled::change::ModifyScheduledTransfer>, kontofux_fints_banking::Error>
@@ -297,6 +310,8 @@ pub async fn kontofux_fints_banking::client::Bank<T, S>::resume<O: kontofux_fint
 pub async fn kontofux_fints_banking::client::Bank<T, S>::resume_execute<O: kontofux_fints::dialog::operation::Operation>(&mut self, &kontofux_fints::security::credentials::Credentials, kontofux_fints::sca::pending::Resume<O>) -> core::result::Result<kontofux_fints::sca::Step<kontofux_fints::feedback::reply::Reply<<O as kontofux_fints::dialog::operation::Operation>::Output>, O>, kontofux_fints_banking::Error>
 impl<T: kontofux_fints::client::Transport, S: kontofux_fints::client::Store> kontofux_fints_banking::client::Bank<T, S>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::submit<O: kontofux_fints_banking::Request<Value = kontofux_fints::op::receipt::OrderReceipt>>(&mut self, &kontofux_fints::security::credentials::Credentials, kontofux_fints_banking::PreparedOrder<O>) -> kontofux_fints_banking::client::Stepped<kontofux_fints::op::receipt::OrderReceipt, O>
+impl<T: kontofux_fints::client::Transport, S: kontofux_fints::client::Store> kontofux_fints_banking::client::Bank<T, S>
+pub async fn kontofux_fints_banking::client::Bank<T, S>::trusted_payees(&mut self, &kontofux_fints::security::credentials::Credentials, &kontofux_fints::state::user::Account) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::op::trusted::TrustedPayee>, kontofux_fints::op::trusted::TrustedPayees>
 impl<T> kontofux_fints_banking::client::Bank<T, kontofux_fints::store::MemoryStore>
 pub fn kontofux_fints_banking::client::Bank<T, kontofux_fints::store::MemoryStore>::builder(kontofux_fints::setup::Setup, T) -> kontofux_fints_banking::client::BankBuilder<T, kontofux_fints::store::MemoryStore>
 impl<T, S> core::fmt::Debug for kontofux_fints_banking::client::Bank<T, S>
@@ -349,6 +364,7 @@ pub use kontofux_fints_banking::ops::Accounts
 pub use kontofux_fints_banking::ops::AcknowledgeStatements
 pub use kontofux_fints_banking::ops::ActivateMobile
 pub use kontofux_fints_banking::ops::ActivateTanGenerator
+pub use kontofux_fints_banking::ops::AddTrustedPayee
 pub use kontofux_fints_banking::ops::Balance
 pub use kontofux_fints_banking::ops::BalanceEntry
 pub use kontofux_fints_banking::ops::Balances
@@ -362,6 +378,7 @@ pub use kontofux_fints_banking::ops::Cancellation
 pub use kontofux_fints_banking::ops::ChangeMobile
 pub use kontofux_fints_banking::ops::ChangePin
 pub use kontofux_fints_banking::ops::ChangeSecuritiesOrder
+pub use kontofux_fints_banking::ops::ChangeTrustedPayee
 pub use kontofux_fints_banking::ops::CodeValue
 pub use kontofux_fints_banking::ops::CreateStandingOrder
 pub use kontofux_fints_banking::ops::CreditTransfer
@@ -404,6 +421,7 @@ pub use kontofux_fints_banking::ops::ReferenceKind
 pub use kontofux_fints_banking::ops::RegisterMobile
 pub use kontofux_fints_banking::ops::Removal
 pub use kontofux_fints_banking::ops::RemoveTanMedium
+pub use kontofux_fints_banking::ops::RemoveTrustedPayee
 pub use kontofux_fints_banking::ops::RequestedExecution
 pub use kontofux_fints_banking::ops::ReturnDirectDebit
 pub use kontofux_fints_banking::ops::ReturnableDebits
@@ -435,6 +453,7 @@ pub use kontofux_fints_banking::ops::Synchronize
 pub use kontofux_fints_banking::ops::SynchronizeTanGenerator
 pub use kontofux_fints_banking::ops::TanMedia
 pub use kontofux_fints_banking::ops::TargetMarketCriterion
+pub use kontofux_fints_banking::ops::TrustedPayees
 pub use kontofux_fints_banking::ops::UnlockPin
 pub mod kontofux_fints_banking::protocol
 pub use kontofux_fints_banking::protocol::CryptoError
@@ -603,6 +622,7 @@ pub kontofux_fints_banking::Field::DebtorBic
 pub kontofux_fints_banking::Field::DebtorIban
 pub kontofux_fints_banking::Field::DebtorName
 pub kontofux_fints_banking::Field::EndToEndId
+pub kontofux_fints_banking::Field::EntryName
 pub kontofux_fints_banking::Field::MandateId
 pub kontofux_fints_banking::Field::OrderingName
 pub kontofux_fints_banking::Field::PayeeBic
@@ -662,9 +682,11 @@ impl core::fmt::Debug for kontofux_fints_banking::Gap
 pub fn kontofux_fints_banking::Gap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_banking::Gap
 #[non_exhaustive] pub enum kontofux_fints_banking::OrderKind
+pub kontofux_fints_banking::OrderKind::AddTrustedPayee
 pub kontofux_fints_banking::OrderKind::BatchTransfer
 pub kontofux_fints_banking::OrderKind::ChangeScheduledTransfer
 pub kontofux_fints_banking::OrderKind::ChangeStandingOrder
+pub kontofux_fints_banking::OrderKind::ChangeTrustedPayee
 pub kontofux_fints_banking::OrderKind::DebitBatch
 pub kontofux_fints_banking::OrderKind::DeleteScheduledTransfer
 pub kontofux_fints_banking::OrderKind::DeleteStandingOrder
@@ -672,6 +694,7 @@ pub kontofux_fints_banking::OrderKind::DirectDebit
 pub kontofux_fints_banking::OrderKind::InstantBatchTransfer
 pub kontofux_fints_banking::OrderKind::InstantTransfer
 pub kontofux_fints_banking::OrderKind::InternalTransfer
+pub kontofux_fints_banking::OrderKind::RemoveTrustedPayee
 pub kontofux_fints_banking::OrderKind::ReturnDirectDebit
 pub kontofux_fints_banking::OrderKind::ScheduledTransfer
 pub kontofux_fints_banking::OrderKind::StandingOrder
@@ -931,6 +954,7 @@ pub fn kontofux_fints_banking::OrderSummary::schedule(&self) -> core::option::Op
 pub fn kontofux_fints_banking::OrderSummary::single_bookings(&self) -> bool
 pub fn kontofux_fints_banking::OrderSummary::suspension(&self) -> core::option::Option<&kontofux_fints::op::standing::Suspension>
 pub fn kontofux_fints_banking::OrderSummary::total(&self) -> core::option::Option<kontofux_fints_types::amount::Amount>
+pub fn kontofux_fints_banking::OrderSummary::trusted_payee(&self) -> core::option::Option<&kontofux_fints_banking::TrustedPayeeSummary>
 pub fn kontofux_fints_banking::OrderSummary::without_payee_verification(&self) -> bool
 impl core::clone::Clone for kontofux_fints_banking::OrderSummary
 pub fn kontofux_fints_banking::OrderSummary::clone(&self) -> Self
@@ -1079,6 +1103,18 @@ pub fn kontofux_fints_banking::Transfer::eq(&self, &Self) -> bool
 impl core::fmt::Debug for kontofux_fints_banking::Transfer
 pub fn kontofux_fints_banking::Transfer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for kontofux_fints_banking::Transfer
+pub struct kontofux_fints_banking::TrustedPayeeSummary
+impl kontofux_fints_banking::TrustedPayeeSummary
+pub fn kontofux_fints_banking::TrustedPayeeSummary::details(&self) -> core::option::Option<&kontofux_fints::op::trusted::TrustedPayeeDetails>
+pub fn kontofux_fints_banking::TrustedPayeeSummary::entry(&self) -> core::option::Option<&kontofux_fints::op::trusted::TrustedPayee>
+impl core::clone::Clone for kontofux_fints_banking::TrustedPayeeSummary
+pub fn kontofux_fints_banking::TrustedPayeeSummary::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints_banking::TrustedPayeeSummary
+impl core::cmp::PartialEq for kontofux_fints_banking::TrustedPayeeSummary
+pub fn kontofux_fints_banking::TrustedPayeeSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints_banking::TrustedPayeeSummary
+pub fn kontofux_fints_banking::TrustedPayeeSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for kontofux_fints_banking::TrustedPayeeSummary
 pub const kontofux_fints_banking::VERSION: &str
 pub trait kontofux_fints_banking::Request: kontofux_fints_banking::plan::sealed::Sealed
 pub type kontofux_fints_banking::Request::Value: core::fmt::Debug + core::marker::Send + core::marker::Sync + 'static
@@ -1156,3 +1192,11 @@ impl kontofux_fints_banking::Request for kontofux_fints::op::statement::Statemen
 pub type kontofux_fints::op::statement::Statement::Value = kontofux_fints_banking::Transactions
 impl kontofux_fints_banking::Request for kontofux_fints::op::transfer::CreditTransfer
 pub type kontofux_fints::op::transfer::CreditTransfer::Value = <kontofux_fints::op::transfer::CreditTransfer as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::AddTrustedPayee
+pub type kontofux_fints::op::trusted::AddTrustedPayee::Value = <kontofux_fints::op::trusted::AddTrustedPayee as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::ChangeTrustedPayee
+pub type kontofux_fints::op::trusted::ChangeTrustedPayee::Value = <kontofux_fints::op::trusted::ChangeTrustedPayee as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::RemoveTrustedPayee
+pub type kontofux_fints::op::trusted::RemoveTrustedPayee::Value = <kontofux_fints::op::trusted::RemoveTrustedPayee as kontofux_fints::dialog::operation::Operation>::Output
+impl kontofux_fints_banking::Request for kontofux_fints::op::trusted::TrustedPayees
+pub type kontofux_fints::op::trusted::TrustedPayees::Value = <kontofux_fints::op::trusted::TrustedPayees as kontofux_fints::dialog::operation::Operation>::Output

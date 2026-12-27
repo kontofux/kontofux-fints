@@ -14,7 +14,7 @@ use kontofux_fints::types::{
 };
 use kontofux_fints_formats::pain008::SequenceType;
 
-use super::{Reader, Writer, held, open, returned, seal};
+use super::{Reader, Writer, held, open, returned, seal, trusted};
 use crate::orders::prepared::Binding;
 use crate::orders::recipe::{Inputs, Recipe};
 use crate::orders::transfer::{BatchOptions, Speed, Transfer};
@@ -60,12 +60,13 @@ pub(in crate::orders) fn decode(bytes: &[u8]) -> Result<Recipe, StateError> {
 
 // Inputs: 1 kind (`transfer`, `internal`, `scheduled`, `change-scheduled`, `batch`,
 // `standing`, `change-standing`, `debit`, `debits`, `delete-scheduled`,
-// `delete-standing`, `suspend-standing`, `return-debit`), 2 transfer (repeated), 3 instant,
+// `delete-standing`, `suspend-standing`, `return-debit`, `add-trusted`,
+// `change-trusted`, `remove-trusted`), 2 transfer (repeated), 3 instant,
 // 4 date, 5 order id, 6 the held order's schedule, 7 schedule, 8 batch
 // options, 9 collection, 10 debit (repeated), 11 effective date,
 // 12 reference, 13 suspension, 14 the held order's document, 15 its
 // execution time, 16 the details of a kind with a layout of its own
-// (`return-debit`).
+// (`return-debit`, `add-trusted`, `change-trusted`, `remove-trusted`).
 
 fn inputs(out: &mut Writer, inputs: &Inputs) {
     match inputs {
@@ -112,6 +113,7 @@ fn inputs(out: &mut Writer, inputs: &Inputs) {
             held::write_inputs(out, inputs);
         }
         Inputs::ReturnDebit { .. } => returned::write_inputs(out, inputs),
+        Inputs::Trusted { .. } => trusted::write_inputs(out, inputs),
     }
 }
 
@@ -120,6 +122,9 @@ fn read_inputs(bytes: &[u8], account: &AccountRef) -> Result<Inputs, StateError>
     let kind = fields.required_text(1)?;
     if kind == "return-debit" {
         return returned::read_inputs(&fields, account);
+    }
+    if matches!(kind, trusted::ADD | trusted::CHANGE | trusted::REMOVE) {
+        return trusted::read_inputs(kind, &fields);
     }
     if fields.bytes(16).is_some() {
         return Err(StateError::Corrupt);

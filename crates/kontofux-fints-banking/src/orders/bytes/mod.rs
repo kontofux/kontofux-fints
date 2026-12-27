@@ -18,6 +18,7 @@
 mod held;
 mod recipe;
 mod returned;
+mod trusted;
 
 use kontofux_fints::limits::{LimitExceeded, LimitKind};
 use kontofux_fints::state::StateError;

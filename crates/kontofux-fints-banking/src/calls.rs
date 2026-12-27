@@ -3,7 +3,7 @@
 
 use kontofux_fints::op::{
     Accounts, Balance, DebitBatches, DebitScheme, InstantStatus, ReturnableDebit, ReturnableDebits, ScheduledDebits,
-    ScheduledTransfers, StandingOrders, StatementOverview,
+    ScheduledTransfers, StandingOrders, StatementOverview, TrustedPayees,
 };
 use kontofux_fints::state::Account;
 use kontofux_fints::types::OrderId;
@@ -110,6 +110,11 @@ pub(crate) fn returnable_debits(
     let known =
         move |debits: Vec<ReturnableDebit>| debits.into_iter().map(|debit| debit.with_known_account(&asked)).collect();
     List::start_with(request, max_pages, known)
+}
+
+/// The user's trusted payees (`HKPWB`).
+pub(crate) fn trusted_payees(account: &Account, max_pages: u32) -> Result<Start<TrustedPayees>, Error> {
+    List::start(TrustedPayees::of(account), max_pages)
 }
 
 /// `op` alone in the open dialog: a request, a deletion, a cancellation.

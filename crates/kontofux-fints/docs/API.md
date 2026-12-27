@@ -247,6 +247,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | standing orders | `standing_orders(account)` (each a `Listed`), `prepare_standing_order(account, &transfer, Schedule)`, `prepare_change_standing_order(&standing, &transfer, schedule, Effective)`, `prepare_suspend_standing_order`, `prepare_delete_standing_order(&standing, Effective, reference)` → `submit` |
 | direct debits | `prepare_debit`, `prepare_debits`; `scheduled_debits(account, Period)`, `debit_batches(account, Period)` (date filter), `cancel_debit(&debit)`, `cancel_debit_batch(&batch)` |
 | returning a debit as its payer | `returnable_debits(account, Period)` (HKDSB), `prepare_debit_return(&debit, reason, reference)` → `submit` (HKDSW); `Capabilities::debit_returns() -> DebitReturns { order_data_required, price, period_allowed, retention_days }`; `Service::ReturnableDebits`, `Service::DebitReturn` |
+| trusted payees ("PSD2 Whitelist") | `trusted_payees(account)` (HKPWB), `prepare_add_trusted_payee(account, &details, reference)`, `prepare_change_trusted_payee(account, &entry, &details, reference)`, `prepare_remove_trusted_payee(account, &entry, reference)` → `submit` (HKPWE, HKPWA, HKPWL); `Capabilities::trusted_payee_changes() -> TrustedPayeeChanges { entry_name, name, account }`; `Service::{TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee}` |
 | securities | `depots`, `holdings`, `depot_transactions`, `securities_orders`; placing, changing and cancelling orders through `execute` (tier-1 core operations) |
 | TAN methods / media | `tan_methods`, `select_tan_method`, `tan_media`, `select_tan_medium`; media management (activate, remove) through `execute` |
 | PIN change, lock | `change_pin`, `lock_pin` |
@@ -471,6 +472,13 @@ The facade follows §3.1–§3.6 with these decisions:
   (`Field::{CreditorName, CreditorIban, CreditorBic, DebitId}`). The summary shows it with the reason
   and the bank's price (`OrderSummary::debit_return`), and its payment is what comes back. A debit the
   bank lists as returned is refused.
+- **Trusted payees** belong to the user, not to an account. Their services are offered if the user
+  parameter data permit them for any account or in an `HIUPD` without one (Formals E.3), and the
+  account a call takes is named only to a bank that asks for it. A change sends exactly the elements
+  the bank lets be changed; one that would change another is `Error::NotOffered`, never sent in part.
+  Removing the whole list at once ("Alle Einträge") is not offered, because the segment demands the id
+  of one entry with it. `OrderSummary::trusted_payee` shows the entry and what it becomes; the
+  documentation of the calls says that payments may then need no TAN.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
@@ -629,7 +637,7 @@ impl Capabilities<'_> {
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

@@ -6,20 +6,21 @@
 //! `block_on`. Nothing here adds behaviour.
 
 use kontofux_fints_banking::ops::{
-    Accounts, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit, ChangePin,
-    CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
-    DepotStatement, DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, InstantPaymentStatus,
-    InstantStatus, InternalTransfer, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation,
-    PendingTransactions, PendingTransfer, RecipientAccounts, ReturnDirectDebit, ReturnableDebits, ScheduledDebit,
-    ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState,
-    SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
-    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia,
+    Accounts, AddTrustedPayee, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit,
+    ChangePin, ChangeTrustedPayee, CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme,
+    DeleteScheduledTransfer, DeleteStandingOrder, DepotStatement, DepotTransactions, DirectDebit as DebitOrder,
+    ElectronicStatements, InstantPaymentStatus, InstantStatus, InternalTransfer, LockPin, Login,
+    ModifyScheduledTransfer, ModifyStandingOrder, Operation, PendingTransactions, PendingTransfer, RecipientAccounts,
+    RemoveTrustedPayee, ReturnDirectDebit, ReturnableDebits, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits,
+    ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState, SecuritiesOrders, StandingOrder,
+    StandingOrderSchedule, StandingOrders, Statement, StatementOverview, StatementSummary, SuspendStandingOrder,
+    Suspension, Synchronize, TanMedia, TrustedPayees,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
     Documents, Effective, Error, Holdings, Intent, IntentId, Listed, OrderId, OrderReceipt, OrderRef, Period, Pin,
     PreparedOrder, RecipientAccount, Reply, Request, Resume, ReturnReason, ReturnableDebit, Speed, Step, SyncSummary,
-    TanMedium, TanMethod, TanMethodId, Transactions, Transfer,
+    TanMedium, TanMethod, TanMethodId, Transactions, Transfer, TrustedPayee, TrustedPayeeDetails,
 };
 use kontofux_fints_testkit::executor::block_on;
 
@@ -106,6 +107,26 @@ pub trait Facade {
         why: Option<ReturnReason>,
         r: Option<OrderRef>,
     ) -> Result<PreparedOrder<ReturnDirectDebit>, Error>;
+    fn trusted_payees(&mut self, c: &Credentials, a: &Account) -> Stepped<Vec<TrustedPayee>, TrustedPayees>;
+    fn prepare_add_trusted_payee(
+        &mut self,
+        a: &Account,
+        d: &TrustedPayeeDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<AddTrustedPayee>, Error>;
+    fn prepare_change_trusted_payee(
+        &mut self,
+        a: &Account,
+        e: &TrustedPayee,
+        d: &TrustedPayeeDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ChangeTrustedPayee>, Error>;
+    fn prepare_remove_trusted_payee(
+        &mut self,
+        a: &Account,
+        e: &TrustedPayee,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error>;
     fn prepare_transfer(&mut self, a: &Account, t: &Transfer, s: Speed)
     -> Result<PreparedOrder<CreditTransfer>, Error>;
     fn prepare_internal_transfer(
@@ -356,6 +377,34 @@ macro_rules! facade {
                 r: Option<OrderRef>,
             ) -> Result<PreparedOrder<ReturnDirectDebit>, Error> {
                 self.prepare_debit_return(d, why, r)
+            }
+            fn trusted_payees(&mut self, c: &Credentials, a: &Account) -> Stepped<Vec<TrustedPayee>, TrustedPayees> {
+                $run(self.trusted_payees(c, a))
+            }
+            fn prepare_add_trusted_payee(
+                &mut self,
+                a: &Account,
+                d: &TrustedPayeeDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<AddTrustedPayee>, Error> {
+                self.prepare_add_trusted_payee(a, d, r)
+            }
+            fn prepare_change_trusted_payee(
+                &mut self,
+                a: &Account,
+                e: &TrustedPayee,
+                d: &TrustedPayeeDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<ChangeTrustedPayee>, Error> {
+                self.prepare_change_trusted_payee(a, e, d, r)
+            }
+            fn prepare_remove_trusted_payee(
+                &mut self,
+                a: &Account,
+                e: &TrustedPayee,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error> {
+                self.prepare_remove_trusted_payee(a, e, r)
             }
             fn prepare_transfer(
                 &mut self,

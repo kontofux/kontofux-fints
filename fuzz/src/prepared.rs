@@ -10,8 +10,9 @@ use std::sync::OnceLock;
 
 use kontofux_fints_banking::blocking::Bank;
 use kontofux_fints_banking::ops::{
-    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DirectDebit, InternalTransfer,
-    ModifyScheduledTransfer, ModifyStandingOrder, ReturnDirectDebit, ScheduledTransfer,
+    AddTrustedPayee, BatchDirectDebit, BatchTransfer, ChangeTrustedPayee, CreateStandingOrder, CreditTransfer,
+    DirectDebit, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, RemoveTrustedPayee, ReturnDirectDebit,
+    ScheduledTransfer,
 };
 use kontofux_fints_banking::{PreparedOrder, Request, Speed, Transfer};
 use kontofux_fints_testkit::bank::{MockBank, Scenario};
@@ -35,6 +36,9 @@ pub fn prepared_order(data: &[u8]) {
     read::<DirectDebit>(&bytes);
     read::<BatchDirectDebit>(&bytes);
     read::<ReturnDirectDebit>(&bytes);
+    read::<AddTrustedPayee>(&bytes);
+    read::<ChangeTrustedPayee>(&bytes);
+    read::<RemoveTrustedPayee>(&bytes);
 }
 
 /// Reads `bytes` as an `O`; whether they were accepted. One that is is

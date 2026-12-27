@@ -14,12 +14,14 @@ pub enum Field {
     OrderingName,
     /// The IBAN of the user's account the order is for.
     AccountIban,
-    /// The name of the payee of a transfer.
+    /// The name of the payee of a transfer, or of a trusted payee.
     PayeeName,
     /// The IBAN of the payee of a transfer.
     PayeeIban,
     /// The BIC of the payee's bank.
     PayeeBic,
+    /// The user's own name for an entry of the trusted payees.
+    EntryName,
     /// The name of the creditor of a direct debit: the user, or for a debit
     /// that is returned the one who collected it.
     CreditorName,
@@ -57,6 +59,7 @@ impl Field {
             Self::PayeeName => "the payee's name",
             Self::PayeeIban => "the payee's IBAN",
             Self::PayeeBic => "the payee's BIC",
+            Self::EntryName => "the name of the trusted payee's entry",
             Self::CreditorName => "the creditor's name",
             Self::CreditorIban => "the creditor's IBAN",
             Self::CreditorBic => "the creditor's BIC",

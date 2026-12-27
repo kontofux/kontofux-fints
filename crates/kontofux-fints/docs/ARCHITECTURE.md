@@ -290,7 +290,7 @@ incomplete).
 An operation is a plain value describing one business transaction; it implements the engine's
 `Operation` trait (§7). The set covers reading (accounts, balances, statements, the bank's list of
 pending transactions, electronic statements), payments (single, instant, internal, scheduled, batch, standing orders, SEPA direct debits CORE
-and B2B, with their listings, changes and deletions; the payer's return of a debit), the securities business [Messages C.4],
+and B2B, with their listings, changes and deletions; the payer's return of a debit), the user's trusted payees, the securities business [Messages C.4],
 PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
 
 - Operations that name an account accept `&Account` (from the bank) or an `AccountRef`. A single
@@ -995,7 +995,7 @@ through the same ground with the examples' code, and `tests/api/guide` makes the
 same order and checks the results. The core's examples are in `crates/kontofux-fints/examples/`
 (`setup`, `statement`, `transfer`, `resume`, `store`, plus `challenges`, `securities`, `services`);
 the stable application API has `banking-setup`, `banking-read`, `banking-transfer`,
-`banking-scheduled`, `banking-internal`, `banking-returned` and `banking-services`, and `kontofux-fints-keys` has `keyfile`. An application
+`banking-scheduled`, `banking-internal`, `banking-returned`, `banking-trusted` and `banking-services`, and `kontofux-fints-keys` has `keyfile`. An application
 starts with the banking examples.
 
 ### 18.1 First-time setup (async)

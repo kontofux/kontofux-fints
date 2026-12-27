@@ -708,6 +708,33 @@ A return in doubt (`Error::InDoubt`) may have reached the bank: let the user loo
 read the list again. `is_returned()` settles the doubt; its absence proves nothing, because the bank
 may have received the return and not carried it out yet. Never submit it again on your own.
 
+### Trusted payees
+
+`kontofux-fints-banking/examples/trusted.rs`. A bank may execute payments to a payee the user trusts
+without asking for a TAN ("PSD2 Whitelist", `HKPWB`, `HKPWE`, `HKPWA`, `HKPWL` [Messages C.11.4]). The
+application can list the payees and add, change or remove one; each of these is an order like any other.
+
+```rust
+let landlord = TrustedPayeeDetails::new("Max Vermieter", fixtures::iban(fixtures::PAYEE_IBAN)).called("Rent");
+let order = bank.prepare_add_trusted_payee(&account, &landlord, None)?;
+if let Some(details) = order.summary().trusted_payee().and_then(|trusted| trusted.details()) {
+    ui.show(&format!("{} {}", details.name(), details.iban().as_str()));
+    ui.show("payments to this account may then need no TAN");
+}
+```
+
+An entry weakens the protection of later payments. Add or change one only on the user's explicit wish,
+never as a side effect of a transfer, show the name and the account as for a transfer, and say what
+follows from it. The bank does not have to waive the TAN for a trusted payee, so the application never
+promises that: it handles the challenge that comes or does not come, as for every payment.
+
+The list belongs to the user, not to an account: `Service::TrustedPayees` and its siblings
+(`AddTrustedPayee`, `ChangeTrustedPayee`, `RemoveTrustedPayee`) say whether the bank offers each of the
+orders, and the account passed is named only to a bank that asks for one. The bank can change the list
+on other ways: read it again before changing or removing an entry. Some banks let only a part of an
+entry be changed (`capabilities().trusted_payee_changes()`); removing it and adding it again does the same.
+After `Error::InDoubt` the list shows what became of the order.
+
 ### With the core
 
 `kontofux-fints/examples/transfer.rs`. The application supplies the pain.001 document (from `kontofux-fints-formats`

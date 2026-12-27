@@ -9,6 +9,7 @@ mod read;
 mod record;
 mod session;
 mod state;
+mod trusted;
 
 pub use self::builder::BankBuilder;
 

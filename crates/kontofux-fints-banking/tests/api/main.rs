@@ -53,3 +53,4 @@ mod setup;
 mod summary;
 mod transactions;
 mod transfer;
+mod trusted;

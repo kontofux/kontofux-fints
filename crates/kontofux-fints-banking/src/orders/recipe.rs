@@ -10,10 +10,10 @@
 use std::any::Any;
 
 use kontofux_fints::op::{
-    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DeleteScheduledTransfer, DeleteStandingOrder,
-    DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, Payload,
-    ReturnDirectDebit, ReturnReason, ReturnableDebit, ScheduledTransfer, StandingOrderSchedule, SuspendStandingOrder,
-    Suspension,
+    AddTrustedPayee, BatchDirectDebit, BatchTransfer, ChangeTrustedPayee, CreateStandingOrder, CreditTransfer,
+    DeleteScheduledTransfer, DeleteStandingOrder, DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer,
+    ModifyStandingOrder, Payload, RemoveTrustedPayee, ReturnDirectDebit, ReturnReason, ReturnableDebit,
+    ScheduledTransfer, StandingOrderSchedule, SuspendStandingOrder, Suspension,
 };
 use kontofux_fints::state::StateError;
 use kontofux_fints::types::{AccountRef, Amount, Date, OrderId, OrderRef, SepaDescriptor, Time};
@@ -22,6 +22,7 @@ use super::checks::DocumentId;
 use super::prepared::{Binding, FieldConversion};
 use super::summary::OrderSummary;
 use super::transfer::{BatchOptions, Speed, Transfer};
+use super::trusted::{self, TrustedOrder};
 use super::{DebitCollection, DirectDebit, credit, debit, held, returned};
 use crate::error::Error;
 
@@ -85,6 +86,9 @@ pub(crate) enum Inputs {
         price: Option<Amount>,
         reference: Option<OrderRef>,
     },
+    /// `prepare_add_trusted_payee`, `prepare_change_trusted_payee`,
+    /// `prepare_remove_trusted_payee`.
+    Trusted { order: Box<TrustedOrder>, reference: Option<OrderRef> },
 }
 
 /// A held order as an order on it names it: the bank's id, and what the
@@ -113,6 +117,9 @@ pub(crate) enum AnyOrder {
     DeleteStanding(DeleteStandingOrder),
     SuspendStanding(SuspendStandingOrder),
     ReturnDebit(ReturnDirectDebit),
+    AddTrusted(AddTrustedPayee),
+    ChangeTrusted(ChangeTrustedPayee),
+    RemoveTrusted(RemoveTrustedPayee),
 }
 
 impl AnyOrder {
@@ -132,6 +139,9 @@ impl AnyOrder {
             Self::DeleteStanding(order) => Box::new(order),
             Self::SuspendStanding(order) => Box::new(order),
             Self::ReturnDebit(order) => Box::new(order),
+            Self::AddTrusted(order) => Box::new(order),
+            Self::ChangeTrusted(order) => Box::new(order),
+            Self::RemoveTrusted(order) => Box::new(order),
         };
         order.downcast().ok().map(|order| *order)
     }
@@ -179,6 +189,7 @@ impl Recipe {
             Inputs::ReturnDebit { debit, reason, price, reference } => {
                 returned::write_return_debit(self, debit, (*reason, *price), reference)
             }
+            Inputs::Trusted { order, reference } => trusted::write(self, order, reference),
         }
     }
 

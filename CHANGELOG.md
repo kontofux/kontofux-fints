@@ -22,7 +22,9 @@ Nothing has been released yet. The first release will contain:
   `PendingTransactions`), electronic statements, single, instant, scheduled and batch transfers,
   transfers to the accounts the bank keeps as recipients (`HKCUB`, `HKCUM`: `RecipientAccounts`,
   `InternalTransfer`), the return of a direct debit by its payer (`HKDSB`, `HKDSW`:
-  `ReturnableDebits`, `ReturnDirectDebit`),
+  `ReturnableDebits`, `ReturnDirectDebit`), the user's trusted payees ("PSD2 Whitelist", `HKPWB`,
+  `HKPWE`, `HKPWA`, `HKPWL`: `TrustedPayees`, `AddTrustedPayee`, `ChangeTrustedPayee`,
+  `RemoveTrustedPayee`),
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
   business transactions need a TAN (`Capabilities::service`,
@@ -52,6 +54,11 @@ Nothing has been released yet. The first release will contain:
   lists what the bank takes back, `prepare_debit_return` prepares the return
   of one, also of a debit known from a statement where the bank allows it;
   `Capabilities::debit_returns` says what the bank needs and charges.
+  Trusted payees, whom the bank may pay without a TAN: `trusted_payees`
+  lists them, `prepare_add_trusted_payee`, `prepare_change_trusted_payee`
+  and `prepare_remove_trusted_payee` change the list. It belongs to the
+  user: `UserParameters::permission` and `Capabilities::service` count what
+  the user parameter data permit without naming an account.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The

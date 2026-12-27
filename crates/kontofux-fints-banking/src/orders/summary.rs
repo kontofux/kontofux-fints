@@ -12,6 +12,7 @@ use kontofux_fints_formats::pain008::SequenceType;
 use super::checks;
 use super::recipe::Recipe;
 use super::returned::DebitReturnSummary;
+use super::trusted::TrustedPayeeSummary;
 
 /// What kind of order a [`PreparedOrder`](crate::PreparedOrder) is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -48,6 +49,12 @@ pub enum OrderKind {
     DebitBatch,
     /// The return of a direct debit by its payer ("Lastschriftwiderspruch").
     ReturnDirectDebit,
+    /// A new entry of the user's trusted payees ("PSD2 Whitelist").
+    AddTrustedPayee,
+    /// A change of an entry of the trusted payees.
+    ChangeTrustedPayee,
+    /// The removal of an entry of the trusted payees.
+    RemoveTrustedPayee,
 }
 
 impl OrderKind {
@@ -202,6 +209,7 @@ pub struct OrderSummary {
     pub(crate) without_payee_verification: bool,
     pub(crate) collection: Option<CollectionSummary>,
     pub(crate) debit_return: Option<DebitReturnSummary>,
+    pub(crate) trusted_payee: Option<TrustedPayeeSummary>,
 }
 
 impl OrderSummary {
@@ -223,6 +231,7 @@ impl OrderSummary {
             without_payee_verification: false,
             collection: None,
             debit_return: None,
+            trusted_payee: None,
         }
     }
 
@@ -261,6 +270,7 @@ impl OrderSummary {
     /// listed it (empty where its document is not known or not readable);
     /// for the return of a direct debit what comes back, with the creditor
     /// as the other party (empty where the creditor's IBAN is not known).
+    /// Empty for an order on the trusted payees, which pays nothing.
     pub fn payments(&self) -> &[Payment] {
         &self.payments
     }
@@ -292,7 +302,7 @@ impl OrderSummary {
 
     /// The bank's id of the held order a change replaces, a suspension
     /// suspends or a deletion deletes, or of the direct debit a return
-    /// returns.
+    /// returns, or of the trusted payee's entry an order changes or removes.
     pub fn held_order_id(&self) -> Option<&OrderId> {
         self.held_order.as_ref()
     }
@@ -330,6 +340,12 @@ impl OrderSummary {
     pub fn debit_return(&self) -> Option<&DebitReturnSummary> {
         self.debit_return.as_ref()
     }
+
+    /// The entry of the trusted payees that is added, changed or removed;
+    /// `None` for every other order.
+    pub fn trusted_payee(&self) -> Option<&TrustedPayeeSummary> {
+        self.trusted_payee.as_ref()
+    }
 }
 
 impl fmt::Debug for OrderSummary {
@@ -343,6 +359,7 @@ impl fmt::Debug for OrderSummary {
             .field("without_payee_verification", &self.without_payee_verification)
             .field("collection", &self.collection)
             .field("debit_return", &self.debit_return)
+            .field("trusted_payee", &self.trusted_payee)
             .finish_non_exhaustive()
     }
 }
