@@ -132,6 +132,23 @@ fn an_order_without_hktan_takes_the_success_of_an_error_free_message() {
 }
 
 #[test]
+fn an_order_without_hktan_the_bank_wants_authorised_is_not_executed() {
+    // The message is received well (0010) and the bank waits for a TAN or an
+    // approval the request had no HKTAN for: nothing was executed yet.
+    for code in [30, 3955, 3956, 3945] {
+        for scope in [Some(ORDER), None] {
+            let feedback = codes(&[(10, None), (code, scope)]);
+            let facts = Facts { hktan: None, ..order(&feedback) };
+            assert_eq!(decide(&facts), Decision::InDoubt(DoubtReason::AnswerOpen), "{code} {scope:?}");
+        }
+        // A success for the order itself still says that it was executed.
+        let feedback = codes(&[(10, None), (code, None), (20, Some(ORDER))]);
+        let facts = Facts { hktan: None, ..order(&feedback) };
+        assert_eq!(decide(&facts), Decision::Executed, "{code}");
+    }
+}
+
+#[test]
 fn an_order_without_hktan_but_with_an_open_payee_check_needs_a_code_of_its_own() {
     // The bank received the message well (0010) and may hold the order for
     // the check: until that is settled, only a success for the order says

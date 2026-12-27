@@ -343,12 +343,29 @@ fn read_verdict(facts: &Facts<'_>) -> Decision {
 /// [`FeedbackSet::order_verdict`]) once nothing of a payee check is open
 /// ([`Facts::payee_settled`]); before, the bank may have received the
 /// message well and hold the order for the check, so there, too, only a
-/// code that says so accepts it. For the same reason 3076 accepts no order
+/// code that says so accepts it. Nor is it where the bank asks for an
+/// authorisation the request had no `HKTAN` for ([`authorisation_open`]).
+/// For the same reason 3076 accepts no order
 /// whose check asks for a decision ([`payee_open`]): a bank that waives the
 /// TAN and executes the order says 3091 with it [VOP E.8.1 (2)].
 fn explicitly_accepted(facts: &Facts<'_>) -> bool {
     let held = facts.payee_segment.is_some_and(|number| payee_open(facts.feedback, number));
-    (facts.hktan.is_none() && facts.payee_settled) || succeeded(facts) || (exempt(facts) && !held) || facts.result
+    let for_message = facts.hktan.is_none() && facts.payee_settled && !authorisation_open(facts.feedback);
+    for_message || succeeded(facts) || (exempt(facts) && !held) || facts.result
+}
+
+/// Whether a code anywhere says that the user has yet to authorise the
+/// order: 0030, 3955, 3956, or 3945 "Freigabe ohne VOP-Bestätigung nicht
+/// möglich". Without an `HKTAN` in the request there is no challenge to
+/// answer ([`demand`]), and the bank does not execute what it holds.
+fn authorisation_open(feedback: &FeedbackSet) -> bool {
+    let codes = [
+        ReturnCode::SCA_REQUIRED,
+        ReturnCode::DECOUPLED_REQUESTED,
+        ReturnCode::DECOUPLED_PENDING,
+        ReturnCode::APPROVAL_VOID,
+    ];
+    codes.into_iter().any(|code| feedback.contains(code))
 }
 
 /// Whether the codes for the payee check segment `number` ask for a
