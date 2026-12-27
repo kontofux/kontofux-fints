@@ -130,7 +130,8 @@ pub enum FieldProblem {
     /// a transfer of this kind may go to
     /// ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts));
     /// or the last list read in the dialog does not have the entry an order
-    /// changes or removes as the order shows it: read the list again.
+    /// changes or removes as the order shows it, or an order on it was sent
+    /// since: read the list again.
     NotListed,
     /// The account or entry is not among those of [`FieldProblem::NotListed`] that
     /// could be read, but the bank's list had entries that could not: it

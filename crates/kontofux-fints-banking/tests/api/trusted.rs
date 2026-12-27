@@ -215,11 +215,17 @@ fn an_entry_the_last_list_does_not_have_unchanged_is_not_touched<F: Flavour>() {
     assert_eq!(messages(&mock), sent, "nothing was sent");
     assert!(bank.orders_in_doubt().is_empty());
 
-    // The entry changed: an order that shows the old one is refused until
-    // the list is read again.
+    // An order on the entry uses it up: a second one from the same view is
+    // refused until the list is read again, and then because it shows what
+    // the entry no longer is.
     let change = bank.prepare_change_trusted_payee(&account, &own, &new, None).unwrap();
     let step = bank.submit(&fixtures::credentials(), change).unwrap();
     finish(&mut bank, step).unwrap();
+    let sent = messages(&mock);
+    let second = bank.prepare_remove_trusted_payee(&account, &own, None).unwrap();
+    let error = bank.submit(&fixtures::credentials(), second).unwrap_err();
+    assert!(matches!(&error, Error::Field(found) if *found.problem() == FieldProblem::NotListed), "{error:?}");
+    assert_eq!(messages(&mock), sent);
     let current = listed(&mut bank).remove(0);
     let stale = bank.prepare_remove_trusted_payee(&account, &own, None).unwrap();
     assert!(matches!(bank.submit(&fixtures::credentials(), stale), Err(Error::Field(_))));

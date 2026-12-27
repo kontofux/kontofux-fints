@@ -117,7 +117,9 @@ impl<T, S> Bank<T, S> {
     /// Where the list was read in the open dialog, [`Bank::submit`] refuses
     /// an entry the last one does not have unchanged
     /// ([`Field::TrustedPayee`](crate::Field::TrustedPayee)); where none
-    /// was, nothing is compared, so read it first.
+    /// was, nothing is compared, so read it first. An order on an entry uses
+    /// it up: before the next one, also after a refusal or a wrong TAN, read
+    /// the list again.
     ///
     /// `details` are the whole new entry: without
     /// [`called`](TrustedPayeeDetails::called) it gets the payee's name, so

@@ -4,11 +4,12 @@
 //! An id counts only for the login that listed it, and a short one (`1`,
 //! `2`) means another entry with another login. Where the application read
 //! the list in the dialog, an order on an entry that is not in it as shown
-//! is refused before it is sent.
+//! is refused before it is sent. An order takes its entry out of the list:
+//! what the bank has afterwards, only a new list says.
 
 use kontofux_fints::feedback::{Diagnostic, Reply};
 use kontofux_fints::op::{
-    ChangeExemptionOrder, ChangeTrustedPayee, DeleteExemptionOrder, ExemptionOrders, OrderReceipt, Paged,
+    ChangeExemptionOrder, ChangeTrustedPayee, DeleteExemptionOrder, ExemptionOrders, Operation, OrderReceipt, Paged,
     RemoveTrustedPayee, TrustedPayees,
 };
 
@@ -42,6 +43,15 @@ impl<T: Clone> Entries<T> {
 
     fn keep(&mut self, entries: &[T], diagnostics: &[Diagnostic]) {
         self.0 = Some(Read { entries: entries.to_vec(), complete: reported(diagnostics).is_empty() });
+    }
+
+    /// Forgets the entries an order that goes out may change (`same`): a
+    /// second order from the same view is refused until the list is read
+    /// again, whatever becomes of the first.
+    fn forget(&mut self, same: impl Fn(&T) -> bool) {
+        if let Some(read) = &mut self.0 {
+            read.entries.retain(|entry| !same(entry));
+        }
     }
 
     /// Refuses an order on an entry the list does not have as the order
@@ -101,6 +111,22 @@ pub(crate) fn exemption_orders(request: ExemptionOrders, max_pages: u32) -> Resu
     list(request, max_pages, |facade| &mut facade.exemptions)
 }
 
+/// The plan of an order on an entry: one request, one answer. `forget` takes
+/// the entry out of the list when the request goes out.
+struct OnEntry<F> {
+    forget: F,
+}
+
+impl<O: Request<Value = <O as Operation>::Output>, F: Fn(&mut Facade) + Send + 'static> Steps<O> for OnEntry<F> {
+    fn answer(&mut self, reply: Reply<O::Output>) -> Result<Turn<O>, Error> {
+        Ok(Turn::Done(reply))
+    }
+
+    fn begin(&self, facade: &mut Facade) {
+        (self.forget)(facade);
+    }
+}
+
 /// Declares orders on an entry of a list that is kept in `$kept`: refused
 /// where the list does not have the entry of the order (`$entry`) as shown
 /// (`$is_listed`).
@@ -113,9 +139,11 @@ macro_rules! on_entries {
                 }
 
                 fn submission(order: PreparedOrder<Self>, facade: &Facade, _: u32) -> Result<Start<Self>, Error> {
-                    let shown = order.order.$entry();
-                    facade.$kept.check($field, |listed| $is_listed(listed, shown))?;
-                    Ok(Start::new(Need::Open, Single::new(), Call::Execute(order.order)))
+                    let shown = order.order.$entry().clone();
+                    facade.$kept.check($field, |listed| $is_listed(listed, &shown))?;
+                    // Every entry with the id: one of several years is listed for each.
+                    let forget = move |facade: &mut Facade| facade.$kept.forget(|listed| listed.id() == shown.id());
+                    Ok(Start::new(Need::Open, OnEntry { forget }, Call::Execute(order.order)))
                 }
             }
 
