@@ -20,6 +20,7 @@ use self::values::QuantityProblem;
 use crate::diag::{DiagnosticKind, Limits, Location, Read, ReadError, Recorder, Unreadable};
 use crate::securities::{Quantity, Timestamp};
 use crate::swift::lexer::Field;
+use crate::swift::lexer::MessageStart;
 use crate::swift::text::is_allowed;
 use crate::swift::{self, Encoding, EntryCount};
 
@@ -34,7 +35,7 @@ pub(crate) fn read<T>(
     mut each: impl FnMut(&Block<'_>, &mut Context<'_>) -> Result<T, ReadError>,
 ) -> Result<Read<Vec<T>>, ReadError> {
     let mut entries = EntryCount::new(limits);
-    swift::read(document, encoding, limits, starts_message, |message, recorder| {
+    swift::read(document, encoding, limits, START, |message, recorder| {
         for field in &message.fields {
             if field.lines.iter().any(|line| !line.chars().all(is_allowed)) {
                 recorder.report(DiagnosticKind::Charset, Some(field.line), field.tag);
@@ -52,9 +53,9 @@ pub(crate) fn read<T>(
 /// A message starts with its sequence A, `:16R:GENL` [Datenformate C.1 to
 /// C.5]: where the end marker of the one before is missing, the next
 /// `:16R:GENL` ends it.
-fn starts_message(tag: &str, rest: &str) -> bool {
-    tag == ":16R:" && rest.trim_end() == "GENL"
-}
+/// After it comes the page number `:28E:` or the reference `:20C::SEME`.
+const START: MessageStart =
+    MessageStart { starts: |tag, rest| tag == ":16R:" && rest.trim_end() == "GENL", second: &[":28E:", ":20C:"] };
 
 /// The error for a document whose `field` is missing or broken beyond
 /// tolerance.
@@ -247,8 +248,8 @@ mod tests {
 
     #[test]
     fn a_message_starts_with_its_general_sequence() {
-        assert!(starts_message(":16R:", "GENL"));
-        assert!(!starts_message(":16R:", "FIN"));
-        assert!(!starts_message(":20C:", ":SEME//NONREF"));
+        assert!((START.starts)(":16R:", "GENL"));
+        assert!(!(START.starts)(":16R:", "FIN"));
+        assert!(!(START.starts)(":20C:", ":SEME//NONREF"));
     }
 }
