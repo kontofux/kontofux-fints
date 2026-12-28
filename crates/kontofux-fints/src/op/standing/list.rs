@@ -20,6 +20,7 @@ use crate::v3::segment::business::standing::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandingOrders {
     account: AccountRef,
+    without_tan: bool,
     touchdown: Option<Touchdown>,
 }
 
@@ -43,12 +44,31 @@ impl StandingOrders {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn of(account: impl Into<AccountRef>) -> Self {
-        Self { account: account.into(), touchdown: None }
+        Self { account: account.into(), without_tan: false, touchdown: None }
+    }
+
+    /// The request must not make the bank ask the user for a TAN or an
+    /// approval, as
+    /// [`PendingTransactions::without_tan`](crate::op::PendingTransactions::without_tan):
+    /// for a list the user did not ask for. Refused before sending
+    /// ([`NotOffered::AuthenticationRequired`]) where it would carry
+    /// `HKTAN`; an [`Error::Rejected`] with 9075, not sent again, where the
+    /// bank demands one against its `HIPINS`; never a challenge.
+    #[must_use]
+    pub fn without_tan(mut self) -> Self {
+        self.without_tan = true;
+        self
     }
 
     /// The account asked about.
     pub fn account(&self) -> &AccountRef {
         &self.account
+    }
+
+    /// Whether the request must not need a TAN
+    /// ([`StandingOrders::without_tan`]).
+    pub fn is_without_tan(&self) -> bool {
+        self.without_tan
     }
 
     /// The touchdown point this request continues from, if any.
@@ -88,7 +108,7 @@ impl Operation for StandingOrders {
             max_entries: None,
             touchdown: self.touchdown.clone(),
         };
-        let plan = Plan::new(Hkcdb::ID);
+        let plan = Plan::new(Hkcdb::ID).unattended(self.without_tan);
         Ok(if version == 2 { plan.segment(HkcdbV2::from(segment)) } else { plan.segment(segment) })
     }
 

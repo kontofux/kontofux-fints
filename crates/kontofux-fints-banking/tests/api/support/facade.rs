@@ -75,7 +75,17 @@ pub trait Facade {
         c: &Credentials,
         a: &Account,
     ) -> Stepped<Vec<Listed<PendingTransfer>>, ScheduledTransfers>;
+    fn scheduled_transfers_without_tan(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+    ) -> Result<Reply<Vec<Listed<PendingTransfer>>>, Error>;
     fn standing_orders(&mut self, c: &Credentials, a: &Account) -> Stepped<Vec<Listed<StandingOrder>>, StandingOrders>;
+    fn standing_orders_without_tan(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+    ) -> Result<Reply<Vec<Listed<StandingOrder>>>, Error>;
     fn scheduled_debits(
         &mut self,
         c: &Credentials,
@@ -351,6 +361,20 @@ macro_rules! facade {
                 a: &Account,
             ) -> Stepped<Vec<Listed<StandingOrder>>, StandingOrders> {
                 $run(self.standing_orders(c, a))
+            }
+            fn scheduled_transfers_without_tan(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Result<Reply<Vec<Listed<PendingTransfer>>>, Error> {
+                $run(self.scheduled_transfers_without_tan(c, a))
+            }
+            fn standing_orders_without_tan(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Result<Reply<Vec<Listed<StandingOrder>>>, Error> {
+                $run(self.standing_orders_without_tan(c, a))
             }
             fn scheduled_debits(
                 &mut self,

@@ -6,7 +6,7 @@ mod support;
 
 use kontofux_fints_banking::blocking::{Bank, Store, Transport};
 use kontofux_fints_banking::ops::StandingOrderSchedule;
-use kontofux_fints_banking::{Amount, Credentials, Error, Iban, Reply, Request, Speed, Step, Transfer};
+use kontofux_fints_banking::{Amount, Credentials, Error, Iban, NotOffered, Reply, Request, Speed, Step, Transfer};
 use kontofux_fints_testkit::bank::{InstantOutcome, Scenario};
 use kontofux_fints_testkit::fixtures;
 use support::{AppError, Ui};
@@ -77,6 +77,18 @@ fn run(ui: &Ui) -> Result<(), AppError> {
     let order = bank.prepare_standing_order(&account, &rent, monthly)?;
     let submitted = bank.submit(&credentials, order)?;
     finish(&mut bank, &credentials, ui, submitted)?;
+
+    // A list nobody asked for, as with a synchronisation in the background:
+    // never a TAN, never a message on the user's phone.
+    match bank.standing_orders_without_tan(&credentials, &account) {
+        Ok(reply) => ui.show(&format!("{} standing orders", reply.value().len())),
+        // Only with a TAN or an approval: `standing_orders`, when the user
+        // is there. What the application has of the list stays.
+        Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. })) => ui.show("standing orders: ask the user"),
+        // Not at this bank, or not for this account.
+        Err(Error::NotOffered(_)) => ui.show("no list of standing orders"),
+        Err(error) => return Err(error.into()),
+    }
 
     // Every accepted order stays in the record until the application has
     // taken note of it.

@@ -4,6 +4,7 @@
 //! like any other: prepared here, submitted with `submit`.
 
 use kontofux_fints::blocking::{Store, Transport};
+use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{
     CancelDebitBatch, CancelDirectDebit, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
     OrderReceipt, PendingTransfer, ReturnDirectDebit, ReturnReason, ReturnableDebit, ReturnableDebits, ScheduledDebit,
@@ -12,7 +13,7 @@ use kontofux_fints::op::{
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
-use kontofux_fints::types::OrderRef;
+use kontofux_fints::types::{OrderRef, SegmentId};
 
 use super::{Bank, Stepped};
 use crate::calls;
@@ -20,6 +21,7 @@ use crate::error::Error;
 use crate::listed::Listed;
 use crate::orders::{self, Effective, PreparedOrder};
 use crate::period::Period;
+use crate::plan;
 
 impl<T: Transport, S: Store> Bank<T, S> {
     /// The pending scheduled transfers of `account` (`HKCSB`), all pages,
@@ -64,8 +66,60 @@ impl<T: Transport, S: Store> Bank<T, S> {
         credentials: &Credentials,
         account: &Account,
     ) -> Stepped<Vec<Listed<PendingTransfer>>, ScheduledTransfers> {
-        let start = calls::scheduled_transfers(account, self.max_pages());
+        let start = calls::scheduled_transfers(ScheduledTransfers::of(account), self.max_pages());
         self.drive(credentials, start)
+    }
+
+    /// [`Bank::scheduled_transfers`] for a list the user did not ask for, as
+    /// with a synchronisation in the background: never a challenge, so that
+    /// no message and no approval reaches the user's phone. The reply holds
+    /// what the bank said as well (3010: it has none).
+    ///
+    /// Where the bank's `HIPINS` demands a TAN for the list nothing is sent,
+    /// even if this bank would have waived it: only the bank knows that. A
+    /// bank that demands one against its `HIPINS` (9075) is not asked again
+    /// with one, and from then on not at all by this call. An application
+    /// keeps what it has of the list then, and reads it with
+    /// [`Bank::scheduled_transfers`] when the user is there.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotOffered`] with
+    /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired):
+    /// the bank gives the list only with a TAN or an approval; the dialog
+    /// is as before. With another [`NotOffered`](crate::NotOffered): the
+    /// bank does not offer the list, or not for this account.
+    /// [`Error::Incomplete`]: what could be read is inside. Otherwise as
+    /// [`Bank::scheduled_transfers`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::{Error, NotOffered};
+    /// # let mock = MockBank::new(Scenario::new());
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// match bank.scheduled_transfers_without_tan(&credentials, &account) {
+    ///     Ok(reply) => println!("{} scheduled", reply.value().len()),
+    ///     Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. })) => println!("only with the user there"),
+    ///     Err(Error::NotOffered(_)) => println!("not at this bank or account"),
+    ///     Err(error) => return Err(error.into()),
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn scheduled_transfers_without_tan(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Result<Reply<Vec<Listed<PendingTransfer>>>, Error> {
+        let start = calls::scheduled_transfers(ScheduledTransfers::of(account).without_tan(), self.max_pages());
+        plan::unattended(self.drive(credentials, start), SegmentId::from_static("HKCSB"))
     }
 
     /// The standing orders of `account` (`HKCDB`), all pages, each with
@@ -106,8 +160,39 @@ impl<T: Transport, S: Store> Bank<T, S> {
         credentials: &Credentials,
         account: &Account,
     ) -> Stepped<Vec<Listed<StandingOrder>>, StandingOrders> {
-        let start = calls::standing_orders(account, self.max_pages());
+        let start = calls::standing_orders(StandingOrders::of(account), self.max_pages());
         self.drive(credentials, start)
+    }
+
+    /// [`Bank::standing_orders`] for a list the user did not ask for: never
+    /// a challenge, as [`Bank::scheduled_transfers_without_tan`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Bank::scheduled_transfers_without_tan`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// # let mock = MockBank::new(Scenario::new());
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// let standing = bank.standing_orders_without_tan(&credentials, &account)?.into_value();
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn standing_orders_without_tan(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Result<Reply<Vec<Listed<StandingOrder>>>, Error> {
+        let start = calls::standing_orders(StandingOrders::of(account).without_tan(), self.max_pages());
+        plan::unattended(self.drive(credentials, start), SegmentId::from_static("HKCDB"))
     }
 
     /// The pending single direct debits of `account` in `scheme`, collected

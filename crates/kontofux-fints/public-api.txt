@@ -2997,8 +2997,10 @@ pub fn kontofux_fints::op::ScheduledTransfer::reference(&self) -> core::option::
 pub struct kontofux_fints::op::ScheduledTransfers
 impl kontofux_fints::op::ScheduledTransfers
 pub fn kontofux_fints::op::ScheduledTransfers::account(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::op::ScheduledTransfers::is_without_tan(&self) -> bool
 pub fn kontofux_fints::op::ScheduledTransfers::of(impl core::convert::Into<kontofux_fints::types::AccountRef>) -> Self
 pub fn kontofux_fints::op::ScheduledTransfers::touchdown(&self) -> core::option::Option<&kontofux_fints::types::Touchdown>
+pub fn kontofux_fints::op::ScheduledTransfers::without_tan(self) -> Self
 impl core::clone::Clone for kontofux_fints::op::ScheduledTransfers
 pub fn kontofux_fints::op::ScheduledTransfers::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints::op::ScheduledTransfers
@@ -3216,8 +3218,10 @@ impl core::marker::StructuralPartialEq for kontofux_fints::op::StandingOrderSche
 pub struct kontofux_fints::op::StandingOrders
 impl kontofux_fints::op::StandingOrders
 pub fn kontofux_fints::op::StandingOrders::account(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::op::StandingOrders::is_without_tan(&self) -> bool
 pub fn kontofux_fints::op::StandingOrders::of(impl core::convert::Into<kontofux_fints::types::AccountRef>) -> Self
 pub fn kontofux_fints::op::StandingOrders::touchdown(&self) -> core::option::Option<&kontofux_fints::types::Touchdown>
+pub fn kontofux_fints::op::StandingOrders::without_tan(self) -> Self
 impl core::clone::Clone for kontofux_fints::op::StandingOrders
 pub fn kontofux_fints::op::StandingOrders::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints::op::StandingOrders

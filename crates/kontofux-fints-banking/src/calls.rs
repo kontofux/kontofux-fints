@@ -35,19 +35,18 @@ pub(crate) fn instant_status(account: &Account, order_id: &OrderId) -> Result<St
     one(InstantStatus::of(account, order_id))
 }
 
-/// The pending scheduled transfers of `account` (`HKCSB`), each with what
-/// it pays.
-pub(crate) fn scheduled_transfers(account: &Account, max_pages: u32) -> Result<Start<ScheduledTransfers>, Error> {
-    List::start_with(ScheduledTransfers::of(account), max_pages, |items| {
-        items.into_iter().map(listed::scheduled_transfer).collect()
-    })
+/// The pending scheduled transfers `request` asks for (`HKCSB`), each with
+/// what it pays.
+pub(crate) fn scheduled_transfers(
+    request: ScheduledTransfers,
+    max_pages: u32,
+) -> Result<Start<ScheduledTransfers>, Error> {
+    List::start_with(request, max_pages, |items| items.into_iter().map(listed::scheduled_transfer).collect())
 }
 
-/// The standing orders of `account` (`HKCDB`), each with what it pays.
-pub(crate) fn standing_orders(account: &Account, max_pages: u32) -> Result<Start<StandingOrders>, Error> {
-    List::start_with(StandingOrders::of(account), max_pages, |items| {
-        items.into_iter().map(listed::standing_order).collect()
-    })
+/// The standing orders `request` asks for (`HKCDB`), each with what it pays.
+pub(crate) fn standing_orders(request: StandingOrders, max_pages: u32) -> Result<Start<StandingOrders>, Error> {
+    List::start_with(request, max_pages, |items| items.into_iter().map(listed::standing_order).collect())
 }
 
 /// The pending single direct debits of `account` in `scheme` collected in

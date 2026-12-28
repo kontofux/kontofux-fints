@@ -602,6 +602,35 @@ raw document) and what it pays (`payment()`: payee, IBAN, BIC, amount, purpose, 
 `Transfer` to change the order with. An order whose document cannot be read stays in the list with
 `problem()` and no payment.
 
+An application that reads these lists on its own, with every synchronisation for example, uses
+`standing_orders_without_tan` and `scheduled_transfers_without_tan`: they never return a challenge,
+so that no message and no approval nobody asked for reaches the user's phone.
+
+```rust
+// A list nobody asked for, as with a synchronisation in the background:
+// never a TAN, never a message on the user's phone.
+match bank.standing_orders_without_tan(&credentials, &account) {
+    Ok(reply) => ui.show(&format!("{} standing orders", reply.value().len())),
+    // Only with a TAN or an approval: `standing_orders`, when the user
+    // is there. What the application has of the list stays.
+    Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. })) => ui.show("standing orders: ask the user"),
+    // Not at this bank, or not for this account.
+    Err(Error::NotOffered(_)) => ui.show("no list of standing orders"),
+    Err(error) => return Err(error.into()),
+}
+```
+
+| Result | Meaning | Orders kept from before that are missing now |
+|---|---|---|
+| `Ok(reply)` | the whole list; `reply.feedback()` has the bank's codes | are gone; all of them only if the bank says that there are none (3010, `ReturnCode::NO_ENTRIES`) |
+| `Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. }))` | the bank gives the list only with a TAN or an approval: it was not asked, or answered 9075 and is not asked again by these calls | stay; ask with `standing_orders` or `scheduled_transfers` |
+| `Err(Error::NotOffered(_))` | the bank does not offer the list, or not for this account | stay |
+| `Err(Error::Incomplete(_))` | what could be read is inside (`into_partial`) | stay |
+| any other error | nothing of the list; `dialog()` and `remedy()` say how to go on | stay |
+
+`HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too: a bank that would have given the list
+without a TAN is not asked either, until the application calls the ordinary list with the user there.
+
 A held order the application knows by its id (from the receipt, `OrderReceipt::order_id`) needs
 no listing: `PendingTransfer::from_order_id(account, id)` and `StandingOrder::from_order_id(account,
 id, schedule)` are changed like listed ones, and deleted where the bank does not ask for the

@@ -17,11 +17,11 @@ use std::fmt;
 use kontofux_fints::error::{
     DialogFate, DialogGone, NotOffered, ProtocolError, Refusal, Remedy, SetupRequired, TanRefusal,
 };
-use kontofux_fints::feedback::{Rejection, Reply};
+use kontofux_fints::feedback::{Rejection, Reply, ReturnCode};
 use kontofux_fints::limits::LimitExceeded;
 use kontofux_fints::outcome::{InDoubt, Unsettled};
 use kontofux_fints::state::{SetupError, StateError};
-use kontofux_fints::types::Date;
+use kontofux_fints::types::{Date, SegmentId};
 use kontofux_fints_formats::{ReadError, WriteError};
 
 pub use self::field::{Field, FieldError, FieldProblem};
@@ -229,6 +229,24 @@ impl std::error::Error for Error {
             Self::Document(error) => Some(error),
             Self::Other(error) => std::error::Error::source(error),
             _ => None,
+        }
+    }
+}
+
+impl Error {
+    /// The error of a request that must not need a TAN (`without_tan`) for
+    /// `segment`: a refusal because the bank wants one after all (9075
+    /// although `HIPINS` exempts the request) is the same
+    /// [`NotOffered::AuthenticationRequired`] as one before sending. A
+    /// refusal that ended the dialog stays what it is: it says so.
+    pub(crate) fn or_needs_tan(self, segment: SegmentId) -> Self {
+        match &self {
+            Self::Rejected(refused)
+                if !refused.dialog_ended() && refused.feedback().contains(ReturnCode::SCA_MISSING) =>
+            {
+                Self::NotOffered(NotOffered::AuthenticationRequired { segment })
+            }
+            _ => self,
         }
     }
 }

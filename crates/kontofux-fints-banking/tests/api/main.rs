@@ -55,3 +55,4 @@ mod summary;
 mod transactions;
 mod transfer;
 mod trusted;
+mod unattended;

@@ -42,7 +42,8 @@ pub enum NotOffered {
     /// transaction not sent; run it in the ordinary dialog (`open`, which
     /// answers the login's challenge, then `execute`). Or a request that
     /// must not need the user would need `HKTAN`
-    /// ([`PendingTransactions::without_tan`](crate::op::PendingTransactions::without_tan)):
+    /// ([`PendingTransactions::without_tan`](crate::op::PendingTransactions::without_tan)
+    /// and the switch of the same name of other lists):
     /// nothing was sent; without that restriction the bank may ask for a
     /// TAN.
     AuthenticationRequired {

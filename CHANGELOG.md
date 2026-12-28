@@ -46,6 +46,11 @@ Nothing has been released yet. The first release will contain:
   `Transactions::pending_is_complete` says whether they are all,
   `Transactions::pending_list` why not, and `pending_transactions` asks for
   the list alone.
+  Standing orders and scheduled transfers can be read without the user:
+  `standing_orders_without_tan` and `scheduled_transfers_without_tan` never
+  return a challenge, and a bank that wants a TAN for the list is
+  `NotOffered::AuthenticationRequired` (`without_tan` on `StandingOrders` and
+  `ScheduledTransfers` in the protocol library).
   Transfers between the user's own accounts at a bank ("SEPA-Übertrag",
   often without a TAN): `recipient_accounts` lists the accounts the bank
   accepts, `prepare_internal_transfer` prepares a transfer to one of them,

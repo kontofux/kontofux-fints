@@ -77,9 +77,9 @@ impl Scenario {
 
     /// The bank lists at most `entries` entries of `transaction` per answer
     /// and continues with a touchdown point (default: all at once) [Formals
-    /// B.6.3]. For the recipient accounts (`HKCUB`), the
-    /// returnable debits (`HKDSB`), the trusted payees (`HKPWB`) and the
-    /// exemption orders (`HKFRD`).
+    /// B.6.3]. For the scheduled transfers (`HKCSB`), the recipient accounts
+    /// (`HKCUB`), the returnable debits (`HKDSB`), the trusted payees
+    /// (`HKPWB`) and the exemption orders (`HKFRD`).
     #[must_use]
     pub fn entries_per_page(mut self, transaction: Transaction, entries: usize) -> Self {
         self.per_page.retain(|(listed, _)| *listed != transaction);

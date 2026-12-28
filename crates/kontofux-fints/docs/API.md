@@ -240,11 +240,11 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | electronic statements + acknowledgement | `statement_documents(account) -> Documents`; then `acknowledge_documents(&documents)` after the application stored them. Unacknowledged documents are delivered again by the bank: safe |
 | single / instant transfer | `prepare_transfer(account, &transfer, speed)` → `submit` |
 | transfer between the user's own accounts | `recipient_accounts(account)` (HKCUB), `prepare_internal_transfer(account, &transfer)` → `submit` (HKCUM), which sends it only to an account the bank listed in the same dialog (§3.7); `Service::InternalTransfer` |
-| scheduled transfer | `prepare_scheduled_transfer(account, &transfer, date)` checked against lead days; `scheduled_transfers(account)` (each a `Listed` with what it pays), `prepare_change_scheduled`, `prepare_delete_scheduled(&order, reference)` → `submit` (HKCSE, HKCSB, HKCSA, HKCSL) |
+| scheduled transfer | `prepare_scheduled_transfer(account, &transfer, date)` checked against lead days; `scheduled_transfers(account)` (each a `Listed` with what it pays), `scheduled_transfers_without_tan(account)` (never a challenge, §3.7), `prepare_change_scheduled`, `prepare_delete_scheduled(&order, reference)` → `submit` (HKCSE, HKCSB, HKCSA, HKCSL) |
 | batch transfer | `prepare_batch(account, &[Transfer], BatchOptions)` → `submit` |
 | VoP | `submit` may return `Step::Challenge(Payee)`; the mandatory notice text is on the challenge |
 | instant payment status | `instant_status(&receipt)` (HKIPS); `OrderReceipt::status()` says final or pending |
-| standing orders | `standing_orders(account)` (each a `Listed`), `prepare_standing_order(account, &transfer, Schedule)`, `prepare_change_standing_order(&standing, &transfer, schedule, Effective)`, `prepare_suspend_standing_order`, `prepare_delete_standing_order(&standing, Effective, reference)` → `submit` |
+| standing orders | `standing_orders(account)` (each a `Listed`), `standing_orders_without_tan(account)` (never a challenge, §3.7), `prepare_standing_order(account, &transfer, Schedule)`, `prepare_change_standing_order(&standing, &transfer, schedule, Effective)`, `prepare_suspend_standing_order`, `prepare_delete_standing_order(&standing, Effective, reference)` → `submit` |
 | direct debits | `prepare_debit`, `prepare_debits`; `scheduled_debits(account, Period)`, `debit_batches(account, Period)` (date filter), `cancel_debit(&debit)`, `cancel_debit_batch(&batch)` |
 | returning a debit as its payer | `returnable_debits(account, Period)` (HKDSB), `prepare_debit_return(&debit, reason, reference)` → `submit` (HKDSW); `Capabilities::debit_returns() -> DebitReturns { order_data_required, price, period_allowed, retention_days }`; `Service::ReturnableDebits`, `Service::DebitReturn` |
 | trusted payees ("PSD2 Whitelist") | `trusted_payees(account)` (HKPWB), `prepare_add_trusted_payee(account, &details, reference)`, `prepare_change_trusted_payee(account, &entry, &details, reference)`, `prepare_remove_trusted_payee(account, &entry, reference)` → `submit` (HKPWE, HKPWA, HKPWL); `Capabilities::trusted_payee_changes() -> TrustedPayeeChanges { entry_name, name, account }`; `Service::{TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee}` |
@@ -457,6 +457,14 @@ The facade follows §3.1–§3.6 with these decisions:
   an application would keep what is gone for ever. A list that was lost, cannot be read or broke off
   after a page is `Failed`, and so is a refusal that ended the dialog, is about the login (also 9030,
   9040) or is for maintenance (9997) or technical reasons (9999).
+- **Lists the user did not ask for** (`standing_orders_without_tan`, `scheduled_transfers_without_tan`)
+  are calls of their own that return `Result<Reply<Vec<Listed<_>>>, Error>`, not a `Step`: there is no
+  challenge to handle, and today's calls stay as they are. A list the bank gives only with a TAN is
+  `NotOffered::AuthenticationRequired` both ways, refused before sending (`HIPINS`, or learned) and
+  after a 9075 although `HIPINS` exempts it, so that an application has one case to handle. A 9075 that
+  ended the dialog stays `Error::Rejected`, because the application has to log in again. In the
+  protocol library the switch is `without_tan()` on `StandingOrders` and `ScheduledTransfers`, as on
+  `PendingTransactions` and `RecipientAccounts`.
 - **Internal transfers** ("SEPA-Übertrag" [Messages C.10.2.8.2]) take the same `Transfer` as every other
   transfer (`Transfer::to_recipient` fills it from the bank's list) and a call of their own, because
   the bank decides the kind, not the application: `prepare_transfer` never turns into one, nor back.

@@ -10,8 +10,7 @@
 //! could make the bank ask for a TAN, because the only challenge of a
 //! submission is the order's.
 
-use kontofux_fints::error::NotOffered;
-use kontofux_fints::feedback::{Diagnostic, FeedbackSet, Reply, ReturnCode};
+use kontofux_fints::feedback::{Diagnostic, Reply};
 use kontofux_fints::op::{InternalTransfer, OrderReceipt, RecipientAccount, RecipientAccounts};
 use kontofux_fints::sca::Step;
 use kontofux_fints::state::Account;
@@ -178,8 +177,13 @@ impl Steps<InternalTransfer> for Submission {
         outcome: Outcome<Vec<RecipientAccount>, RecipientAccounts>,
     ) -> Result<Turn<InternalTransfer>, Error> {
         let (transfer, payee, mut pages) = self.asking.take().ok_or(Error::Busy)?;
-        // A request `without_tan` never returns a challenge.
-        let Step::Done(reply) = outcome.map_err(needs_tan)? else { return Err(Error::Busy) };
+        // A request `without_tan` never returns a challenge; a bank that
+        // wants a TAN for the list leaves it to the application to read it.
+        let Step::Done(reply) =
+            outcome.map_err(|error| Error::from(error).or_needs_tan(SegmentId::from_static("HKCUB")))?
+        else {
+            return Err(Error::Busy);
+        };
         let take = |recipients: &mut Vec<RecipientAccount>, page: Vec<RecipientAccount>| {
             recipients.extend(page);
             Ok(())
@@ -191,18 +195,6 @@ impl Steps<InternalTransfer> for Submission {
         let (listed, said) = pages.finish();
         Known::of(&listed, said.diagnostics()).check(&payee)?;
         Ok(Turn::Call(Call::Execute(transfer)))
-    }
-}
-
-/// The error of a list the bank gives only with strong authentication: the
-/// same whether its `HIPINS` says so, which refuses the list before it is
-/// sent, or its answer (9075) although `HIPINS` exempts the list. Either way
-/// the application has to read the list itself.
-fn needs_tan(error: kontofux_fints::Error) -> Error {
-    let demanded = |feedback: &FeedbackSet| feedback.contains(ReturnCode::SCA_MISSING);
-    match error.feedback().is_some_and(demanded) {
-        true => Error::NotOffered(NotOffered::AuthenticationRequired { segment: SegmentId::from_static("HKCUB") }),
-        false => error.into(),
     }
 }
 

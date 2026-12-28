@@ -16,6 +16,7 @@ use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{Login, Operation, PendingTransactions, RecipientAccounts, Synchronize, TanMedia};
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::sca::{Challenge, Resume, Step};
+use kontofux_fints::types::SegmentId;
 
 pub(crate) use self::facade::{Facade, SharedClock};
 pub(crate) use self::single::Single;
@@ -287,8 +288,19 @@ fn complete<O: Request>(plan: &dyn Steps<O>, reply: Reply<O::Value>) -> Result<R
     }
 }
 
-/// The value of a call that never hands out a challenge (its plan answers
-/// every one itself).
+/// The value of a call whose requests are all `without_tan`: never a
+/// challenge. A bank that wants strong authentication for `segment` is
+/// [`NotOffered::AuthenticationRequired`], whether its `HIPINS` says so or
+/// its answer ([`Error::or_needs_tan`]).
+pub(crate) fn unattended<V, O: Operation>(
+    step: Result<Step<Reply<V>, O>, Error>,
+    segment: SegmentId,
+) -> Result<Reply<V>, Error> {
+    settled(step).map_err(|error| error.or_needs_tan(segment))
+}
+
+/// The value of a call that never hands out a challenge: its plan answers
+/// every one itself, or its requests cannot get one.
 pub(crate) fn settled<V, O: Operation>(step: Result<Step<Reply<V>, O>, Error>) -> Result<Reply<V>, Error> {
     match step? {
         Step::Done(reply) => Ok(reply),
