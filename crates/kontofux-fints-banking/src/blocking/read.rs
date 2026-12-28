@@ -10,7 +10,7 @@ use kontofux_fints::op::{
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
-use kontofux_fints::types::OrderId;
+use kontofux_fints::types::{OrderId, SegmentId};
 
 use super::{Bank, Stepped};
 use crate::depot::{self as securities, DepotActivity, Holdings};
@@ -569,6 +569,55 @@ impl<T: Transport, S: Store> Bank<T, S> {
         account: &Account,
         order_id: &OrderId,
     ) -> Stepped<InstantPaymentStatus, InstantStatus> {
-        self.drive(credentials, calls::instant_status(account, order_id))
+        self.drive(credentials, calls::instant_status(InstantStatus::of(account, order_id)))
+    }
+
+    /// [`Bank::instant_status`] for a query the user did not ask for, as
+    /// with a synchronisation in the background: never a challenge, so that
+    /// no message and no approval reaches the user's phone.
+    ///
+    /// Where the bank's `HIPINS` demands a TAN for the query nothing is
+    /// sent, even if this bank would have waived it. A bank that demands one
+    /// against its `HIPINS` (9075) is not asked again with one, and from
+    /// then on not at all by this call. The status stays unknown then: ask
+    /// with [`Bank::instant_status`] when the user is there.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotOffered`] with
+    /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired):
+    /// the bank tells the status only with a TAN or an approval; the dialog
+    /// is as before. With another [`NotOffered`](crate::NotOffered): the
+    /// bank does not offer the query, or not for this account. Otherwise as
+    /// [`Bank::instant_status`]. An error says nothing about the payment.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::OrderId;
+    /// # let mock = MockBank::new(Scenario::new());
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// # let order_id = OrderId::new("IPZ-1").expect("an id");
+    /// // `order_id` from the receipt of the instant transfer
+    /// if let Ok(reply) = bank.instant_status_without_tan(&credentials, &account, &order_id) {
+    ///     println!("{:?}", reply.value().status());
+    /// }
+    /// # Ok::<(), kontofux_fints_banking::Error>(())
+    /// ```
+    pub fn instant_status_without_tan(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        order_id: &OrderId,
+    ) -> Result<Reply<InstantPaymentStatus>, Error> {
+        let start = calls::instant_status(InstantStatus::of(account, order_id).without_tan());
+        plan::unattended(self.drive(credentials, start), SegmentId::from_static("HKIPS"))
     }
 }

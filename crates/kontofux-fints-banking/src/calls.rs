@@ -6,7 +6,6 @@ use kontofux_fints::op::{
     ScheduledDebits, ScheduledTransfers, StandingOrders, StatementOverview, TrustedPayees,
 };
 use kontofux_fints::state::Account;
-use kontofux_fints::types::OrderId;
 
 use crate::entries;
 use crate::error::Error;
@@ -30,9 +29,9 @@ pub(crate) fn statement_overview(account: &Account, max_pages: u32) -> Result<St
     List::start(StatementOverview::of(account), max_pages)
 }
 
-/// The status of the instant payment `order_id` from `account` (`HKIPS`).
-pub(crate) fn instant_status(account: &Account, order_id: &OrderId) -> Result<Start<InstantStatus>, Error> {
-    one(InstantStatus::of(account, order_id))
+/// The status of the instant payment `request` asks about (`HKIPS`).
+pub(crate) fn instant_status(request: InstantStatus) -> Result<Start<InstantStatus>, Error> {
+    one(request)
 }
 
 /// The pending scheduled transfers `request` asks for (`HKCSB`), each with

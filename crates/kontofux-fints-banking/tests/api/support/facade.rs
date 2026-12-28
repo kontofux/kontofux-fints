@@ -70,6 +70,12 @@ pub trait Facade {
         a: &Account,
         id: &OrderId,
     ) -> Stepped<InstantPaymentStatus, InstantStatus>;
+    fn instant_status_without_tan(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+        id: &OrderId,
+    ) -> Result<Reply<InstantPaymentStatus>, Error>;
     fn scheduled_transfers(
         &mut self,
         c: &Credentials,
@@ -347,6 +353,14 @@ macro_rules! facade {
                 id: &OrderId,
             ) -> Stepped<InstantPaymentStatus, InstantStatus> {
                 $run(self.instant_status(c, a, id))
+            }
+            fn instant_status_without_tan(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+                id: &OrderId,
+            ) -> Result<Reply<InstantPaymentStatus>, Error> {
+                $run(self.instant_status_without_tan(c, a, id))
             }
             fn scheduled_transfers(
                 &mut self,

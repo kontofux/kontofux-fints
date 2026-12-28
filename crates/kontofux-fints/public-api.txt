@@ -2544,8 +2544,10 @@ impl core::marker::StructuralPartialEq for kontofux_fints::op::InstantPaymentSta
 pub struct kontofux_fints::op::InstantStatus
 impl kontofux_fints::op::InstantStatus
 pub fn kontofux_fints::op::InstantStatus::account(&self) -> &kontofux_fints::types::AccountRef
+pub fn kontofux_fints::op::InstantStatus::is_without_tan(&self) -> bool
 pub fn kontofux_fints::op::InstantStatus::of(impl core::convert::Into<kontofux_fints::types::AccountRef>, &kontofux_fints::types::OrderId) -> Self
 pub fn kontofux_fints::op::InstantStatus::order_id(&self) -> &kontofux_fints::types::OrderId
+pub fn kontofux_fints::op::InstantStatus::without_tan(self) -> Self
 impl core::clone::Clone for kontofux_fints::op::InstantStatus
 pub fn kontofux_fints::op::InstantStatus::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints::op::InstantStatus

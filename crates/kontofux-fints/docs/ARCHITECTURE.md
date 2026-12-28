@@ -307,7 +307,7 @@ PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
 - A confirmation the bank asks for (securities, 3060) is a new order, not an engine step (§19.1).
 - **A read nobody waits for must not reach the user's phone.** Only a request with `HKTAN` can make
   the bank ask for a TAN or an approval. `PendingTransactions::without_tan` (`Plan::unattended`), also
-  on `RecipientAccounts`, `StandingOrders` and `ScheduledTransfers`, is
+  on `RecipientAccounts`, `StandingOrders`, `ScheduledTransfers` and `InstantStatus`, is
   refused before sending where it would carry one (`NotOffered::AuthenticationRequired`), and not
   repeated with one after a 9075 against `HIPINS` (§14.2), so it never returns a challenge.
 

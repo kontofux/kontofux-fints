@@ -9,7 +9,7 @@ use kontofux_fints::op::{
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
-use kontofux_fints::types::OrderId;
+use kontofux_fints::types::{OrderId, SegmentId};
 
 use super::{Bank, Stepped};
 use crate::depot::{self as securities, DepotActivity, Holdings};
@@ -196,6 +196,21 @@ impl<T: Transport, S: Store> Bank<T, S> {
         account: &Account,
         order_id: &OrderId,
     ) -> Stepped<InstantPaymentStatus, InstantStatus> {
-        self.drive(credentials, calls::instant_status(account, order_id)).await
+        self.drive(credentials, calls::instant_status(InstantStatus::of(account, order_id))).await
+    }
+
+    /// The async twin of [`blocking::Bank::instant_status_without_tan`](crate::blocking::Bank::instant_status_without_tan).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn instant_status_without_tan(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        order_id: &OrderId,
+    ) -> Result<Reply<InstantPaymentStatus>, Error> {
+        let start = calls::instant_status(InstantStatus::of(account, order_id).without_tan());
+        plan::unattended(self.drive(credentials, start).await, SegmentId::from_static("HKIPS"))
     }
 }

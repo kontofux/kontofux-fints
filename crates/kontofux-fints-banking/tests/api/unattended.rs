@@ -1,5 +1,6 @@
-//! The lists of held orders without the user (`standing_orders_without_tan`,
-//! `scheduled_transfers_without_tan`), as an application reads them with a
+//! The lists of held orders and the status of an instant payment without
+//! the user (`standing_orders_without_tan`,
+//! `scheduled_transfers_without_tan`, `instant_status_without_tan`), as an application reads them with a
 //! synchronisation in the background: no TAN and no approval is ever asked
 //! for, and the result says whether the bank wants one, does not offer the
 //! list, failed, or gave a part of it.
@@ -7,10 +8,11 @@
 use kontofux_fints::error::DialogFate;
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::types::SegmentId;
-use kontofux_fints_banking::ops::{PendingTransfer, StandingOrder, StandingOrderSchedule};
-use kontofux_fints_banking::{Account, Error, Gap, Listed, NotOffered, Reply, Step, Transfer};
+use kontofux_fints_banking::ops::{InstantPaymentStatus, PendingTransfer, StandingOrder, StandingOrderSchedule};
+use kontofux_fints_banking::{Account, Error, Gap, Listed, NotOffered, OrderId, Reply, Speed, Step, Transfer};
 use kontofux_fints_testkit::bank::{
-    At, Fault, MockAccount, MockBank, MockStandingOrder, MockTanMethod, Reshape, Sca, Scenario, Target, Transaction,
+    At, Fault, InstantOutcome, MockAccount, MockBank, MockStandingOrder, MockTanMethod, Reshape, Sca, Scenario, Target,
+    Transaction,
 };
 use kontofux_fints_testkit::fixtures;
 
@@ -35,6 +37,9 @@ both_facades!(
     orders_the_bank_says_are_not_all_are_incomplete,
     after_a_tan_the_codes_for_it_say_that_the_orders_are_not_all,
     harmless_warnings_and_a_continuation_leave_the_list_complete,
+    the_status_of_an_instant_payment_comes_without_the_user,
+    a_status_the_bank_guards_is_not_asked_for_with_a_tan,
+    a_refusal_of_the_status_that_ends_the_dialog_says_so,
 );
 
 /// How many orders one of the two lists has, read without the user.
@@ -412,5 +417,85 @@ fn harmless_warnings_and_a_continuation_leave_the_list_complete<F: Flavour>() {
 
             assert_eq!(*read(&mut bank, &account).unwrap().value(), 3);
         }
+    }
+}
+
+const STATUS: Transaction = Transaction::InstantStatus;
+
+/// As [`session`], with an instant payment the bank has not settled yet.
+fn instant<F: Flavour>(
+    scenario: Scenario,
+) -> (MockBank, F::Bank<kontofux_fints::store::MemoryStore>, Account, OrderId) {
+    let (mock, mut bank) = logged_in::<F>(scenario.instant_outcome(InstantOutcome::Pending { queries: 1 }));
+    let account = flow::first_account(&mut bank);
+    let transfer = Transfer::new("Stadtwerke", fixtures::iban(fixtures::PAYEE_IBAN), fixtures::euros(6_000));
+    let step = flow::transfer(&mut bank, &account, &transfer, Speed::Instant).unwrap();
+    let receipt = finish(&mut bank, step).unwrap();
+    let order_id = receipt.value().order_id().expect("the id of the payment").clone();
+    (mock, bank, account, order_id)
+}
+
+fn the_status_of_an_instant_payment_comes_without_the_user<F: Flavour>() {
+    let (mock, mut bank, account, order_id) = instant::<F>(Scenario::new());
+    let credentials = fixtures::credentials();
+
+    let first = bank.instant_status_without_tan(&credentials, &account, &order_id).unwrap();
+    let second = bank.instant_status_without_tan(&credentials, &account, &order_id).unwrap();
+
+    let is_final = |reply: &Reply<InstantPaymentStatus>| reply.value().status().map(|status| status.is_final());
+    assert_eq!((is_final(&first), is_final(&second)), (Some(false), Some(true)));
+    assert!(first.feedback().contains(ReturnCode::INSTANT_STATUS_OPEN), "what the bank said is kept");
+    assert_eq!((second.value().order_id(), mock.ledger().submissions(STATUS)), (&order_id, 2));
+}
+
+fn a_status_the_bank_guards_is_not_asked_for_with_a_tan<F: Flavour>() {
+    let needs_tan = |result: Result<Reply<InstantPaymentStatus>, Error>| {
+        assert_needs_tan(result.map(|reply| reply.map(|_| 0)), "HKIPS")
+    };
+    let announced = || Scenario::new().sca(STATUS, Sca::Required);
+    let unannounced = || announced().hipins_without_tan(STATUS);
+    let app = || MockTanMethod::decoupled(fixtures::decoupled_method(), "App").approve_after_polls(1);
+    let banks = [
+        (announced(), 0),
+        (Scenario::new().sca(STATUS, Sca::Exempt), 0),
+        (unannounced(), 1),
+        (announced().tan_method(app()), 0),
+        (unannounced().tan_method(app()), 1),
+    ];
+    for (scenario, asked) in banks {
+        let (mock, mut bank, account, order_id) = instant::<F>(scenario);
+        let credentials = fixtures::credentials();
+        let authorised = mock.ledger().sent("HKTAN").len();
+
+        // The second time the bank's 9075 is known.
+        needs_tan(bank.instant_status_without_tan(&credentials, &account, &order_id));
+        needs_tan(bank.instant_status_without_tan(&credentials, &account, &order_id));
+
+        assert_eq!(mock.ledger().submissions(STATUS), asked);
+        assert_eq!(mock.ledger().sent("HKTAN").len(), authorised, "nothing the bank could ask the user with");
+        assert!(bank.is_logged_in());
+        // The same dialog, with the user there.
+        let step = bank.instant_status(&credentials, &account, &order_id);
+        let (reply, _) = finish_counting(&mut bank, step);
+        assert_eq!(reply.value().order_id(), &order_id);
+    }
+}
+
+fn a_refusal_of_the_status_that_ends_the_dialog_says_so<F: Flavour>() {
+    let banks = [
+        Scenario::new().fault(At::Transaction(STATUS), Fault::Refused(ReturnCode::SCA_MISSING)),
+        Scenario::new()
+            .sca(STATUS, Sca::Required)
+            .hipins_without_tan(STATUS)
+            .reshape(At::Transaction(STATUS), [Reshape::add(Target::Message, code(9800))]),
+    ];
+    for scenario in banks {
+        let (_mock, mut bank, account, order_id) = instant::<F>(scenario);
+
+        let error = bank.instant_status_without_tan(&fixtures::credentials(), &account, &order_id).unwrap_err();
+
+        assert!(!matches!(error, Error::NotOffered(_)), "{error:?}");
+        assert!(error.feedback().is_some_and(|said| said.contains(ReturnCode::SCA_MISSING)), "{error:?}");
+        assert_eq!((error.dialog(), bank.is_logged_in()), (DialogFate::Closed, false));
     }
 }

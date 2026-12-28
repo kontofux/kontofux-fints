@@ -631,6 +631,11 @@ match bank.standing_orders_without_tan(&credentials, &account) {
 `HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too: a bank that would have given the list
 without a TAN is not asked either, until the application calls the ordinary list with the user there.
 
+`instant_status_without_tan` asks in the same way, never with a challenge, where an instant payment
+stands: for an application that asks again in a later synchronisation. An error of it, also
+`NotOffered::AuthenticationRequired`, says nothing about the payment: keep the status as it was, and
+offer `instant_status` when the user is there.
+
 A held order the application knows by its id (from the receipt, `OrderReceipt::order_id`) needs
 no listing: `PendingTransfer::from_order_id(account, id)` and `StandingOrder::from_order_id(account,
 id, schedule)` are changed like listed ones, and deleted where the bank does not ask for the
