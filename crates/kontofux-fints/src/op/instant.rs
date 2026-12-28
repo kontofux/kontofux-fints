@@ -71,6 +71,7 @@ impl PaymentStatus {
 pub struct InstantStatus {
     account: AccountRef,
     order_id: OrderId,
+    without_tan: bool,
 }
 
 impl InstantStatus {
@@ -98,7 +99,21 @@ impl InstantStatus {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn of(account: impl Into<AccountRef>, order_id: &OrderId) -> Self {
-        Self { account: account.into(), order_id: order_id.clone() }
+        Self { account: account.into(), order_id: order_id.clone(), without_tan: false }
+    }
+
+    /// The request must not make the bank ask the user for a TAN or an
+    /// approval, as
+    /// [`PendingTransactions::without_tan`](crate::op::PendingTransactions::without_tan):
+    /// for a query the user did not ask for. Refused before sending
+    /// ([`NotOffered::AuthenticationRequired`](crate::error::NotOffered::AuthenticationRequired))
+    /// where it would carry `HKTAN`; an [`Error::Rejected`] with 9075, not
+    /// sent again, where the bank demands one against its `HIPINS`; never a
+    /// challenge.
+    #[must_use]
+    pub fn without_tan(mut self) -> Self {
+        self.without_tan = true;
+        self
     }
 
     /// The account debited.
@@ -109,6 +124,12 @@ impl InstantStatus {
     /// The bank's order id ("Auftragsidentifikation").
     pub fn order_id(&self) -> &OrderId {
         &self.order_id
+    }
+
+    /// Whether the request must not need a TAN
+    /// ([`InstantStatus::without_tan`]).
+    pub fn is_without_tan(&self) -> bool {
+        self.without_tan
     }
 }
 
@@ -129,7 +150,7 @@ impl Operation for InstantStatus {
         let order_id = WireOrderId::new(self.order_id.as_str())
             .map_err(|_| Error::Invalid(EncodeError::Invalid { field: "order_id" }))?;
         let segment = HkipsV1 { account: kti(&self.account, cx)?, formats: SupportedPainMessages(formats), order_id };
-        Ok(Plan::new(Hkips::ID).segment(segment))
+        Ok(Plan::new(Hkips::ID).segment(segment).unattended(self.without_tan))
     }
 
     /// `HIIPS`: order id, state and, if the bank sends it, the payment.

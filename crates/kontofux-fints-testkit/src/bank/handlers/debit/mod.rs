@@ -34,6 +34,7 @@ use crate::bank::transaction::Transaction;
 mod cancel;
 mod list;
 mod modify;
+pub(super) mod returned;
 mod submit;
 
 /// A direct debit transaction, CORE and B2B alike: `b2b` says which

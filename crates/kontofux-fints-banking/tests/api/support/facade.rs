@@ -6,19 +6,22 @@
 //! `block_on`. Nothing here adds behaviour.
 
 use kontofux_fints_banking::ops::{
-    Accounts, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit, ChangePin,
-    CreateStandingOrder, CreditTransfer, DebitBatches, DebitScheme, DeleteScheduledTransfer, DeleteStandingOrder,
-    DepotStatement, DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, InstantPaymentStatus,
-    InstantStatus, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation, PendingTransactions,
-    PendingTransfer, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers,
-    SecuritiesOrderState, SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement,
-    StatementOverview, StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia,
+    Accounts, AddTrustedPayee, Balance, Balances, BatchDirectDebit, BatchTransfer, CancelDebitBatch, CancelDirectDebit,
+    ChangeExemptionOrder, ChangePin, ChangeTrustedPayee, CreateExemptionOrder, CreateStandingOrder, CreditTransfer,
+    DebitBatches, DebitScheme, DeleteExemptionOrder, DeleteScheduledTransfer, DeleteStandingOrder, DepotStatement,
+    DepotTransactions, DirectDebit as DebitOrder, ElectronicStatements, ExemptionOrders, InstantPaymentStatus,
+    InstantStatus, InternalTransfer, LockPin, Login, ModifyScheduledTransfer, ModifyStandingOrder, Operation,
+    PendingTransactions, PendingTransfer, RecipientAccounts, RemoveTrustedPayee, ReturnDirectDebit, ReturnableDebits,
+    ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState,
+    SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
+    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia, TrustedPayees,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
-    Documents, Effective, Error, Holdings, Intent, IntentId, Listed, OrderId, OrderReceipt, OrderRef, Period, Pin,
-    PreparedOrder, Reply, Request, Resume, Speed, Step, SyncSummary, TanMedium, TanMethod, TanMethodId, Transactions,
-    Transfer,
+    Documents, Effective, Error, ExemptionOrder, ExemptionOrderDetails, Holdings, Intent, IntentId, Listed, OrderId,
+    OrderReceipt, OrderRef, Period, Pin, PreparedOrder, RecipientAccount, Reply, Request, Resume, ReturnReason,
+    ReturnableDebit, Speed, Step, SyncSummary, TanMedium, TanMethod, TanMethodId, Transactions, Transfer, TrustedPayee,
+    TrustedPayeeDetails,
 };
 use kontofux_fints_testkit::executor::block_on;
 
@@ -35,6 +38,8 @@ pub trait Facade {
     fn lock_pin(&mut self, c: &Credentials) -> Stepped<(), LockPin>;
     fn accounts(&mut self, c: &Credentials) -> Stepped<Vec<Account>, Accounts>;
     fn balance(&mut self, c: &Credentials, account: &Account) -> Stepped<Balances, Balance>;
+    fn recipient_accounts(&mut self, c: &Credentials, a: &Account)
+    -> Stepped<Vec<RecipientAccount>, RecipientAccounts>;
     fn transactions(&mut self, c: &Credentials, account: &Account, period: Period) -> Stepped<Transactions, Statement>;
     fn transactions_with_pending(
         &mut self,
@@ -65,12 +70,28 @@ pub trait Facade {
         a: &Account,
         id: &OrderId,
     ) -> Stepped<InstantPaymentStatus, InstantStatus>;
+    fn instant_status_without_tan(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+        id: &OrderId,
+    ) -> Result<Reply<InstantPaymentStatus>, Error>;
     fn scheduled_transfers(
         &mut self,
         c: &Credentials,
         a: &Account,
     ) -> Stepped<Vec<Listed<PendingTransfer>>, ScheduledTransfers>;
+    fn scheduled_transfers_without_tan(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+    ) -> Result<Reply<Vec<Listed<PendingTransfer>>>, Error>;
     fn standing_orders(&mut self, c: &Credentials, a: &Account) -> Stepped<Vec<Listed<StandingOrder>>, StandingOrders>;
+    fn standing_orders_without_tan(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+    ) -> Result<Reply<Vec<Listed<StandingOrder>>>, Error>;
     fn scheduled_debits(
         &mut self,
         c: &Credentials,
@@ -91,8 +112,66 @@ pub trait Facade {
         c: &Credentials,
         b: &ScheduledDebitBatch,
     ) -> Stepped<OrderReceipt, CancelDebitBatch>;
+    fn returnable_debits(
+        &mut self,
+        c: &Credentials,
+        a: &Account,
+        p: Period,
+    ) -> Stepped<Vec<ReturnableDebit>, ReturnableDebits>;
+    fn prepare_debit_return(
+        &mut self,
+        d: &ReturnableDebit,
+        why: Option<ReturnReason>,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ReturnDirectDebit>, Error>;
+    fn trusted_payees(&mut self, c: &Credentials, a: &Account) -> Stepped<Vec<TrustedPayee>, TrustedPayees>;
+    fn prepare_add_trusted_payee(
+        &mut self,
+        a: &Account,
+        d: &TrustedPayeeDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<AddTrustedPayee>, Error>;
+    fn prepare_change_trusted_payee(
+        &mut self,
+        a: &Account,
+        e: &TrustedPayee,
+        d: &TrustedPayeeDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ChangeTrustedPayee>, Error>;
+    fn prepare_remove_trusted_payee(
+        &mut self,
+        a: &Account,
+        e: &TrustedPayee,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error>;
+    fn exemption_orders(&mut self, c: &Credentials, years: &[u16]) -> Stepped<Vec<ExemptionOrder>, ExemptionOrders>;
+    fn prepare_exemption_order(
+        &mut self,
+        a: &Account,
+        d: &ExemptionOrderDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<CreateExemptionOrder>, Error>;
+    fn prepare_change_exemption_order(
+        &mut self,
+        a: &Account,
+        o: &ExemptionOrder,
+        d: &ExemptionOrderDetails,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<ChangeExemptionOrder>, Error>;
+    fn prepare_delete_exemption_order(
+        &mut self,
+        a: &Account,
+        o: &ExemptionOrder,
+        partner: bool,
+        r: Option<OrderRef>,
+    ) -> Result<PreparedOrder<DeleteExemptionOrder>, Error>;
     fn prepare_transfer(&mut self, a: &Account, t: &Transfer, s: Speed)
     -> Result<PreparedOrder<CreditTransfer>, Error>;
+    fn prepare_internal_transfer(
+        &mut self,
+        a: &Account,
+        t: &Transfer,
+    ) -> Result<PreparedOrder<InternalTransfer>, Error>;
     fn prepare_scheduled_transfer(
         &mut self,
         a: &Account,
@@ -207,6 +286,13 @@ macro_rules! facade {
             fn balance(&mut self, c: &Credentials, account: &Account) -> Stepped<Balances, Balance> {
                 $run(self.balance(c, account))
             }
+            fn recipient_accounts(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Stepped<Vec<RecipientAccount>, RecipientAccounts> {
+                $run(self.recipient_accounts(c, a))
+            }
             fn transactions(&mut self, c: &Credentials, a: &Account, p: Period) -> Stepped<Transactions, Statement> {
                 $run(self.transactions(c, a, p))
             }
@@ -268,6 +354,14 @@ macro_rules! facade {
             ) -> Stepped<InstantPaymentStatus, InstantStatus> {
                 $run(self.instant_status(c, a, id))
             }
+            fn instant_status_without_tan(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+                id: &OrderId,
+            ) -> Result<Reply<InstantPaymentStatus>, Error> {
+                $run(self.instant_status_without_tan(c, a, id))
+            }
             fn scheduled_transfers(
                 &mut self,
                 c: &Credentials,
@@ -281,6 +375,20 @@ macro_rules! facade {
                 a: &Account,
             ) -> Stepped<Vec<Listed<StandingOrder>>, StandingOrders> {
                 $run(self.standing_orders(c, a))
+            }
+            fn scheduled_transfers_without_tan(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Result<Reply<Vec<Listed<PendingTransfer>>>, Error> {
+                $run(self.scheduled_transfers_without_tan(c, a))
+            }
+            fn standing_orders_without_tan(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+            ) -> Result<Reply<Vec<Listed<StandingOrder>>>, Error> {
+                $run(self.standing_orders_without_tan(c, a))
             }
             fn scheduled_debits(
                 &mut self,
@@ -314,6 +422,83 @@ macro_rules! facade {
             ) -> Stepped<OrderReceipt, CancelDebitBatch> {
                 $run(self.cancel_debit_batch(c, b))
             }
+            fn returnable_debits(
+                &mut self,
+                c: &Credentials,
+                a: &Account,
+                p: Period,
+            ) -> Stepped<Vec<ReturnableDebit>, ReturnableDebits> {
+                $run(self.returnable_debits(c, a, p))
+            }
+            fn prepare_debit_return(
+                &mut self,
+                d: &ReturnableDebit,
+                why: Option<ReturnReason>,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<ReturnDirectDebit>, Error> {
+                self.prepare_debit_return(d, why, r)
+            }
+            fn trusted_payees(&mut self, c: &Credentials, a: &Account) -> Stepped<Vec<TrustedPayee>, TrustedPayees> {
+                $run(self.trusted_payees(c, a))
+            }
+            fn prepare_add_trusted_payee(
+                &mut self,
+                a: &Account,
+                d: &TrustedPayeeDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<AddTrustedPayee>, Error> {
+                self.prepare_add_trusted_payee(a, d, r)
+            }
+            fn prepare_change_trusted_payee(
+                &mut self,
+                a: &Account,
+                e: &TrustedPayee,
+                d: &TrustedPayeeDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<ChangeTrustedPayee>, Error> {
+                self.prepare_change_trusted_payee(a, e, d, r)
+            }
+            fn prepare_remove_trusted_payee(
+                &mut self,
+                a: &Account,
+                e: &TrustedPayee,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<RemoveTrustedPayee>, Error> {
+                self.prepare_remove_trusted_payee(a, e, r)
+            }
+            fn exemption_orders(
+                &mut self,
+                c: &Credentials,
+                years: &[u16],
+            ) -> Stepped<Vec<ExemptionOrder>, ExemptionOrders> {
+                $run(self.exemption_orders(c, years))
+            }
+            fn prepare_exemption_order(
+                &mut self,
+                a: &Account,
+                d: &ExemptionOrderDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<CreateExemptionOrder>, Error> {
+                self.prepare_exemption_order(a, d, r)
+            }
+            fn prepare_change_exemption_order(
+                &mut self,
+                a: &Account,
+                o: &ExemptionOrder,
+                d: &ExemptionOrderDetails,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<ChangeExemptionOrder>, Error> {
+                self.prepare_change_exemption_order(a, o, d, r)
+            }
+            fn prepare_delete_exemption_order(
+                &mut self,
+                a: &Account,
+                o: &ExemptionOrder,
+                partner: bool,
+                r: Option<OrderRef>,
+            ) -> Result<PreparedOrder<DeleteExemptionOrder>, Error> {
+                self.prepare_delete_exemption_order(a, o, partner, r)
+            }
             fn prepare_transfer(
                 &mut self,
                 a: &Account,
@@ -321,6 +506,13 @@ macro_rules! facade {
                 s: Speed,
             ) -> Result<PreparedOrder<CreditTransfer>, Error> {
                 self.prepare_transfer(a, t, s)
+            }
+            fn prepare_internal_transfer(
+                &mut self,
+                a: &Account,
+                t: &Transfer,
+            ) -> Result<PreparedOrder<InternalTransfer>, Error> {
+                self.prepare_internal_transfer(a, t)
             }
             fn prepare_scheduled_transfer(
                 &mut self,

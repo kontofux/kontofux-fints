@@ -10,18 +10,22 @@
 use std::any::Any;
 
 use kontofux_fints::op::{
-    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DeleteScheduledTransfer, DeleteStandingOrder,
-    DirectDebit as DebitOrder, ModifyScheduledTransfer, ModifyStandingOrder, Payload, ScheduledTransfer,
-    StandingOrderSchedule, SuspendStandingOrder, Suspension,
+    AddTrustedPayee, BatchDirectDebit, BatchTransfer, ChangeExemptionOrder, ChangeTrustedPayee, CreateExemptionOrder,
+    CreateStandingOrder, CreditTransfer, DeleteExemptionOrder, DeleteScheduledTransfer, DeleteStandingOrder,
+    DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, Payload,
+    RemoveTrustedPayee, ReturnDirectDebit, ReturnReason, ReturnableDebit, ScheduledTransfer, StandingOrderSchedule,
+    SuspendStandingOrder, Suspension,
 };
 use kontofux_fints::state::StateError;
-use kontofux_fints::types::{AccountRef, Date, OrderId, OrderRef, SepaDescriptor, Time};
+use kontofux_fints::types::{AccountRef, Amount, Date, OrderId, OrderRef, SepaDescriptor, Time};
 
 use super::checks::DocumentId;
+use super::exemption::{self, ExemptionChange};
 use super::prepared::{Binding, FieldConversion};
 use super::summary::OrderSummary;
 use super::transfer::{BatchOptions, Speed, Transfer};
-use super::{DebitCollection, DirectDebit, credit, debit, held};
+use super::trusted::{self, TrustedOrder};
+use super::{DebitCollection, DirectDebit, credit, debit, held, returned};
 use crate::error::Error;
 
 /// A prepared order before it is written. No `Debug`: it holds the user's
@@ -48,6 +52,8 @@ pub(crate) struct Recipe {
 pub(crate) enum Inputs {
     /// `prepare_transfer`.
     Transfer(Transfer, Speed),
+    /// `prepare_internal_transfer`.
+    Internal(Transfer),
     /// `prepare_scheduled_transfer`.
     Scheduled(Transfer, Date),
     /// `prepare_change_scheduled`: the held transfer by its id.
@@ -75,6 +81,19 @@ pub(crate) enum Inputs {
     Debit(DebitCollection, DirectDebit),
     /// `prepare_debits`.
     Debits(DebitCollection, Vec<DirectDebit>),
+    /// `prepare_debit_return`, with the bank's price at that time.
+    ReturnDebit {
+        debit: Box<ReturnableDebit>,
+        reason: Option<ReturnReason>,
+        price: Option<Amount>,
+        reference: Option<OrderRef>,
+    },
+    /// `prepare_add_trusted_payee`, `prepare_change_trusted_payee`,
+    /// `prepare_remove_trusted_payee`.
+    Trusted { order: Box<TrustedOrder>, reference: Option<OrderRef> },
+    /// `prepare_exemption_order`, `prepare_change_exemption_order`,
+    /// `prepare_delete_exemption_order`.
+    Exemption { order: Box<ExemptionChange>, reference: Option<OrderRef> },
 }
 
 /// A held order as an order on it names it: the bank's id, and what the
@@ -91,6 +110,7 @@ pub(crate) struct HeldOrder {
 /// The operation of a written recipe, of whichever kind it is.
 pub(crate) enum AnyOrder {
     Credit(CreditTransfer),
+    Internal(InternalTransfer),
     Scheduled(ScheduledTransfer),
     ChangeScheduled(ModifyScheduledTransfer),
     Batch(BatchTransfer),
@@ -101,6 +121,13 @@ pub(crate) enum AnyOrder {
     DeleteScheduled(DeleteScheduledTransfer),
     DeleteStanding(DeleteStandingOrder),
     SuspendStanding(SuspendStandingOrder),
+    ReturnDebit(ReturnDirectDebit),
+    AddTrusted(AddTrustedPayee),
+    ChangeTrusted(ChangeTrustedPayee),
+    RemoveTrusted(RemoveTrustedPayee),
+    CreateExemption(CreateExemptionOrder),
+    ChangeExemption(ChangeExemptionOrder),
+    DeleteExemption(DeleteExemptionOrder),
 }
 
 impl AnyOrder {
@@ -108,6 +135,7 @@ impl AnyOrder {
     pub(crate) fn into<O: 'static>(self) -> Option<O> {
         let order: Box<dyn Any> = match self {
             Self::Credit(order) => Box::new(order),
+            Self::Internal(order) => Box::new(order),
             Self::Scheduled(order) => Box::new(order),
             Self::ChangeScheduled(order) => Box::new(order),
             Self::Batch(order) => Box::new(order),
@@ -118,6 +146,13 @@ impl AnyOrder {
             Self::DeleteScheduled(order) => Box::new(order),
             Self::DeleteStanding(order) => Box::new(order),
             Self::SuspendStanding(order) => Box::new(order),
+            Self::ReturnDebit(order) => Box::new(order),
+            Self::AddTrusted(order) => Box::new(order),
+            Self::ChangeTrusted(order) => Box::new(order),
+            Self::RemoveTrusted(order) => Box::new(order),
+            Self::CreateExemption(order) => Box::new(order),
+            Self::ChangeExemption(order) => Box::new(order),
+            Self::DeleteExemption(order) => Box::new(order),
         };
         order.downcast().ok().map(|order| *order)
     }
@@ -143,6 +178,7 @@ impl Recipe {
     pub(crate) fn write(&self) -> Result<Writing, Error> {
         match &self.inputs {
             Inputs::Transfer(transfer, speed) => credit::write_transfer(self, transfer, *speed),
+            Inputs::Internal(transfer) => credit::write_internal(self, transfer),
             Inputs::Scheduled(transfer, date) => credit::write_scheduled(self, transfer, *date),
             Inputs::ChangeScheduled { order_id, transfer, date } => {
                 credit::write_change_scheduled(self, order_id, transfer, *date)
@@ -161,6 +197,11 @@ impl Recipe {
             Inputs::SuspendStanding { held, suspension, reference } => {
                 held::write_suspend_standing(self, held, suspension, reference)
             }
+            Inputs::ReturnDebit { debit, reason, price, reference } => {
+                returned::write_return_debit(self, debit, (*reason, *price), reference)
+            }
+            Inputs::Trusted { order, reference } => trusted::write(self, order, reference),
+            Inputs::Exemption { order, reference } => exemption::write(self, order, reference),
         }
     }
 

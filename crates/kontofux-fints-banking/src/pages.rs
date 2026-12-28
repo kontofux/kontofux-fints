@@ -75,11 +75,14 @@ fn next<O: Paged>(cursor: &mut PageCursor<O>) -> Result<Option<O>, Error> {
     cursor.next_request().transpose().map_err(Error::from)
 }
 
+/// What makes the items of all pages into the call's value.
+type Finish<T, V> = Box<dyn FnOnce(Vec<T>) -> V + Send>;
+
 /// The plan of a listing: the items of all pages in one list, made into
 /// the call's value at the end.
 pub(crate) struct List<O: Paged + Request, T> {
     pages: Option<Pages<O, Vec<T>>>,
-    finish: fn(Vec<T>) -> O::Value,
+    finish: Option<Finish<T, O::Value>>,
 }
 
 impl<O, T> List<O, T>
@@ -108,9 +111,13 @@ where
     /// # Errors
     ///
     /// As [`List::start`].
-    pub(crate) fn start_with(request: O, max_pages: u32, finish: fn(Vec<T>) -> O::Value) -> Result<Start<O>, Error> {
+    pub(crate) fn start_with(
+        request: O,
+        max_pages: u32,
+        finish: impl FnOnce(Vec<T>) -> O::Value + Send + 'static,
+    ) -> Result<Start<O>, Error> {
         let (pages, first) = Pages::start(request, max_pages, Vec::new())?;
-        Ok(Start::new(Need::Open, Self { pages: Some(pages), finish }, Call::Execute(first)))
+        Ok(Start::new(Need::Open, Self { pages: Some(pages), finish: Some(Box::new(finish)) }, Call::Execute(first)))
     }
 }
 
@@ -129,7 +136,8 @@ where
             return Ok(Turn::Call(Call::Execute(next)));
         }
         let (items, said) = self.pages.take().ok_or(Error::Busy)?.finish();
-        Ok(Turn::Done(said.map(|()| (self.finish)(items))))
+        let finish = self.finish.take().ok_or(Error::Busy)?;
+        Ok(Turn::Done(said.map(|()| finish(items))))
     }
 }
 
@@ -176,8 +184,12 @@ macro_rules! listing {
 
 listing!(
     kontofux_fints::op::Accounts,
+    kontofux_fints::op::RecipientAccounts,
     kontofux_fints::op::StatementOverview,
     kontofux_fints::op::ScheduledDebits,
     kontofux_fints::op::DebitBatches,
+    kontofux_fints::op::ReturnableDebits,
+    kontofux_fints::op::TrustedPayees,
+    kontofux_fints::op::ExemptionOrders,
     kontofux_fints::op::SecuritiesOrders,
 );

@@ -14,7 +14,7 @@ use kontofux_fints::types::{
 };
 use kontofux_fints_formats::pain008::SequenceType;
 
-use super::{Reader, Writer, held, open, seal};
+use super::{Reader, Writer, exemption, held, open, returned, seal, trusted};
 use crate::orders::prepared::Binding;
 use crate::orders::recipe::{Inputs, Recipe};
 use crate::orders::transfer::{BatchOptions, Speed, Transfer};
@@ -47,28 +47,36 @@ pub(in crate::orders) fn decode(bytes: &[u8]) -> Result<Recipe, StateError> {
     let binding = Binding { access, bank: optional(&fields, 2, number)?, user: optional(&fields, 3, number)? };
     let time = valid(Timestamp::parse(fields.required_text(4)?))?;
     let nonce: [u8; 8] = fields.required(5)?.try_into().map_err(|_| StateError::Corrupt)?;
+    let account = read_account(fields.required(6)?)?;
     Ok(Recipe {
         binding,
         id: (time, nonce),
-        account: read_account(fields.required(6)?)?,
         holder: fields.required_text(7)?.to_owned(),
         descriptor: optional(&fields, 8, |text| valid(SepaDescriptor::new(text)))?,
-        inputs: read_inputs(fields.required(9)?)?,
+        inputs: read_inputs(fields.required(9)?, &account)?,
+        account,
     })
 }
 
-// Inputs: 1 kind (`transfer`, `scheduled`, `change-scheduled`, `batch`,
+// Inputs: 1 kind (`transfer`, `internal`, `scheduled`, `change-scheduled`, `batch`,
 // `standing`, `change-standing`, `debit`, `debits`, `delete-scheduled`,
-// `delete-standing`, `suspend-standing`), 2 transfer (repeated), 3 instant,
+// `delete-standing`, `suspend-standing`, `return-debit`, `add-trusted`,
+// `change-trusted`, `remove-trusted`, `create-exemption`,
+// `change-exemption`, `delete-exemption`), 2 transfer (repeated), 3 instant,
 // 4 date, 5 order id, 6 the held order's schedule, 7 schedule, 8 batch
 // options, 9 collection, 10 debit (repeated), 11 effective date,
 // 12 reference, 13 suspension, 14 the held order's document, 15 its
-// execution time.
+// execution time, 16 the details of a kind with a layout of its own
+// (`return-debit`, `add-trusted`, `change-trusted`, `remove-trusted`,
+// `create-exemption`, `change-exemption`, `delete-exemption`).
 
 fn inputs(out: &mut Writer, inputs: &Inputs) {
     match inputs {
         Inputs::Transfer(transfer, speed) => {
             out.text(1, "transfer").nested(2, |out| write_transfer(out, transfer)).flag(3, *speed == Speed::Instant);
+        }
+        Inputs::Internal(transfer) => {
+            out.text(1, "internal").nested(2, |out| write_transfer(out, transfer));
         }
         Inputs::Scheduled(transfer, date) => {
             out.text(1, "scheduled").nested(2, |out| write_transfer(out, transfer)).text(4, &date.to_string());
@@ -106,12 +114,27 @@ fn inputs(out: &mut Writer, inputs: &Inputs) {
         Inputs::DeleteScheduled { .. } | Inputs::DeleteStanding { .. } | Inputs::SuspendStanding { .. } => {
             held::write_inputs(out, inputs);
         }
+        Inputs::ReturnDebit { .. } => returned::write_inputs(out, inputs),
+        Inputs::Trusted { .. } => trusted::write_inputs(out, inputs),
+        Inputs::Exemption { .. } => exemption::write_inputs(out, inputs),
     }
 }
 
-fn read_inputs(bytes: &[u8]) -> Result<Inputs, StateError> {
-    let fields = Reader::read(bytes, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], &[2, 10])?;
+fn read_inputs(bytes: &[u8], account: &AccountRef) -> Result<Inputs, StateError> {
+    let fields = Reader::read(bytes, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], &[2, 10])?;
     let kind = fields.required_text(1)?;
+    if kind == "return-debit" {
+        return returned::read_inputs(&fields, account);
+    }
+    if matches!(kind, trusted::ADD | trusted::CHANGE | trusted::REMOVE) {
+        return trusted::read_inputs(kind, &fields);
+    }
+    if matches!(kind, exemption::CREATE | exemption::CHANGE | exemption::DELETE) {
+        return exemption::read_inputs(kind, &fields);
+    }
+    if fields.bytes(16).is_some() {
+        return Err(StateError::Corrupt);
+    }
     if matches!(kind, "batch" | "debits") {
         return read_batch(kind, &fields);
     }
@@ -133,6 +156,7 @@ fn read_inputs(bytes: &[u8]) -> Result<Inputs, StateError> {
             let speed = if fields.flag(3)? { Speed::Instant } else { Speed::Standard };
             Inputs::Transfer(transfer, speed)
         }
+        ("internal", Some(transfer), _) if unused(&[3, 4, 5, 6, 7, 8, 9, 10, 11]) => Inputs::Internal(transfer),
         ("scheduled", Some(transfer), _) if unused(&[3, 5, 6, 7, 8, 9, 10, 11]) => Inputs::Scheduled(transfer, date()?),
         ("change-scheduled", Some(transfer), _) if unused(&[3, 6, 7, 8, 9, 10, 11]) => {
             Inputs::ChangeScheduled { order_id: order_id()?, transfer, date: date()? }

@@ -602,6 +602,40 @@ raw document) and what it pays (`payment()`: payee, IBAN, BIC, amount, purpose, 
 `Transfer` to change the order with. An order whose document cannot be read stays in the list with
 `problem()` and no payment.
 
+An application that reads these lists on its own, with every synchronisation for example, uses
+`standing_orders_without_tan` and `scheduled_transfers_without_tan`: they never return a challenge,
+so that no message and no approval nobody asked for reaches the user's phone.
+
+```rust
+// A list nobody asked for, as with a synchronisation in the background:
+// never a TAN, never a message on the user's phone.
+match bank.standing_orders_without_tan(&credentials, &account) {
+    Ok(reply) => ui.show(&format!("{} standing orders", reply.value().len())),
+    // Only with a TAN or an approval: `standing_orders`, when the user
+    // is there. What the application has of the list stays.
+    Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. })) => ui.show("standing orders: ask the user"),
+    // Not at this bank, or not for this account.
+    Err(Error::NotOffered(_)) => ui.show("no list of standing orders"),
+    Err(error) => return Err(error.into()),
+}
+```
+
+| Result | Meaning | Orders kept from before that are missing now |
+|---|---|---|
+| `Ok(reply)` | the whole list; `reply.feedback()` has the bank's codes. Empty: the bank has none; most say so with 3010 (`ReturnCode::NO_ENTRIES`), some with a success code alone | are gone |
+| `Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. }))` | the bank gives the list only with a TAN or an approval: it was not asked, or answered 9075 and is not asked again by these calls | stay; ask with `standing_orders` or `scheduled_transfers` |
+| `Err(Error::NotOffered(_))` | the bank does not offer the list, or not for this account | stay |
+| `Err(Error::Incomplete(_))` | what could be read is inside (`into_partial`); `Gap::EntriesLeftOut` also counts orders in a segment version the library does not know, so "not understood" is never an empty list; `Gap::CutWithoutContinuation`: the bank has more than it sent | stay |
+| any other error | nothing of the list; `dialog()` and `remedy()` say how to go on. `Error::Rejected` also where the bank sent no order and neither 3010 nor a success code, only a warning (an approval is open): the dialog stays open | stay |
+
+`HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too: a bank that would have given the list
+without a TAN is not asked either, until the application calls the ordinary list with the user there.
+
+`instant_status_without_tan` asks in the same way, never with a challenge, where an instant payment
+stands: for an application that asks again in a later synchronisation. An error of it, also
+`NotOffered::AuthenticationRequired`, says nothing about the payment: keep the status as it was, and
+offer `instant_status` when the user is there.
+
 A held order the application knows by its id (from the receipt, `OrderReceipt::order_id`) needs
 no listing: `PendingTransfer::from_order_id(account, id)` and `StandingOrder::from_order_id(account,
 id, schedule)` are changed like listed ones, and deleted where the bank does not ask for the
@@ -622,6 +656,49 @@ answer at once, and an order whose request may have left is `Error::InDoubt`
 (`DoubtReason::Interrupted`), never "not sent". A token stays cancelled: set a new one before the
 next call (`logout` included).
 
+**Between the user's own accounts.** Many banks have a transaction of its own for transfers to the
+accounts they keep as recipients for an account ("SEPA-Übertrag", `HKCUB` and `HKCUM`
+[Messages C.10.2.8.2]), usually the user's own at the same bank, and often ask for no TAN with it.
+Whether the bank has it for the account, and what its parameters say about a TAN, is
+`capabilities().service(Service::InternalTransfer, Some(&account))`; where it is `NotOffered`, the
+same transfer is an ordinary one (`kontofux-fints-banking/examples/internal.rs`):
+
+```rust
+// The accounts the bank accepts, now: the list can change elsewhere.
+let mut step = bank.recipient_accounts(&credentials, &account)?;
+let recipients = loop {
+    match step {
+        Step::Done(reply) => break reply.into_value(),
+        Step::Challenge(challenge) => step = bank.resume(&credentials, ui.answer(challenge))?,
+    }
+};
+let savings = recipients.first().ok_or("the bank keeps no recipient for this account")?;
+let transfer = Transfer::to_recipient(savings, Amount::eur("200.00")?)?.purpose("Rücklage");
+
+// From here on an order like any other: shown, submitted, recorded.
+let order = bank.prepare_internal_transfer(&account, &transfer)?;
+let mut step = bank.submit(&credentials, order)?;
+```
+
+The bank wants its list fetched before a transfer, because it can change on other ways. So `submit`
+sends the transfer only if the bank named the payee's IBAN (and BIC, where the transfer has one) in
+this dialog: in the list the application read since `login`, or in one `submit` fetches first. An
+account that is not in it is `Error::Field` with `FieldProblem::NotListed`, nothing sent
+(`FieldProblem::ListIncomplete` where the list had entries that could not be read, so that the
+account may be one of them). An application that prepares an order in one process and submits it in
+another therefore need not hand the list over. A bank that gives the list only with a TAN is the
+exception: `capabilities().segment_tan_need(..)` for the segment `HKCUB` says so beforehand
+(`Service::InternalTransfer` names the need of the transfer only), and `submit` refuses with
+`NotOffered::AuthenticationRequired`, also where the bank demands the TAN against its parameters.
+Match that before looking at `remedy()`, which for everything not offered says to contact the bank:
+call `recipient_accounts` in the same dialog, answer its challenge, and submit the order again (from
+its `to_bytes`). The last list read in the dialog counts, also one with unreadable entries. The
+transfer has no execution date and is no instant payment; the payee is checked (Verification of
+Payee) only where the bank lists `HKCUM` among the orders that need it.
+
+Do not turn an internal transfer into an ordinary one on your own after an error: only an error whose
+`order_fate()` is `NotExecuted` allows a new attempt of any kind.
+
 Batches (`prepare_batch`), standing orders (`prepare_standing_order`, `standing_orders`,
 `prepare_change_standing_order`, `prepare_suspend_standing_order`, `prepare_delete_standing_order`)
 and direct debits (`prepare_debit`, `prepare_debits`, `scheduled_debits`, `debit_batches`,
@@ -632,6 +709,140 @@ the bank's parameters as sending it would (a rhythm or day the bank does not all
 order is `Error::NotOffered` before the user reviews it). A Verification of Payee that the bank reports only in a
 payment status report (Atruvia, Commerzbank; every bank for batches) is read with
 `PayeeReport::read`: the worst result wins.
+
+### Returning a direct debit
+
+`kontofux-fints-banking/examples/returned.rs`. The payer can return a SEPA core debit
+("Lastschriftwiderspruch", `HKDSB` and `HKDSW` [Messages C.10.2.5.2, C.10.2.5.3]). The bank lists what
+it takes back, also debits it only announces so far; the return is an order like any other.
+
+```rust
+// The user picks one that was not returned yet.
+let debit = debits.iter().find(|debit| !debit.is_returned()).ok_or("nothing to return")?;
+
+let order = bank.prepare_debit_return(debit, Some(ReturnReason::Disputed), None)?;
+if let Some(returned) = order.summary().debit_return() {
+    let (debit, price) = (returned.debit(), returned.price());
+    ui.show(&format!("{} to {:?} on {}", debit.amount(), debit.creditor_name(), debit.booked()));
+    ui.show(&format!("the bank charges {price:?}; the creditor usually pays a fee"));
+}
+```
+
+`capabilities().debit_returns()` says what the bank wants. Where `order_data_required` is set, it
+identifies a debit by its data, and one known only from a statement can be returned too: put it
+together with `ReturnableDebit::new` and everything the statement says; the creditor's name, IBAN and
+BIC are needed. A BIC neither the statement nor the bank's list names is the application's to supply
+(`with_creditor`): the order carries no IBAN without one, and the library does not derive it.
+Otherwise only its list gives the id it wants. `retention_days` is how far back the list goes, not a
+deadline: the parameters name none. A debit covered by a mandate can be returned for eight weeks, one
+without a mandate for thirteen months (SEPA core rulebook, EPC016-06); whether a return is still
+possible is the bank's to say, as `Error::Rejected` with its text. B2B debits cannot be returned.
+
+A return in doubt (`Error::InDoubt`) may have reached the bank: let the user look at the account and
+read the list again. `is_returned()` settles the doubt; its absence proves nothing, because the bank
+may have received the return and not carried it out yet. Never submit it again on your own.
+
+### Trusted payees
+
+`kontofux-fints-banking/examples/trusted.rs`. A bank may execute payments to a payee the user trusts
+without asking for a TAN ("PSD2 Whitelist", `HKPWB`, `HKPWE`, `HKPWA`, `HKPWL` [Messages C.11.4]). The
+application can list the payees and add, change or remove one; each of these is an order like any other.
+
+```rust
+let landlord = TrustedPayeeDetails::new("Max Vermieter", fixtures::iban(fixtures::PAYEE_IBAN)).called("Rent");
+let order = bank.prepare_add_trusted_payee(&account, &landlord, None)?;
+if let Some(details) = order.summary().trusted_payee().and_then(|trusted| trusted.details()) {
+    ui.show(&format!("{} {}", details.name(), details.iban().as_str()));
+    ui.show("payments to this account may then need no TAN");
+}
+```
+
+An entry weakens the protection of later payments. Add or change one only on the user's explicit wish,
+never as a side effect of a transfer, show the name and the account as for a transfer, and say what
+follows from it. The bank does not have to waive the TAN for a trusted payee, so the application never
+promises that: it handles the challenge that comes or does not come, as for every payment.
+
+The list belongs to the user, not to an account: `Service::TrustedPayees` and its siblings
+(`AddTrustedPayee`, `ChangeTrustedPayee`, `RemoveTrustedPayee`) say whether the bank offers each of the
+orders, and the account passed is named only to a bank that asks for one. The bank can change the list
+on other ways: read it again before changing or removing an entry. An entry counts only for the login
+that listed it: a bank may count its ids `1`, `2`, and with another login the same id is another entry,
+so an application with several logins keeps the entries apart. Where the list was read in the open
+dialog, `submit` refuses a change or removal of an entry the last list does not have unchanged
+(`Field::TrustedPayee`, `FieldProblem::NotListed`); without a list in the dialog nothing is compared.
+An order on an entry uses it up: before the next one, also after a refusal or a wrong TAN, read the list
+again. A change replaces the whole entry: carry the user's name for it over with `called(..)`, or it
+gets the payee's name. Some banks let only a part of an entry be changed
+(`capabilities().trusted_payee_changes()`); removing it and adding it again does the same.
+After `Error::InDoubt` a list that shows the change settles the doubt; an unchanged one proves nothing,
+because the bank may carry the order out later. Never submit it again on your own.
+
+### Exemption orders
+
+`kontofux-fints-banking/examples/exemption.rs`. With an exemption order ("Freistellungsauftrag",
+`HKFRD`, `HKFRA`, `HKFRN`, `HKFRL` [Messages C.9.1]) the bank pays investment income up to an amount per
+year without withholding tax. The application can list the orders and submit, change or delete one; each
+of these is an order like any other.
+
+```rust
+let mut details = ExemptionOrderDetails::new(amount, order.valid_from(), status);
+if let Some(end) = order.valid_to() {
+    details = details.until(end);
+}
+if status.is_joint() && ui.confirm("do you act with your partner's agreement?") {
+    details = details.with_partner_consent();
+}
+let order = bank.prepare_change_exemption_order(&account, order, &details, None)?;
+let shown = order.summary().exemption_order().ok_or("no exemption order")?;
+let until = |end: Option<Date>| end.map_or("revoked".to_owned(), |date| date.to_string());
+if let Some(old) = shown.order() {
+    let (amount, from, status) = (old.amount(), old.valid_from(), old.marital_status());
+    ui.show(&format!("so far: {amount:?} a year from {from} until {}, {status:?}", until(old.valid_to())));
+}
+if let Some(new) = shown.details() {
+    let (amount, from, status) = (new.amount(), new.valid_from(), new.marital_status());
+    ui.show(&format!("from now on: {amount:?} a year from {from} until {}, {status:?}", until(new.valid_to())));
+}
+if shown.partner_consent() {
+    ui.show("you declare that your partner agrees");
+}
+ui.show("all exemption orders at all banks together must keep to your allowance");
+```
+
+It is a declaration to the tax office, so the user must see and confirm all of it, for a change beside
+what held so far: the amount, the period, the marital status and, for a joint order of a married
+couple, that the user acts with the partner's agreement. That agreement comes only from a control the
+user actively sets, never from a default (`Field::PartnerConsent` otherwise). The library checks no legal limit. Tell the user that the
+orders at all banks together must keep to the allowance, and compare a new amount with what was already
+used (`used()`): the bank refuses less.
+
+The orders hold for all accounts of the user at the bank; the account passed only says which bank. One
+that holds for several years can be listed once for each: the entries share an id, and changing or
+deleting one of them affects the whole order. A certificate of the tax office
+(`ExemptionKind::Certificate`) is in the list, too, but cannot be changed or deleted. Where the bank
+listed no marital status, ask the user and add it with `with_marital_status(..)` before a deletion.
+`ExemptionAccounts` says for which accounts an order holds or, with other banks, for which it does
+**not**: never show one as the other.
+
+An order at a bank that answers for several institutions can be changed or deleted only if the bank says
+which one holds it (`bank_is_unclear()`). With an older version of the request a bank may cut the list
+and leave no way to ask for the rest: `Error::Incomplete` with `Gap::CutWithoutContinuation` then has the
+orders that came, and asking for fewer years may bring the others.
+
+As for trusted payees, an entry counts only for the login that listed it, and `submit` refuses a change
+or deletion of an order the last list read in the dialog does not have unchanged
+(`Field::ExemptionOrder`): read the years it is valid in last. Without a list in the dialog nothing is
+compared here either, and an order on an entry uses it up. A change replaces the amount, the period and
+the status: carry over what stays, the last day (`until(..)`) above all, or the order holds until it is
+revoked. After `Error::InDoubt` a list that shows the change settles the doubt; an unchanged one proves
+nothing. Never submit it again on your own. All of this is tax data: keep it out of logs, as the library
+does.
+
+The checks at `submit` differ on purpose. An internal transfer pays into the account it names, so
+`submit` reads the bank's recipients itself if the dialog has no list of them. A trusted payee or an
+exemption order is compared only with a list the application read, because the entry it shows came from
+one. The return of a direct debit is compared with nothing: the order names its account and the debit's
+data.
 
 ### With the core
 

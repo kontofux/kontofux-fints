@@ -113,7 +113,12 @@ fn every_type_the_stable_calls_name_is_reachable_through_the_facade() {
     reachable::<(facade::statement::DocumentAmount, facade::statement::DocumentAmountKind)>();
     reachable::<(facade::statement::OtherField, facade::statement::OtherReference)>();
     reachable::<(facade::statement::ReturnDetails, facade::statement::Summary, facade::statement::Totals)>();
-    reachable::<(facade::AccountLimit, facade::AccountLimitKind)>();
+    reachable::<(facade::AccountLimit, facade::AccountLimitKind, facade::RecipientAccount)>();
+    reachable::<(facade::ReturnableDebit, facade::ReturnReason, facade::DebitReturns)>();
+    reachable::<(facade::TrustedPayee, facade::TrustedPayeeDetails, facade::TrustedPayeeSummary)>();
+    reachable::<facade::TrustedPayeeChanges>();
+    reachable::<(facade::ExemptionOrder, facade::ExemptionOrderDetails, facade::ExemptionOrderSummary)>();
+    reachable::<(facade::ExemptionKind, facade::ExemptionAccounts, facade::MaritalStatus)>();
     // Operations of `execute` and their outputs.
     reachable::<(facade::ops::OperationKind, facade::ops::StatementPage, facade::ops::Booked)>();
     reachable::<(facade::ops::DepotStatementPage, facade::ops::DepotTransactionsPage, facade::ops::PriceQuality)>();

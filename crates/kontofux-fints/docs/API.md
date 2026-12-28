@@ -239,12 +239,16 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | statement overview | `statement_overview(account)` (HKKAU) |
 | electronic statements + acknowledgement | `statement_documents(account) -> Documents`; then `acknowledge_documents(&documents)` after the application stored them. Unacknowledged documents are delivered again by the bank: safe |
 | single / instant transfer | `prepare_transfer(account, &transfer, speed)` → `submit` |
-| scheduled transfer | `prepare_scheduled_transfer(account, &transfer, date)` checked against lead days; `scheduled_transfers(account)` (each a `Listed` with what it pays), `prepare_change_scheduled`, `prepare_delete_scheduled(&order, reference)` → `submit` (HKCSE, HKCSB, HKCSA, HKCSL) |
+| transfer between the user's own accounts | `recipient_accounts(account)` (HKCUB), `prepare_internal_transfer(account, &transfer)` → `submit` (HKCUM), which sends it only to an account the bank listed in the same dialog (§3.7); `Service::InternalTransfer` |
+| scheduled transfer | `prepare_scheduled_transfer(account, &transfer, date)` checked against lead days; `scheduled_transfers(account)` (each a `Listed` with what it pays), `scheduled_transfers_without_tan(account)` (never a challenge, §3.7), `prepare_change_scheduled`, `prepare_delete_scheduled(&order, reference)` → `submit` (HKCSE, HKCSB, HKCSA, HKCSL) |
 | batch transfer | `prepare_batch(account, &[Transfer], BatchOptions)` → `submit` |
 | VoP | `submit` may return `Step::Challenge(Payee)`; the mandatory notice text is on the challenge |
-| instant payment status | `instant_status(&receipt)` (HKIPS); `OrderReceipt::status()` says final or pending |
-| standing orders | `standing_orders(account)` (each a `Listed`), `prepare_standing_order(account, &transfer, Schedule)`, `prepare_change_standing_order(&standing, &transfer, schedule, Effective)`, `prepare_suspend_standing_order`, `prepare_delete_standing_order(&standing, Effective, reference)` → `submit` |
+| instant payment status | `instant_status(account, &order_id)` (HKIPS), `instant_status_without_tan(account, &order_id)` (never a challenge, §3.7); `OrderReceipt::status()` says final or pending |
+| standing orders | `standing_orders(account)` (each a `Listed`), `standing_orders_without_tan(account)` (never a challenge, §3.7), `prepare_standing_order(account, &transfer, Schedule)`, `prepare_change_standing_order(&standing, &transfer, schedule, Effective)`, `prepare_suspend_standing_order`, `prepare_delete_standing_order(&standing, Effective, reference)` → `submit` |
 | direct debits | `prepare_debit`, `prepare_debits`; `scheduled_debits(account, Period)`, `debit_batches(account, Period)` (date filter), `cancel_debit(&debit)`, `cancel_debit_batch(&batch)` |
+| returning a debit as its payer | `returnable_debits(account, Period)` (HKDSB), `prepare_debit_return(&debit, reason, reference)` → `submit` (HKDSW); `Capabilities::debit_returns() -> DebitReturns { order_data_required, price, period_allowed, retention_days }`; `Service::ReturnableDebits`, `Service::DebitReturn` |
+| trusted payees ("PSD2 Whitelist") | `trusted_payees(account)` (HKPWB), `prepare_add_trusted_payee(account, &details, reference)`, `prepare_change_trusted_payee(account, &entry, &details, reference)`, `prepare_remove_trusted_payee(account, &entry, reference)` → `submit` (HKPWE, HKPWA, HKPWL); `Capabilities::trusted_payee_changes() -> TrustedPayeeChanges { entry_name, name, account }`; `Service::{TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee}` |
+| exemption orders ("Freistellungsaufträge") | `exemption_orders(&[year])` (HKFRD), `prepare_exemption_order(account, &details, reference)`, `prepare_change_exemption_order(account, &order, &details, reference)`, `prepare_delete_exemption_order(account, &order, partner_consent, reference)` → `submit` (HKFRA, HKFRN, HKFRL); `Service::{ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder}` |
 | securities | `depots`, `holdings`, `depot_transactions`, `securities_orders`; placing, changing and cancelling orders through `execute` (tier-1 core operations) |
 | TAN methods / media | `tan_methods`, `select_tan_method`, `tan_media`, `select_tan_medium`; media management (activate, remove) through `execute` |
 | PIN change, lock | `change_pin`, `lock_pin` |
@@ -453,6 +457,59 @@ The facade follows §3.1–§3.6 with these decisions:
   an application would keep what is gone for ever. A list that was lost, cannot be read or broke off
   after a page is `Failed`, and so is a refusal that ended the dialog, is about the login (also 9030,
   9040) or is for maintenance (9997) or technical reasons (9999).
+- **Standing orders and scheduled transfers in a segment version the library does not know** are
+  counted as `Incomplete::EntriesLeftOut` (`Gap::EntriesLeftOut`), with those it can read inside: an
+  application that keeps the list must be able to tell "none" from "not understood". An answer
+  without any order is an empty list with 3010 and also with a success code alone (0020, or 0010 for
+  the message where the bank has no code for the request). With only a warning, such as an approval
+  that is open (3955) or more that there is (3080), it is `Error::Rejected` and the dialog stays open.
+  Orders sent with a warning that they are not all (3000, 3080, no 3040) are
+  `Gap::CutWithoutContinuation`.
+- **Requests the user did not ask for** (`standing_orders_without_tan`, `scheduled_transfers_without_tan`,
+  `instant_status_without_tan`) are calls of their own that return `Result<Reply<_>, Error>`, not a `Step`: there is no
+  challenge to handle, and today's calls stay as they are. A list the bank gives only with a TAN is
+  `NotOffered::AuthenticationRequired` both ways, refused before sending (`HIPINS`, or learned) and
+  after a 9075 although `HIPINS` exempts it, so that an application has one case to handle. A 9075 that
+  ended the dialog stays `Error::Rejected`, because the application has to log in again. In the
+  protocol library the switch is `without_tan()` on `StandingOrders`, `ScheduledTransfers` and `InstantStatus`, as on
+  `PendingTransactions` and `RecipientAccounts`.
+- **Internal transfers** ("SEPA-Übertrag" [Messages C.10.2.8.2]) take the same `Transfer` as every other
+  transfer (`Transfer::to_recipient` fills it from the bank's list) and a call of their own, because
+  the bank decides the kind, not the application: `prepare_transfer` never turns into one, nor back.
+  The rule that the recipients are fetched before a transfer is kept by `submit`, not by the
+  application: the facade remembers the lists read in the open dialog (forgotten when it closes);
+  without one it sends `HKCUB` first, without the possibility of a TAN, because the challenge type of
+  `submit` is the order's. An IBAN (or BIC) the list does not have is `Error::Field` (`NotListed`)
+  before the transfer is sent. The payee's name comes from the bank and is converted to the DK set
+  where it is outside it, listed like every conversion. Prepared orders of the kind are kept in
+  format 3 as well: an older version refuses them (`StateError::Corrupt`), it never misreads them.
+- **A returned debit** is a value of its own (`ReturnableDebit`), not a transaction of a statement: the
+  bank lists it, or the application puts it together from a statement where the bank identifies debits
+  by their data. What is missing for that is `Error::Field` when the return is prepared
+  (`Field::{CreditorName, CreditorIban, CreditorBic, DebitId}`). The summary shows it with the reason
+  and the bank's price (`OrderSummary::debit_return`), and its payment is what comes back. A debit the
+  bank lists as returned is refused.
+- **Trusted payees** belong to the user, not to an account. Their services are offered if the user
+  parameter data permit them for any account or in an `HIUPD` without one (Formals E.3), and the
+  account a call takes is named only to a bank that asks for it. A change sends exactly the elements
+  the bank lets be changed; one that would change another is `Error::NotOffered`, never sent in part.
+  Removing the whole list at once ("Alle Einträge") is not offered, because the segment demands the id
+  of one entry with it. An entry counts for the login that listed it; where the list was read in the
+  dialog, submitting an order on an entry the last one does not have unchanged is refused
+  (`Field::TrustedPayee`), and an order takes its entry out of that list.
+  `OrderSummary::trusted_payee` shows the entry and what it becomes; the documentation of the calls
+  says that payments may then need no TAN.
+- **Exemption orders** belong to the user, too. An entry counts for the login that listed it and is
+  checked at `submit` as for trusted payees (`Field::ExemptionOrder`), so the list read last should
+  have the years the order is valid in. A list the bank cut in a version of the request that cannot
+  continue it is `Error::Incomplete` with what was read (`Gap::CutWithoutContinuation`). Certificates
+  of the tax office are listed (`ExemptionKind::Certificate`), but neither changed nor deleted; nor is
+  an order that may be held at another institution the bank answers for
+  (`ExemptionOrder::bank_is_unclear`). A change replaces everything the user declares; a deletion
+  repeats what the bank listed, because the bank compares it. A joint order without the partner's
+  agreement is refused (`Field::PartnerConsent`), and one that is none never mentions a partner, so
+  the summary shows exactly what is sent. Legal limits are not checked: they change, and the allowance
+  counts for all banks together. All of it is tax data and in no `Debug` output, trace or error.
 - The less common fields of the statement model are getters that return `Option` or an empty
   slice, and the values behind them are boxed: a statement without them stays as small as before.
 - The login synchronises again only for the bank's 9391, not for an access that was never
@@ -611,7 +668,7 @@ impl Capabilities<'_> {
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

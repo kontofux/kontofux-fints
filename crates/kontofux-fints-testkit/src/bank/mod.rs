@@ -30,13 +30,16 @@
 mod account;
 mod debit;
 mod deviations;
+mod exemption;
 mod fault;
 mod handlers;
 mod instant;
+mod internal;
 mod ledger;
 mod payee;
 mod rah;
 mod reshape;
+mod returned;
 mod scenario;
 mod securities;
 mod server;
@@ -44,6 +47,7 @@ mod services;
 mod standing;
 mod tan;
 mod transaction;
+mod trusted;
 
 use std::fmt;
 
@@ -54,18 +58,22 @@ use kontofux_fints::{blocking, client};
 
 pub use self::account::{MockAccount, MockBalance, MockPendingItems, MockStatement, StatementFormat};
 pub use self::debit::{MockDebitBatch, MockDirectDebit};
+pub use self::exemption::MockExemptionOrder;
 pub use self::fault::{At, Fault};
 pub use self::instant::InstantOutcome;
+pub use self::internal::MockRecipientAccount;
 pub use self::ledger::{ExecutedOrder, Ledger, ReceivedMessage};
 pub use self::payee::PayeeOutcome;
 pub use self::rah::{BANK_KEY_HOLDER, BankKeyPair, RahBank, RahLedger, Tamper};
 pub use self::reshape::{Reshape, Target};
+pub use self::returned::MockReturnableDebit;
 pub use self::scenario::{Refusal, Scenario};
 pub use self::securities::{MockDepot, MockImportantInformation, MockSecuritiesOrder};
 pub use self::services::{MockElectronicStatement, ServicesLog};
 pub use self::standing::{MockStandingOrder, MockSuspension};
 pub use self::tan::{ChallengeContent, DecoupledPlan, MockTanMedium, MockTanMethod, TanFlow};
 pub use self::transaction::{Sca, Transaction};
+pub use self::trusted::MockTrustedPayee;
 
 use self::debit::DebitBook;
 use self::securities::book::SecuritiesBook;
@@ -88,6 +96,8 @@ pub(crate) struct Bank {
     /// The standing orders the bank holds now: the scenario's, as changed
     /// by the orders executed since.
     pub(crate) standing_orders: Vec<MockStandingOrder>,
+    pub(crate) trusted: Vec<MockTrustedPayee>,
+    pub(crate) exemptions: Vec<MockExemptionOrder>,
     /// The pending direct debits and batches the bank holds now: the
     /// scenario's, as changed by the orders executed since.
     pub(crate) debits: DebitBook,
@@ -108,6 +118,8 @@ impl MockBank {
     /// A bank that behaves as `scenario` says.
     pub fn new(scenario: Scenario) -> Self {
         let standing_orders = scenario.standing_orders.clone();
+        let trusted = scenario.trust.payees.clone();
+        let exemptions = scenario.exemptions.clone();
         let debits = DebitBook::of(&scenario);
         let securities = SecuritiesBook::of(&scenario);
         let services = ServicesState::of(&scenario);
@@ -117,6 +129,8 @@ impl MockBank {
             approved: false,
             server: server::Server::default(),
             standing_orders,
+            trusted,
+            exemptions,
             debits,
             securities,
             services,

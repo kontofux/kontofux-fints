@@ -10,8 +10,8 @@ use kontofux_fints::state::AccessState;
 use kontofux_fints::types::Date;
 use kontofux_fints_banking::ops::{
     BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DeleteScheduledTransfer, DeleteStandingOrder,
-    DirectDebit as DebitOrder, ModifyScheduledTransfer, ModifyStandingOrder, Payload, PayloadFormat, PendingTransfer,
-    ScheduledTransfer, StandingOrder, StandingOrderSchedule, SuspendStandingOrder, Suspension,
+    DirectDebit as DebitOrder, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder, Payload, PayloadFormat,
+    PendingTransfer, ScheduledTransfer, StandingOrder, StandingOrderSchedule, SuspendStandingOrder, Suspension,
 };
 use kontofux_fints_banking::{
     BatchOptions, DebitCollection, DirectDebit, Effective, Error, OrderId, PreparedOrder, Request, Speed, StateError,
@@ -116,6 +116,7 @@ fn every_kind_of_order_reads_back_unchanged<F: Flavour>() {
     let collection = DebitCollection::new(fixtures::CREDITOR_ID, fixtures::date(1, 9)).one_off();
 
     read_back::<CreditTransfer>(&bank.prepare_transfer(&account, &transfer(), Speed::Standard).unwrap());
+    read_back::<InternalTransfer>(&bank.prepare_internal_transfer(&account, &transfer()).unwrap());
     read_back::<ScheduledTransfer>(&bank.prepare_scheduled_transfer(&account, &transfer(), later).unwrap());
     read_back::<ModifyScheduledTransfer>(&bank.prepare_change_scheduled(&pending, &transfer(), later).unwrap());
     read_back::<BatchTransfer>(&bank.prepare_batch(&account, &batch, BatchOptions::new().single_bookings()).unwrap());

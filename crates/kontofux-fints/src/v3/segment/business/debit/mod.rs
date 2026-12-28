@@ -18,6 +18,7 @@
 //! | [`list`] | list the pending single debits / batches | HKDBS, HIDBS, HIDBSS (1, 2); HKBBS, HIBBS, HIBBSS (1, 2); HKDMB, HIDMB, HIDMBS (1); HKBMB, HIBMB, HIBMBS (1) | Messages C.10.2.5.4.5, C.10.2.5.4.6, C.10.2.6.2.4, C.10.2.6.2.5, C.10.3.2.2.4, C.10.3.3.2.3 |
 //! | [`modify`] | change a pending single debit | HKDSA, HIDSA, HIDSAS (1); HKBSA, HIBSA, HIBSAS (1) | Messages C.10.2.5.4.4, C.10.2.6.2.3 |
 //! | [`cancel`] | cancel a pending single debit / batch | HKDSL, HIDSLS (1); HKBSL, HIBSLS (1); HKDML, HIDMLS (1); HKBML, HIBMLS (1) | Messages C.10.2.5.4.7, C.10.2.6.2.6, C.10.3.2.2.5, C.10.3.3.2.4 |
+//! | [`returned`] | the debtor's side: list the debits that can be returned, return one | HKDSB, HIDSB, HIDSBS (1); HKDSW, HIDSWS (1) | Messages C.10.2.5.2, C.10.2.5.3 |
 //! | [`lead`] | the coded lead times of the version 2 parameters | — | Messages D "Minimale Vorlaufzeit SEPA-Lastschrift" and its siblings |
 //!
 //! Versions: every version of these segments in the 2022 document. Not
@@ -27,9 +28,8 @@
 //!   C.10.3.2.2.3]): the scheme no longer exists (DFÜ agreement, appendix 3,
 //!   2.2.2.5: "Only CORE … and B2B … is permissible"); a bank that still
 //!   lists their parameter segments is read as for any unknown segment;
-//! - the standing direct debits (HKDDE … HKDDL, [Messages C.10.2.7]) and the
-//!   debtor's side (HKDSW, HKDSB: refund and the list of refundable debits,
-//!   [Messages C.10.2.5.2, C.10.2.5.3]): further modules beside these.
+//! - the standing direct debits (HKDDE … HKDDL, [Messages C.10.2.7]): a
+//!   further module beside these.
 //!
 //! The pain.008 document is transparent `bin` data, as the pain.001 of the
 //! transfers: its rules (local instrument `CORE` for the HKD… segments,
@@ -41,6 +41,7 @@ pub mod cancel;
 pub mod lead;
 pub mod list;
 pub mod modify;
+pub mod returned;
 pub mod single;
 
 use crate::v3::segment::element::Num;

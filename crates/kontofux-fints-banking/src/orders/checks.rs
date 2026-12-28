@@ -58,6 +58,20 @@ impl Checked {
         Ok(name.to_owned())
     }
 
+    /// A name only the bank and the user see: what an element holds
+    /// (ISO 8859-1 without control characters), at most 70 characters, not
+    /// empty.
+    pub(crate) fn text(&self, field: Field, text: &str) -> Result<(), FieldError> {
+        if text.trim().is_empty() {
+            return Err(self.error(field, FieldProblem::Missing));
+        }
+        let held = |character: char| matches!(u32::from(character), 0x20..=0x7E | 0xA0..=0xFF);
+        if let Some((position, character)) = text.chars().enumerate().find(|(_, character)| !held(*character)) {
+            return Err(self.error(field, FieldProblem::Character { character, position }));
+        }
+        self.length(field, text, NAME_MAX)
+    }
+
     /// The ordering party's name: `own` checked as written; otherwise the
     /// account holder's name from the bank, converted where it is outside
     /// the DK set. It is the user's own name, which the bank replaces with
@@ -68,16 +82,20 @@ impl Checked {
         own: Option<&str>,
         holder: &str,
     ) -> Result<String, FieldError> {
-        if let Some(own) = own {
-            return self.name(field, own);
+        match own {
+            Some(own) => self.name(field, own),
+            None => self.bank_name(field, holder),
         }
-        if holder.trim().is_empty() {
-            return Err(self.error(field, FieldProblem::Missing));
+    }
+
+    /// A name the bank gave: as it is, or converted where it is outside the
+    /// DK set, which the user could not correct. The conversion is listed
+    /// with the others.
+    pub(crate) fn bank_name(&mut self, field: Field, name: &str) -> Result<String, FieldError> {
+        if name.trim().is_empty() || charset::check_in(name, CharacterSet::Dk).is_ok() {
+            return self.name(field, name);
         }
-        if charset::check_in(holder, CharacterSet::Dk).is_ok() {
-            return self.name(field, holder);
-        }
-        let converted = self.convert(field, "Nm", holder)?;
+        let converted = self.convert(field, "Nm", name)?;
         self.length(field, &converted, NAME_MAX)?;
         Ok(converted)
     }

@@ -255,6 +255,41 @@ impl FeedbackSet {
         self.for_segment(segment).any(|item| item.code.class() == Class::Success && !never_accepts(item.code))
     }
 
+    /// Whether one success code for `segment` is about the order itself: as
+    /// [`FeedbackSet::succeeds`], but the TAN, the approval or the PIN being
+    /// valid says nothing of the order (0090, 0900, 0901 [Codes B.2]).
+    pub(crate) fn order_succeeds(&self, segment: u16) -> bool {
+        let of_order = |code: ReturnCode| !never_accepts(code) && !matches!(code.get(), 90 | 900 | 901);
+        self.for_segment(segment).any(|item| item.code.class() == Class::Success && of_order(item.code))
+    }
+
+    /// Whether an answer to `segments` that lists nothing, and does not say
+    /// 3010, says by its success that there is nothing: a success code of
+    /// one of them ([`FeedbackSet::order_succeeds`]) without a warning
+    /// beside it that only a part was done (3000), that there is more (3080)
+    /// or that an approval is open or void; or, where the bank has no code for any of them, one
+    /// for the message without such a code anywhere. A warning alone never
+    /// says it.
+    pub(crate) fn lists_none(&self, segments: &[u16]) -> bool {
+        let approval = [ReturnCode::DECOUPLED_REQUESTED, ReturnCode::DECOUPLED_PENDING, ReturnCode::APPROVAL_VOID];
+        let open = |item: &Feedback| not_all(item.code) || approval.contains(&item.code);
+        if segments.iter().any(|number| self.for_segment(*number).next().is_some()) {
+            return segments.iter().any(|number| self.order_succeeds(*number) && !self.for_segment(*number).any(open));
+        }
+        let received = |item: &Feedback| item.scope == Scope::Message && item.code.class() == Class::Success;
+        self.iter().any(received) && !self.iter().any(|item| not_all(item.code) || item.code.is_about_authorisation())
+    }
+
+    /// Whether the bank says, for one of `segments` or for the message, that
+    /// its answer is not all there is ([`not_all`]).
+    pub(crate) fn says_not_all(&self, segments: &[u16]) -> bool {
+        let ours = |scope: Scope| match scope {
+            Scope::Segment { number } => segments.contains(&number),
+            Scope::Message => true,
+        };
+        self.iter().any(|item| not_all(item.code) && ours(item.scope))
+    }
+
     /// Appends one return code.
     pub fn push(&mut self, feedback: Feedback) {
         self.items.push(feedback);
@@ -330,6 +365,14 @@ impl<'a> Codes<'a> {
             matches!(feedback.code.class(), Class::Success | Class::Warning) && !never_accepts(feedback.code)
         })
     }
+}
+
+/// The warnings that an answer is not all there is, without a point to
+/// continue from: 3000 "Auftrag nur teilweise ausgeführt" and 3080 "Es
+/// liegen weitere Informationen vor" [Codes B.3]. (3040 names the point;
+/// 3060 only says that a part of the message has warnings.)
+fn not_all(code: ReturnCode) -> bool {
+    matches!(code.get(), 3000 | 3080)
 }
 
 /// The codes that never accept an order, wherever the bank puts them: those

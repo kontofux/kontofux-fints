@@ -1,6 +1,6 @@
 //! Values every handler writes the same way.
 
-use kontofux_fints::types::{Amount, Bic, Decimal, Iban};
+use kontofux_fints::types::{Amount, Bic, Decimal, Iban, Touchdown};
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::segment::element::{An, Bytes, Num};
 use kontofux_fints::v3::segment::group::{Btg, Kti, Ktv};
@@ -9,6 +9,7 @@ use kontofux_fints::v3::segment::parameters::SecurityClass;
 use super::Cx;
 use crate::bank::ledger::ExecutedOrder;
 use crate::bank::scenario::Scenario;
+use crate::bank::server::reply::Code;
 use crate::bank::transaction::Transaction;
 
 /// The BIC of accounts the scenario gives none.
@@ -133,4 +134,52 @@ pub(crate) fn btg(amount: &Amount) -> Result<Btg, EncodeError> {
 /// A number as an element.
 pub(crate) fn num<const N: usize>(value: u64) -> Result<Num<N>, EncodeError> {
     Num::new(value).map_err(|_| EncodeError::Invalid { field: "number" })
+}
+
+/// The touchdown points of [`entries_page`]: the index of the next entry.
+const ENTRY_PREFIX: &str = "TESTKIT-ENTRY-";
+
+/// The index of the first entry of a page: 0 without a touchdown point, the
+/// one it names otherwise; `None` for one the bank did not issue.
+fn first_entry(touchdown: Option<&Touchdown>) -> Option<usize> {
+    match touchdown {
+        None => Some(0),
+        Some(touchdown) => touchdown.as_str().strip_prefix(ENTRY_PREFIX)?.parse().ok().filter(|first| *first > 0),
+    }
+}
+
+/// The page a request with this touchdown point asks for, for a listing of
+/// one entry per page ([`super::Handler::page`]): 0 for a point the bank
+/// did not issue.
+pub(crate) fn list_page(touchdown: Option<&Touchdown>) -> u32 {
+    first_entry(touchdown).and_then(|first| u32::try_from(first).ok()).map_or(0, |first| first.saturating_add(1))
+}
+
+/// The entries of `transaction` that one answer lists, cut as the scenario
+/// says ([`Scenario::entries_per_page`]), with the codes that go with them:
+/// 0020 with the last page, 3040 with the touchdown point of the next one,
+/// 3010 where there are none, 9210 for a point the bank did not issue.
+pub(crate) fn entries_page<T: Clone>(
+    cx: &mut Cx<'_>,
+    transaction: Transaction,
+    entries: &[T],
+    touchdown: Option<&Touchdown>,
+) -> Vec<T> {
+    let Some(start) = first_entry(touchdown).filter(|start| *start == 0 || *start < entries.len()) else {
+        refuse(cx, 9210, "Aufsetzpunkt ungültig.");
+        return Vec::new();
+    };
+    if entries.is_empty() {
+        cx.answer.segment(cx.reference, 3010, "Es liegen keine Einträge vor.");
+        return Vec::new();
+    }
+    let size = cx.scenario.page_size(transaction).unwrap_or(entries.len()).max(1);
+    let end = start.saturating_add(size).min(entries.len());
+    if end < entries.len() {
+        let more = Code::new(3040, "Es liegen weitere Informationen vor.");
+        cx.answer.segment_code(cx.reference, more.parameters([format!("{ENTRY_PREFIX}{end}")]));
+    } else {
+        cx.answer.segment(cx.reference, 20, "Auftrag ausgeführt.");
+    }
+    entries.get(start..end).unwrap_or_default().to_vec()
 }

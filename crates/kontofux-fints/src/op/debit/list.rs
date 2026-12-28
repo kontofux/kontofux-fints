@@ -286,16 +286,16 @@ paged_by_touchdown!(DebitBatches);
 
 /// The collection dates a list is limited to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct Window {
-    from: Option<Date>,
-    until: Option<Date>,
+pub(super) struct Window {
+    pub(super) from: Option<Date>,
+    pub(super) until: Option<Date>,
 }
 
 impl Window {
     /// The period to send: refused before sending where the bank does not
     /// allow one ("Von Datum", "Bis Datum": O if "Zeitraum möglich" = J, N
     /// otherwise [Messages D]) or where it ends before it starts.
-    fn checked(self, segment: SegmentId, allowed: Option<bool>) -> Result<Self, Error> {
+    pub(super) fn checked(self, segment: SegmentId, allowed: Option<bool>) -> Result<Self, Error> {
         if self == Self::default() {
             return Ok(self);
         }

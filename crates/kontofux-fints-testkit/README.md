@@ -10,9 +10,10 @@ exact replay and the mock bank work. The mock bank runs dialogs,
 synchronisation, logins with and without strong customer authentication,
 the TAN media dialog and every business transaction of the library
 (accounts, balances, statements and pending items with pages, single,
-instant, scheduled and batch transfers, standing orders, Verification of
+instant, scheduled and batch transfers, transfers to the accounts it
+keeps as recipients, standing orders, Verification of
 Payee, SEPA direct debits CORE and B2B with the pending debits it holds, lists with pages, changes and
-cancels, and the securities business: depots with paged holdings and
+cancels, debits the payer returns, the user's trusted payees and exemption orders, and the securities business: depots with paged holdings and
 transactions, orders it holds back for its important information until
 they are confirmed, order states with copies, changes and cancellations;
 the account services: electronic statements with pages and receipts that

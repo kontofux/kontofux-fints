@@ -180,7 +180,8 @@ Other sources:
 - **R 25** [V, Messages; identifiers and versions, plus the HKSAL 7 table in C.2.1.2.2] Versions
   found in the 2022 document: HKSPA 1–3, HKSAL 6–8, HKKAZ 6–7, HKCAZ 1, HKCCS 1, HKIPZ 1–2, HKIPS 1,
   HKCCM 1, HKCSE 1, HKCDE/HKCDN/HKCDL/HKCDB 1, HKEKA 3–6, HKEKP 1–2, HKKAU 1–3, HKDSE 1–2, HKDME
-  1–2, HKVMK 1.
+  1–2, HKVMK 1, HKCUB 1, HKCUM 1, HKDSB 1, HKDSW 1,
+  HKPWB/HKPWE/HKPWA 1–2, HKPWL 1, HKFRD 2–4, HKFRA/HKFRN/HKFRL 1.
 
 ### Prior art
 

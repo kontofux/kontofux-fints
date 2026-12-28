@@ -13,16 +13,20 @@ use kontofux_fints::types::{BankCode, SepaDescriptor, UserId};
 
 use super::account::{MockAccount, MockBalance, MockPendingItems, MockStatement};
 use super::debit::MockDebits;
+use super::exemption::MockExemptionOrder;
 use super::fault::{At, Fault};
 use super::instant::InstantOutcome;
+use super::internal::MockRecipientAccount;
 use super::payee::PayeeOutcome;
 use super::rah::RahBank;
 use super::reshape::Reshape;
+use super::returned::MockReturns;
 use super::securities::MockSecurities;
 use super::services::MockServices;
 use super::standing::MockStandingOrder;
 use super::tan::{MockTanMedium, MockTanMethod};
 use super::transaction::{Sca, Transaction};
+use super::trusted::MockTrust;
 use crate::fixtures;
 
 /// A rejection the bank gives instead of executing a request.
@@ -54,6 +58,9 @@ pub struct Scenario {
     pub(crate) balances: Vec<MockBalance>,
     pub(crate) statements: Vec<MockStatement>,
     pub(crate) pending_items: Vec<MockPendingItems>,
+    pub(crate) recipients: Vec<MockRecipientAccount>,
+    pub(crate) internal_payee_checked: bool,
+    pub(crate) per_page: Vec<(Transaction, usize)>,
     pub(crate) standing_orders: Vec<MockStandingOrder>,
     pub(crate) standing_orders_per_page: Option<usize>,
     pub(crate) dated_standing_order_changes: u8,
@@ -74,6 +81,11 @@ pub struct Scenario {
     pub(crate) continue_across_dialogs: bool,
     pub(crate) warnings: Vec<Refusal>,
     pub(crate) debits: MockDebits,
+    pub(crate) returns: MockReturns,
+    pub(crate) trust: MockTrust,
+    pub(crate) exemptions: Vec<MockExemptionOrder>,
+    pub(crate) institutions: Vec<(u8, String)>,
+    pub(crate) user_permissions_apart: bool,
     pub(crate) securities: MockSecurities,
     pub(crate) services: MockServices,
     pub(crate) rah: Option<RahBank>,
@@ -118,6 +130,9 @@ impl Scenario {
             balances: Vec::new(),
             statements: Vec::new(),
             pending_items: Vec::new(),
+            recipients: Vec::new(),
+            internal_payee_checked: false,
+            per_page: Vec::new(),
             standing_orders: Vec::new(),
             standing_orders_per_page: None,
             dated_standing_order_changes: 0,
@@ -138,6 +153,11 @@ impl Scenario {
             continue_across_dialogs: false,
             warnings: Vec::new(),
             debits: MockDebits::default(),
+            returns: MockReturns::default(),
+            trust: MockTrust::default(),
+            exemptions: Vec::new(),
+            institutions: Vec::new(),
+            user_permissions_apart: false,
             securities: MockSecurities::default(),
             services: MockServices::default(),
             rah: None,

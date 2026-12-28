@@ -24,6 +24,12 @@ pub enum Service {
     PendingTransactions,
     /// A SEPA credit transfer (`HKCCS`).
     Transfer,
+    /// A transfer to one of the accounts the bank keeps as recipients for
+    /// the account, usually the user's own at the same bank ("SEPA-Übertrag",
+    /// `HKCUM`); banks often need no TAN for it. Offered only where the
+    /// bank also lists those accounts (`HKCUB`), because the list has to
+    /// be read before a transfer.
+    InternalTransfer,
     /// An instant credit transfer (`HKIPZ`).
     InstantTransfer,
     /// The status of an instant credit transfer (`HKIPS`).
@@ -40,6 +46,35 @@ pub enum Service {
     DirectDebitCore,
     /// SEPA business-to-business direct debits (`HKBSE`, `HKBME`).
     DirectDebitB2b,
+    /// The direct debits of an account the payer can return (`HKDSB`).
+    ReturnableDebits,
+    /// Returning a direct debit as its payer ("Lastschriftwiderspruch",
+    /// `HKDSW`): banks may offer it without [`Service::ReturnableDebits`],
+    /// for debits the user knows from a statement
+    /// ([`Capabilities::debit_returns`]).
+    DebitReturn,
+    /// The payees the user trusts ("PSD2 Whitelist", `HKPWB`), whom the bank
+    /// may pay without a TAN. This service and the next three belong to the
+    /// user, not to an account: they are offered if the user parameter data
+    /// permit them for any account or for none in particular.
+    TrustedPayees,
+    /// Adding a trusted payee (`HKPWE`).
+    AddTrustedPayee,
+    /// Changing a trusted payee (`HKPWA`,
+    /// [`Capabilities::trusted_payee_changes`]).
+    ChangeTrustedPayee,
+    /// Removing a trusted payee (`HKPWL`).
+    RemoveTrustedPayee,
+    /// The user's exemption orders for the tax on investment income
+    /// ("Freistellungsaufträge", `HKFRD`). This service and the next three
+    /// belong to the user, too.
+    ExemptionOrders,
+    /// Submitting an exemption order (`HKFRA`).
+    CreateExemptionOrder,
+    /// Changing an exemption order (`HKFRN`).
+    ChangeExemptionOrder,
+    /// Deleting an exemption order (`HKFRL`).
+    DeleteExemptionOrder,
     /// Electronic account statements (`HKEKA`, `HKEKP`).
     ElectronicStatements,
     /// The securities of a depot (`HKWPD`).
@@ -61,6 +96,7 @@ impl Service {
             Self::Statement => &["HKKAZ", "HKCAZ"],
             Self::PendingTransactions => &["HKVMK"],
             Self::Transfer => &["HKCCS"],
+            Self::InternalTransfer => &["HKCUM"],
             Self::InstantTransfer => &["HKIPZ"],
             Self::InstantStatus => &["HKIPS"],
             Self::ScheduledTransfer => &["HKCSE"],
@@ -69,6 +105,16 @@ impl Service {
             Self::StandingOrders => &["HKCDB", "HKCDE"],
             Self::DirectDebitCore => &["HKDSE", "HKDME"],
             Self::DirectDebitB2b => &["HKBSE", "HKBME"],
+            Self::ReturnableDebits => &["HKDSB"],
+            Self::DebitReturn => &["HKDSW"],
+            Self::TrustedPayees => &["HKPWB"],
+            Self::AddTrustedPayee => &["HKPWE"],
+            Self::ChangeTrustedPayee => &["HKPWA"],
+            Self::RemoveTrustedPayee => &["HKPWL"],
+            Self::ExemptionOrders => &["HKFRD"],
+            Self::CreateExemptionOrder => &["HKFRA"],
+            Self::ChangeExemptionOrder => &["HKFRN"],
+            Self::DeleteExemptionOrder => &["HKFRL"],
             Self::ElectronicStatements => &["HKEKA", "HKEKP"],
             Self::Securities => &["HKWPD"],
             Self::SecuritiesTransactions => &["HKWDU"],
@@ -76,6 +122,32 @@ impl Service {
             Self::PinChange => &["HKPAE"],
         };
         names.iter().map(|name| SegmentId::from_static(name))
+    }
+
+    /// Whether the service belongs to the user rather than to one account
+    /// ("Es besteht kein direkter Kontobezug" [Messages C.11.4]; an
+    /// exemption order holds for all accounts of the user [Messages C.9.1.2]).
+    fn of_the_user(self) -> bool {
+        matches!(
+            self,
+            Self::TrustedPayees
+                | Self::AddTrustedPayee
+                | Self::ChangeTrustedPayee
+                | Self::RemoveTrustedPayee
+                | Self::ExemptionOrders
+                | Self::CreateExemptionOrder
+                | Self::ChangeExemptionOrder
+                | Self::DeleteExemptionOrder
+        )
+    }
+
+    /// The transaction the service cannot do without, beside the one that
+    /// carries it.
+    fn prerequisite(self) -> Option<SegmentId> {
+        match self {
+            Self::InternalTransfer => Some(SegmentId::from_static("HKCUB")),
+            _ => None,
+        }
     }
 }
 
@@ -146,20 +218,34 @@ impl<'a> Capabilities<'a> {
 }
 
 impl Capabilities<'_> {
-    /// Whether `service` can be used, for `account` if given.
+    /// Whether `service` can be used, for `account` if given. For a service
+    /// of the user ([`Service::TrustedPayees`], [`Service::ExemptionOrders`] and
+    /// their siblings) the account
+    /// makes no difference.
     pub fn service(&self, service: Service, account: Option<&Account>) -> Availability {
         let offered: Vec<SegmentId> = service.segments().filter(|id| self.offers(*id)).collect();
-        if offered.is_empty() {
+        let prerequisite = service.prerequisite();
+        if offered.is_empty() || prerequisite.is_some_and(|segment| !self.offers(segment)) {
             return Availability::NotOffered;
         }
         let tan = self.tan_need(&offered);
-        let Some(account) = account else { return Availability::Offered { tan } };
-        let permissions = offered.iter().map(|segment| account.permission(*segment));
+        let user = self.state.user().filter(|_| service.of_the_user());
+        let permission = |segment| match (user, account) {
+            (Some(user), _) => user.permission(segment),
+            (None, Some(account)) if !service.of_the_user() => account.permission(segment),
+            _ => Permission::Permitted,
+        };
+        let permissions = offered.iter().map(|segment| permission(*segment));
         let best = permissions.fold(Permission::NotPermitted, |best, permission| match (best, permission) {
             (Permission::Permitted, _) | (_, Permission::Permitted) => Permission::Permitted,
             (Permission::BankDecides, _) | (_, Permission::BankDecides) => Permission::BankDecides,
             _ => Permission::NotPermitted,
         });
+        let best = match (best, prerequisite.map(permission)) {
+            (_, Some(Permission::NotPermitted)) => Permission::NotPermitted,
+            (Permission::Permitted, Some(Permission::BankDecides)) => Permission::BankDecides,
+            (best, _) => best,
+        };
         match best {
             Permission::Permitted => Availability::Offered { tan },
             Permission::BankDecides => Availability::BankDecides,

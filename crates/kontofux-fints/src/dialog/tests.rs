@@ -230,6 +230,7 @@ fn exactly_the_kinds_that_change_something_at_the_bank_are_orders() {
     use OperationKind as K;
     let orders = [
         K::CreditTransfer,
+        K::InternalTransfer,
         K::ScheduledTransfer,
         K::ModifyScheduledTransfer,
         K::DeleteScheduledTransfer,
@@ -244,6 +245,13 @@ fn exactly_the_kinds_that_change_something_at_the_bank_are_orders() {
         K::ModifyDirectDebit,
         K::CancelDirectDebit,
         K::CancelDebitBatch,
+        K::ReturnDirectDebit,
+        K::AddTrustedPayee,
+        K::ChangeTrustedPayee,
+        K::RemoveTrustedPayee,
+        K::CreateExemptionOrder,
+        K::ChangeExemptionOrder,
+        K::DeleteExemptionOrder,
         K::ChangePin,
         K::LockPin,
         K::UnlockPin,

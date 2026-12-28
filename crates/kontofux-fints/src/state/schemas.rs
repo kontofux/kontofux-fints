@@ -1,6 +1,6 @@
 //! Which SEPA schemas (pain.001, pain.008) an order accepts: a transaction
 //! whose parameters list "Unterstützte SEPA-Datenformate" (`HIIPZS`,
-//! `HIIPMS`, `HIDSES`, `HIBSES`, `HIDMES`, `HIBMES` from the versions that
+//! `HIIPMS`, `HICUMS`, `HIDSES`, `HIBSES`, `HIDMES`, `HIBMES` from the versions that
 //! carry the element) accepts those; every other order the ones of
 //! `HISPAS` [Messages D "Unterstützte SEPA-Datenformate"].
 
@@ -12,6 +12,7 @@ use crate::v3::segment::Catalog;
 use crate::v3::segment::business::debit::batch::{HibmesV2, HidmesV2, Hkbme, Hkdme};
 use crate::v3::segment::business::debit::single::{HibsesV2, HidsesV2, Hkbse, Hkdse};
 use crate::v3::segment::business::instant::{HiipmsV1, HiipmsV2, HiipzsV1, HiipzsV2, Hkipm, Hkipz};
+use crate::v3::segment::business::internal::{HicumsV1, Hkcum};
 
 /// A SEPA order, as far as the schemas it accepts differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -24,6 +25,9 @@ pub enum SepaOrder {
     InstantTransfer,
     /// A batch of instant payments (`HKIPM`).
     InstantBatch,
+    /// A transfer to one of the accounts the bank keeps as recipients
+    /// (`HKCUM`).
+    InternalTransfer,
     /// A single direct debit of the scheme (`HKDSE`, `HKBSE`).
     DirectDebit(DebitScheme),
     /// A batch of direct debits of the scheme (`HKDME`, `HKBME`).
@@ -34,7 +38,7 @@ impl SepaOrder {
     /// "pain.001" or "pain.008".
     fn message(self) -> &'static str {
         match self {
-            Self::Transfer | Self::InstantTransfer | Self::InstantBatch => "pain.001",
+            Self::Transfer | Self::InstantTransfer | Self::InstantBatch | Self::InternalTransfer => "pain.001",
             Self::DirectDebit(_) | Self::DebitBatch(_) => "pain.008",
         }
     }
@@ -45,6 +49,7 @@ impl SepaOrder {
             Self::Transfer => None,
             Self::InstantTransfer => catalog.best::<Hkipz>(profile),
             Self::InstantBatch => catalog.best::<Hkipm>(profile),
+            Self::InternalTransfer => catalog.best::<Hkcum>(profile),
             Self::DirectDebit(DebitScheme::Core) => catalog.best::<Hkdse>(profile),
             Self::DirectDebit(DebitScheme::B2b) => catalog.best::<Hkbse>(profile),
             Self::DebitBatch(DebitScheme::Core) => catalog.best::<Hkdme>(profile),
@@ -60,6 +65,7 @@ impl SepaOrder {
             (Self::InstantTransfer, _) => parameters::<HiipzsV2>(catalog).map(|p| p.parameters.formats),
             (Self::InstantBatch, 1) => parameters::<HiipmsV1>(catalog).map(|p| p.parameters.formats),
             (Self::InstantBatch, _) => parameters::<HiipmsV2>(catalog).map(|p| p.parameters.formats),
+            (Self::InternalTransfer, _) => parameters::<HicumsV1>(catalog).map(|p| p.parameters.formats),
             (Self::DirectDebit(_) | Self::DebitBatch(_), 1) | (Self::Transfer, _) => None,
             (Self::DirectDebit(DebitScheme::Core), _) => parameters::<HidsesV2>(catalog).map(|p| p.parameters.formats),
             (Self::DirectDebit(DebitScheme::B2b), _) => parameters::<HibsesV2>(catalog).map(|p| p.parameters.formats),

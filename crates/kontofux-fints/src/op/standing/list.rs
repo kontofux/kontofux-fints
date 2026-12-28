@@ -10,16 +10,17 @@ use crate::op::address::kti;
 use crate::op::payment::{PainMessage, accepted_schemas};
 use crate::sealed;
 use crate::types::{AccountRef, Touchdown};
-use crate::v3::segment::Family;
 use crate::v3::segment::business::standing::{
     HicdbV1, HicdbV2, HicdbsV2, Hkcdb, HkcdbV1, HkcdbV2, SupportedPainMessages,
 };
+use crate::v3::segment::{Family, Segment};
 
 /// Lists the standing orders of an account (`HKCDB`); the bank may cut the
 /// list into pages [Messages C.10.2.3.4].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandingOrders {
     account: AccountRef,
+    without_tan: bool,
     touchdown: Option<Touchdown>,
 }
 
@@ -43,12 +44,31 @@ impl StandingOrders {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn of(account: impl Into<AccountRef>) -> Self {
-        Self { account: account.into(), touchdown: None }
+        Self { account: account.into(), without_tan: false, touchdown: None }
+    }
+
+    /// The request must not make the bank ask the user for a TAN or an
+    /// approval, as
+    /// [`PendingTransactions::without_tan`](crate::op::PendingTransactions::without_tan):
+    /// for a list the user did not ask for. Refused before sending
+    /// ([`NotOffered::AuthenticationRequired`]) where it would carry
+    /// `HKTAN`; an [`Error::Rejected`] with 9075, not sent again, where the
+    /// bank demands one against its `HIPINS`; never a challenge.
+    #[must_use]
+    pub fn without_tan(mut self) -> Self {
+        self.without_tan = true;
+        self
     }
 
     /// The account asked about.
     pub fn account(&self) -> &AccountRef {
         &self.account
+    }
+
+    /// Whether the request must not need a TAN
+    /// ([`StandingOrders::without_tan`]).
+    pub fn is_without_tan(&self) -> bool {
+        self.without_tan
     }
 
     /// The touchdown point this request continues from, if any.
@@ -88,17 +108,26 @@ impl Operation for StandingOrders {
             max_entries: None,
             touchdown: self.touchdown.clone(),
         };
-        let plan = Plan::new(Hkcdb::ID);
+        let plan = Plan::new(Hkcdb::ID).unattended(self.without_tan);
         Ok(if version == 2 { plan.segment(HkcdbV2::from(segment)) } else { plan.segment(segment) })
     }
 
     /// One `HICDB` per order, as its next execution would be. An order the
     /// library cannot represent (an account without IBAN or national
-    /// number, a schedule out of range) is left out and the reply marked
-    /// incomplete ([`Incomplete`](crate::feedback::Incomplete)).
+    /// number, a schedule out of range), or that came in a version of
+    /// `HICDB` it does not know, is left out and the reply marked
+    /// incomplete ([`Incomplete`](crate::feedback::Incomplete)). An answer
+    /// without `HICDB` is an empty list where the bank says 3010 or answers
+    /// with a success code alone, as some do; with only a warning (an
+    /// approval is open, 3955; there is more, 3080) it is
+    /// [`Error::Rejected`], and the dialog stays open. Orders the bank sent
+    /// with a warning that there are more (3000, 3080) are an incomplete list.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<StandingOrder>, Error> {
         let mut orders = answer.listed::<HicdbV1, _>(StandingOrder::listed)?;
         orders.extend(answer.listed::<HicdbV2, _>(StandingOrder::listed_v2)?);
+        answer.left_out_versions(HicdbV1::ID, &[HicdbV1::VERSION, HicdbV2::VERSION]);
+        answer.lists_none(HicdbV1::ID)?;
+        answer.listed_in_part(HicdbV1::ID);
         Ok(orders)
     }
 }

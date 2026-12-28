@@ -13,9 +13,10 @@ mod facade;
 mod single;
 
 use kontofux_fints::feedback::Reply;
-use kontofux_fints::op::{Login, Operation, PendingTransactions, Synchronize, TanMedia};
+use kontofux_fints::op::{Login, Operation, PendingTransactions, RecipientAccounts, Synchronize, TanMedia};
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::sca::{Challenge, Resume, Step};
+use kontofux_fints::types::SegmentId;
 
 pub(crate) use self::facade::{Facade, SharedClock};
 pub(crate) use self::single::Single;
@@ -49,6 +50,10 @@ pub enum Call<O: Operation> {
     /// dialog, beside the call's own operation; fed back as
     /// [`Fed::Listed`].
     List(PendingTransactions),
+    /// `execute` of the bank's list of recipient accounts in the open
+    /// dialog, before the transfer to one of them; fed back as
+    /// [`Fed::Recipients`].
+    Recipients(RecipientAccounts),
     /// `manage`: the operation in a dialog of its own.
     Manage(O),
     /// `resume` with the answer to a challenge.
@@ -66,6 +71,8 @@ pub enum Fed<O: Operation> {
     Synchronized(Result<bool, kontofux_fints::Error>),
     /// The result of [`Call::List`].
     Listed(Outcome<<PendingTransactions as Operation>::Output, PendingTransactions>),
+    /// The result of [`Call::Recipients`].
+    Recipients(Outcome<<RecipientAccounts as Operation>::Output, RecipientAccounts>),
     /// The end of the dialog, and the credentials it was ended with.
     Ended(Result<Reply<()>, kontofux_fints::Error>, Option<Credentials>),
 }
@@ -117,6 +124,15 @@ pub trait Steps<O: Request>: Send + 'static {
         Err(Error::Busy)
     }
 
+    /// The result of [`Call::Recipients`]; only plans that make that call
+    /// receive it.
+    fn recipients(
+        &mut self,
+        _outcome: Outcome<<RecipientAccounts as Operation>::Output, RecipientAccounts>,
+    ) -> Result<Turn<O>, Error> {
+        Err(Error::Busy)
+    }
+
     /// The result of [`Call::End`]; only plans that make that call receive
     /// it.
     fn ended(
@@ -136,6 +152,16 @@ pub trait Steps<O: Request>: Send + 'static {
     /// Marks the finished value with the number of calls on the access so
     /// far (fetched documents, whose acknowledgement must follow at once).
     fn stamp(&self, _value: &mut O::Value, _exchanges: u64) {}
+
+    /// The call was admitted and its first request goes out: forgets in
+    /// `facade` what its answer replaces.
+    fn begin(&self, _facade: &mut Facade) {}
+
+    /// Keeps in `facade` what later calls of the dialog need of the
+    /// finished value (the bank's list of recipient accounts). Also for a
+    /// value with gaps, which the application gets as
+    /// [`Error::Incomplete`]: its diagnostics say so.
+    fn remember(&self, _reply: &Reply<O::Value>, _facade: &mut Facade) {}
 }
 
 pub(crate) mod sealed {
@@ -151,6 +177,20 @@ pub(crate) mod sealed {
         fn alone() -> Option<super::Plan<Self>>
         where
             Self: super::Request;
+
+        /// The call that submits the prepared `order`: the order itself,
+        /// unless something has to be asked before it.
+        fn submission(
+            order: crate::orders::PreparedOrder<Self>,
+            _facade: &super::Facade,
+            _max_pages: u32,
+        ) -> Result<super::Start<Self>, crate::error::Error>
+        where
+            Self: super::Request,
+        {
+            let plan = Self::alone().ok_or(crate::error::Error::Busy)?;
+            Ok(super::Start { need: super::Need::Open, plan, call: super::Call::Execute(order.order) })
+        }
     }
 }
 
@@ -179,7 +219,7 @@ pub(crate) enum Need {
 }
 
 /// The start of a facade call.
-pub(crate) struct Start<O: Request> {
+pub struct Start<O: Request> {
     pub(crate) need: Need,
     pub(crate) plan: Plan<O>,
     pub(crate) call: Call<O>,
@@ -218,12 +258,14 @@ pub(crate) fn feed<O: Request>(facade: &mut Facade, mut plan: Plan<O>, fed: Fed<
         Fed::Stepped(Err(error)) => plan.failed(error),
         Fed::Synchronized(result) => plan.synchronized(result),
         Fed::Listed(outcome) => plan.listed(outcome),
+        Fed::Recipients(outcome) => plan.recipients(outcome),
         Fed::Ended(result, credentials) => plan.ended(result, credentials),
     };
     match turn {
         Ok(Turn::Call(call)) => Next::Call(plan, call),
         Ok(Turn::Done(mut reply)) => {
             plan.stamp(reply.value_mut(), facade.exchanges());
+            plan.remember(&reply, facade);
             Next::Return(complete(plan.as_ref(), reply).map(Step::Done))
         }
         Err(error) => Next::Return(Err(error)),
@@ -246,8 +288,19 @@ fn complete<O: Request>(plan: &dyn Steps<O>, reply: Reply<O::Value>) -> Result<R
     }
 }
 
-/// The value of a call that never hands out a challenge (its plan answers
-/// every one itself).
+/// The value of a call whose requests are all `without_tan`: never a
+/// challenge. A bank that wants strong authentication for `segment` is
+/// [`NotOffered::AuthenticationRequired`], whether its `HIPINS` says so or
+/// its answer ([`Error::or_needs_tan`]).
+pub(crate) fn unattended<V, O: Operation>(
+    step: Result<Step<Reply<V>, O>, Error>,
+    segment: SegmentId,
+) -> Result<Reply<V>, Error> {
+    settled(step).map_err(|error| error.or_needs_tan(segment))
+}
+
+/// The value of a call that never hands out a challenge: its plan answers
+/// every one itself, or its requests cannot get one.
 pub(crate) fn settled<V, O: Operation>(step: Result<Step<Reply<V>, O>, Error>) -> Result<Reply<V>, Error> {
     match step? {
         Step::Done(reply) => Ok(reply),

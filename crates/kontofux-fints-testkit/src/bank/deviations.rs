@@ -57,6 +57,17 @@ impl Scenario {
         self
     }
 
+    /// The user parameter data list the transactions that belong to the user
+    /// and to no account ([`Transaction::is_of_the_user`]) in an `HIUPD` of
+    /// their own without an account ("nicht kontobezogene
+    /// Geschäftsvorfälle" [Formals E.3]) instead of with each account
+    /// (default: no).
+    #[must_use]
+    pub fn user_permissions_apart(mut self, apart: bool) -> Self {
+        self.user_permissions_apart = apart;
+        self
+    }
+
     /// Offers `transaction` in these segment versions instead of the newest
     /// one (default), and answers each request in its version: comdirect
     /// and ING offer `HKSAL` and `HKKAZ` in version 5 only, Deutsche Bank
@@ -66,8 +77,9 @@ impl Scenario {
     /// 8), MT940 statements (5 to 7), depot statement (5, 6), depot
     /// transactions (4, 5), TAN media (4, 5), standing-order list and
     /// deletion and suspension (1, 2), TAN generator activation and phone activation (1,
-    /// 3), TAN medium removal (1, 2): Sparkassen offer the first versions
-    /// of the last three. A version the mock does not know is left out of
+    /// 3), TAN medium removal (1, 2), the trusted payees except for
+    /// their removal (1, 2), the exemption orders' list (2 to 4): Sparkassen offer the first versions
+    /// of the TAN media. A version the mock does not know is left out of
     /// the parameter data.
     #[must_use]
     pub fn segment_versions(mut self, transaction: Transaction, versions: &[u16]) -> Self {
@@ -98,7 +110,7 @@ impl Scenario {
     /// itself (default: none, so `HISPAS` applies) [Messages D]: the
     /// schemas the transaction accepts instead of those of `HISPAS`, in
     /// the bank's spelling. The mock writes them for
-    /// instant payments (`HIIPZS`).
+    /// instant payments (`HIIPZS`) and internal transfers (`HICUMS`).
     #[must_use]
     pub fn transaction_formats(mut self, transaction: Transaction, formats: Vec<SepaDescriptor>) -> Self {
         self.transaction_formats.retain(|(listed, _)| *listed != transaction);

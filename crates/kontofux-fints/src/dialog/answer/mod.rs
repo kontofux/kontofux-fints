@@ -346,19 +346,20 @@ impl Answer<'_> {
     /// touchdown point of code 3040 for one of `segments` (Formals B.6.3).
     /// A 3040 without a point the library can send back makes the reply
     /// [`Incomplete::CutWithoutContinuation`] instead of ending the pages as
-    /// if all had come.
+    /// if all had come; so does one the operation cannot continue
+    /// ([`AnswerCx::cannot_continue`](super::plan::AnswerCx::cannot_continue)).
     pub(crate) fn reply<T>(&self, value: T, sent: &Sent, segments: &[u16]) -> Reply<T> {
         let mut reply = Reply::new(value).with_feedback(self.feedback.clone());
         reply.deviations = self.deviations.as_slice().to_vec();
         reply.quirks = sent.context.profile.quirks().to_vec();
         reply.diagnostics = self.diagnostics.clone();
         reply.bank_messages = self.bank_messages.clone();
+        let cut = Diagnostic::Incomplete(Incomplete::CutWithoutContinuation);
         match continuation(&self.feedback, segments) {
             Continuation::None => {}
+            _ if reply.diagnostics.contains(&cut) => {}
             Continuation::At(touchdown) => reply.touchdown = Some(touchdown),
-            Continuation::Unusable => {
-                reply.diagnostics.push(Diagnostic::Incomplete(Incomplete::CutWithoutContinuation));
-            }
+            Continuation::Unusable => reply.diagnostics.push(cut),
         }
         reply
     }

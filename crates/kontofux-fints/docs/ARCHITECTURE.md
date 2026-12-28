@@ -289,8 +289,8 @@ incomplete).
 
 An operation is a plain value describing one business transaction; it implements the engine's
 `Operation` trait (§7). The set covers reading (accounts, balances, statements, the bank's list of
-pending transactions, electronic statements), payments (single, instant, scheduled, batch, standing orders, SEPA direct debits CORE
-and B2B, with their listings, changes and deletions), the securities business [Messages C.4],
+pending transactions, electronic statements), payments (single, instant, internal, scheduled, batch, standing orders, SEPA direct debits CORE
+and B2B, with their listings, changes and deletions; the payer's return of a debit), the user's trusted payees and exemption orders, the securities business [Messages C.4],
 PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
 
 - Operations that name an account accept `&Account` (from the bank) or an `AccountRef`. A single
@@ -306,7 +306,8 @@ PIN and TAN-media management, and `Custom` (tier 2); `op`'s rustdoc is the list.
   allow one order needing a TAN per message.
 - A confirmation the bank asks for (securities, 3060) is a new order, not an engine step (§19.1).
 - **A read nobody waits for must not reach the user's phone.** Only a request with `HKTAN` can make
-  the bank ask for a TAN or an approval. `PendingTransactions::without_tan` (`Plan::unattended`) is
+  the bank ask for a TAN or an approval. `PendingTransactions::without_tan` (`Plan::unattended`), also
+  on `RecipientAccounts`, `StandingOrders`, `ScheduledTransfers` and `InstantStatus`, is
   refused before sending where it would carry one (`NotOffered::AuthenticationRequired`), and not
   repeated with one after a 9075 against `HIPINS` (§14.2), so it never returns a challenge.
 
@@ -755,8 +756,11 @@ unexecuted (a lost or unreadable answer, a broken envelope, another message numb
 every failure of a status request) becomes `InDoubt` with the error as its cause and a
 `DoubtReason`. What a readable answer means is one decision table (`dialog::decision`, documented
 row by row with citations): hard refusals first, then the payee check, then a demand on the user,
-then 3945, and only then the strict order verdict: an order sent with `HKTAN` is executed only on a
-code that accepts it or its `HKTAN`, or 3076. **Acceptance is never the fall-through.**
+then 3945, and only then the strict order verdict: an order sent with `HKTAN` or with a payee check
+is executed only on a code that accepts it or its `HKTAN`, or 3076; one the bank has no entry for
+(3010, a deletion of something gone) only on a success code of its own. An order without `HKTAN` that
+the bank holds for its payee check (3090, no code for the order) is confirmed like one whose `HKTAN`
+is void. **Acceptance is never the fall-through.**
 
 ### 15.3 Tracing (`trace`)
 
@@ -846,6 +850,10 @@ rustdoc documents every call with a runnable example):
   and converts the purpose to the EPC basic set by default; the `PreparedOrder` shows summary and
   every conversion *before* submission; the conversion can be switched off; `submit` re-checks only
   its binding (`Error::Stale`) and the capacity.
+- **An internal transfer goes only where the bank says it may** [Messages C.10.2.8.2]: `submit` sends
+  `HKCUM` only if `HICUB` named the payee in the same dialog (read by the application or by the plan
+  itself, before the order and without a TAN). A failure of that list is a failure of a read: the
+  order was never sent and is not in doubt.
 - **Nothing acknowledged is dropped**: electronic statements are handed over before
   `acknowledge_documents`; accepted orders stay until `acknowledge(reply.intent())`.
 - It returns the core's `Step` and `Challenge`, re-exported, and one flat `Error` that keeps the
@@ -989,7 +997,7 @@ through the same ground with the examples' code, and `tests/api/guide` makes the
 same order and checks the results. The core's examples are in `crates/kontofux-fints/examples/`
 (`setup`, `statement`, `transfer`, `resume`, `store`, plus `challenges`, `securities`, `services`);
 the stable application API has `banking-setup`, `banking-read`, `banking-transfer`,
-`banking-scheduled` and `banking-services`, and `kontofux-fints-keys` has `keyfile`. An application
+`banking-scheduled`, `banking-internal`, `banking-returned`, `banking-trusted`, `banking-exemption` and `banking-services`, and `kontofux-fints-keys` has `keyfile`. An application
 starts with the banking examples.
 
 ### 18.1 First-time setup (async)

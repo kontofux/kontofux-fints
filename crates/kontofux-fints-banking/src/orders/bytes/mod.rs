@@ -15,8 +15,11 @@
 //! unknown or repeated tag is refused, because a value this version does
 //! not fully understand cannot be submitted as exactly what was shown.
 
+mod exemption;
 mod held;
 mod recipe;
+mod returned;
+mod trusted;
 
 use kontofux_fints::limits::{LimitExceeded, LimitKind};
 use kontofux_fints::state::StateError;

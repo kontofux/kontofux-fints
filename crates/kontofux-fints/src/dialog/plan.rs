@@ -12,8 +12,8 @@
 use super::Operation;
 use super::vop::VopRequest;
 use crate::compat::{Conformance, Deviation, DeviationKind, Deviations, Location, Profile};
-use crate::error::{Error, NotOffered};
-use crate::feedback::{Diagnostic, Feedback, FeedbackSet, Incomplete, ReturnCode, Scope};
+use crate::error::{Error, NotOffered, ProtocolError};
+use crate::feedback::{Diagnostic, Feedback, FeedbackSet, Incomplete, Rejection, ReturnCode, Scope};
 use crate::sca::PayeeCheck;
 use crate::state::{AccessState, Account, Changes, Permission};
 use crate::types::{AccountRef, DialogId, SegmentId};
@@ -23,7 +23,7 @@ use crate::v3::segment::pintan::Hitan;
 use crate::v3::segment::{DecodeCx, EncodeError, Family, Segment, codec};
 use crate::v3::wire::{RawSegment, SegmentBuf, Writer};
 
-use super::answer::unreadable;
+use super::answer::{Continuation, continuation, unreadable};
 
 /// One segment of a plan, written at the number the engine gives it.
 ///
@@ -200,6 +200,17 @@ impl PlanCx<'_> {
             _ => Ok(()),
         }
     }
+
+    /// Refuses `segment` if the user parameter data rule it out for the
+    /// user as a whole ([`NotOffered::NotPermitted`]): for a transaction
+    /// that belongs to no account
+    /// ([`UserParameters::permission`](crate::state::UserParameters::permission)).
+    pub(crate) fn permitted_to_user(&self, segment: SegmentId) -> Result<(), Error> {
+        match self.state.user().map(|user| user.permission(segment)) {
+            Some(Permission::NotPermitted) => Err(Error::NotOffered(NotOffered::NotPermitted { segment })),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// The account of the user parameter data that `account` names: by IBAN
@@ -322,6 +333,18 @@ impl AnswerCx<'_, '_> {
         })
     }
 
+    /// Refuses an answer that carries no list where it should: "none there"
+    /// is a fact the bank has to state with 3010, so an answer with neither
+    /// the segment `id` (in the version asked for) nor that code is
+    /// [`ProtocolError::MissingSegment`], never an empty list. For an answer
+    /// that gave no `id` to read.
+    pub(crate) fn states_none(&self, id: SegmentId) -> Result<(), Error> {
+        match self.says_no_entries() && !self.carries(id) {
+            true => Ok(()),
+            false => Err(Error::Protocol(ProtocolError::MissingSegment(id))),
+        }
+    }
+
     /// Whether the answer carries a segment with `id`, in any version.
     pub(crate) fn carries(&self, id: SegmentId) -> bool {
         self.incoming.segments().any(|segment| segment.head().id == id)
@@ -341,6 +364,51 @@ impl AnswerCx<'_, '_> {
     pub(crate) fn left_out(&mut self, segment: SegmentId, count: usize) {
         if count > 0 {
             self.diagnostics.push(Diagnostic::Incomplete(Incomplete::left_out(segment, count)));
+        }
+    }
+
+    /// Records the segments with `id` that came in none of the versions
+    /// `read`: each lists one entry the library cannot read, so the list is
+    /// not all the bank sent, and an empty one is not "none there".
+    pub(crate) fn left_out_versions(&mut self, id: SegmentId, read: &[u16]) {
+        let unread = |segment: &RawSegment<'_, '_>| segment.head().id == id && !read.contains(&segment.head().version);
+        let count = self.incoming.segments().filter(unread).count();
+        self.left_out(id, count);
+    }
+
+    /// Refuses an answer without a segment `id`, in any version, that does
+    /// not say that there is none: the bank states it with 3010 or with a
+    /// success code ([`FeedbackSet::lists_none`]); one with only a warning
+    /// (an approval is open, there is more) is no empty list. An
+    /// [`Error::Rejected`] with the bank's codes and not a broken answer:
+    /// the dialog stays open. A page the bank cut (3040) goes on or is
+    /// incomplete as any other.
+    pub(crate) fn lists_none(&self, id: SegmentId) -> Result<(), Error> {
+        let cut = continuation(self.feedback, self.refers_to) != Continuation::None;
+        if self.carries(id) || cut || self.says_no_entries() || self.feedback.lists_none(self.refers_to) {
+            return Ok(());
+        }
+        Err(Error::Rejected(Rejection::new(self.feedback.clone(), self.deviations.as_slice().to_vec())))
+    }
+
+    /// Records, where the bank says that its answer is not all there is
+    /// ([`FeedbackSet::says_not_all`]) and gives no point to continue from,
+    /// that the list is cut: [`Incomplete::CutWithoutContinuation`]. Not
+    /// where it lists nothing and says 3010, that there is none.
+    pub(crate) fn listed_in_part(&mut self, id: SegmentId) {
+        let none = !self.carries(id) && self.says_no_entries();
+        let goes_on = continuation(self.feedback, self.refers_to) != Continuation::None;
+        if self.feedback.says_not_all(self.refers_to) && !goes_on && !none {
+            self.diagnostics.push(Diagnostic::Incomplete(Incomplete::CutWithoutContinuation));
+        }
+    }
+
+    /// Records, where the bank says that more follows (3040), that no request
+    /// continues this answer: the reply is
+    /// [`Incomplete::CutWithoutContinuation`] and names no touchdown point.
+    pub(crate) fn cannot_continue(&mut self) {
+        if continuation(self.feedback, self.refers_to) != Continuation::None {
+            self.diagnostics.push(Diagnostic::Incomplete(Incomplete::CutWithoutContinuation));
         }
     }
 

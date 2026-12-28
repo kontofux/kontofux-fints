@@ -4,7 +4,7 @@
 use kontofux_fints::blocking::{Store, Transport};
 use kontofux_fints::env::Clock;
 use kontofux_fints::op::{
-    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DirectDebit as DebitOrder,
+    BatchDirectDebit, BatchTransfer, CreateStandingOrder, CreditTransfer, DirectDebit as DebitOrder, InternalTransfer,
     ModifyScheduledTransfer, ModifyStandingOrder, OrderReceipt, PendingTransfer, ScheduledTransfer, StandingOrder,
     StandingOrderSchedule,
 };
@@ -72,6 +72,69 @@ impl<T, S> Bank<T, S> {
         speed: Speed,
     ) -> Result<PreparedOrder<CreditTransfer>, Error> {
         orders::transfer(&self.ready()?, account, transfer, speed)
+    }
+
+    /// Prepares a transfer from `account` to one of the accounts the bank
+    /// keeps as recipients for it ("SEPA-Übertrag", `HKCUM`), usually the
+    /// user's own accounts at the same bank. Many banks need no TAN for it:
+    /// [`Capabilities::service`](crate::Capabilities::service) for
+    /// [`Service::InternalTransfer`](crate::Service::InternalTransfer) says
+    /// so, and whether the bank offers it at all.
+    ///
+    /// Take the payee from [`Bank::recipient_accounts`]
+    /// ([`Transfer::to_recipient`]). [`Bank::submit`] sends the transfer
+    /// only if the bank lists the payee's IBAN (and BIC, where the transfer
+    /// has one) in the same dialog: it uses the list the application read in
+    /// it, or fetches the list itself first. The transfer has no execution
+    /// date and is no instant payment; the payee's name is converted to the
+    /// DK set where the bank's is outside it, and the conversion listed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Bank::prepare_transfer`]; [`Error::NotOffered`] also where the
+    /// bank does not list the recipients; [`Error::Field`] for `account`
+    /// itself as payee.
+    ///
+    /// [`Bank::submit`] adds, nothing sent: [`Error::Field`] with
+    /// [`FieldProblem::NotListed`](crate::FieldProblem::NotListed) for a
+    /// payee the bank does not list
+    /// ([`ListIncomplete`](crate::FieldProblem::ListIncomplete) where its list
+    /// had entries that could not be read); [`Error::NotOffered`] with
+    /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired)
+    /// where the bank gives the list only with a TAN: call
+    /// [`Bank::recipient_accounts`], answer its challenge and submit again
+    /// (check for it before [`Error::remedy`], which says to contact the
+    /// bank for everything that is not offered).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kontofux_fints_testkit::{bank::{MockBank, MockRecipientAccount, Scenario}, env::FixedClock, fixtures};
+    /// # use kontofux_fints_banking::blocking::Bank;
+    /// use kontofux_fints_banking::{Amount, Step, Transfer};
+    /// # let (own, savings) = (fixtures::iban(fixtures::IBAN), fixtures::iban(fixtures::SECOND_IBAN));
+    /// # let recipient = MockRecipientAccount::new(own, savings, fixtures::HOLDER);
+    /// # let mock = MockBank::new(Scenario::new().recipient_account(recipient));
+    /// # let mut bank = Bank::builder(mock.setup(), mock.clone()).clock(FixedClock::default()).build();
+    /// # let credentials = fixtures::credentials();
+    /// # bank.synchronize(&credentials)?;
+    /// # bank.select_tan_method(fixtures::tan_method())?;
+    /// # bank.login(&credentials)?;
+    /// # let account = bank.known_accounts()[0].clone();
+    /// if let Step::Done(recipients) = bank.recipient_accounts(&credentials, &account)? {
+    ///     let savings = &recipients.value()[0];
+    ///     let transfer = Transfer::to_recipient(savings, Amount::eur("200")?)?.purpose("Rücklage");
+    ///     let order = bank.prepare_internal_transfer(&account, &transfer)?;
+    ///     let step = bank.submit(&credentials, order)?;
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn prepare_internal_transfer(
+        &mut self,
+        account: &Account,
+        transfer: &Transfer,
+    ) -> Result<PreparedOrder<InternalTransfer>, Error> {
+        orders::internal(&self.ready()?, account, transfer)
     }
 
     /// Prepares a credit transfer executed on `date` (`HKCSE`). The date
@@ -398,7 +461,14 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<OrderReceipt, O> {
         let limit = self.access.setup().limits().max_order_records();
         let record = (self.access.accepted_orders().len(), self.access.orders_in_doubt().len(), limit);
-        let start = orders::submit(self.access.setup().access(), self.access.state(), record, order);
+        let start = orders::submit(
+            self.access.setup().access(),
+            self.access.state(),
+            record,
+            order,
+            &self.facade,
+            self.max_pages(),
+        );
         self.drive(credentials, start)
     }
 }

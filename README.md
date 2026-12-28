@@ -40,7 +40,9 @@ What is implemented: dialogs, synchronisation, one-step banks, strong
 customer authentication (TAN, decoupled approval, TAN media, photoTAN),
 Verification of Payee, accounts, balances, statements with pages (MT940
 and camt), pending transactions, electronic statements, single, instant,
-scheduled and batch transfers, standing orders, direct debits, securities
+internal (to the accounts a bank keeps as recipients),
+scheduled and batch transfers, standing orders, direct debits and their
+return, the user's trusted payees and exemption orders, securities
 (holdings, transactions, orders), PIN and TAN-medium management. RAH-10 key files
 exist in the unstable tier. The changes towards the first release are
 collected in [`CHANGELOG.md`](CHANGELOG.md).

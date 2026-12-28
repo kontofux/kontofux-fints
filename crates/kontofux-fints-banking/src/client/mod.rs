@@ -3,12 +3,14 @@
 //! plans (docs/API.md §7); its methods are documented on the blocking twin.
 
 mod builder;
+mod exemption;
 mod held;
 mod orders;
 mod read;
 mod record;
 mod session;
 mod state;
+mod trusted;
 
 pub use self::builder::BankBuilder;
 
@@ -59,6 +61,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ) -> Stepped<O::Value, O> {
         let Start { need, plan, call } = start?;
         self.facade.admit(self.access.dialog_state(), need)?;
+        plan.begin(&mut self.facade);
         self.run(credentials, plan, call).await
     }
 
@@ -91,6 +94,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
             }
             Call::Execute(op) => Fed::Stepped(access.execute(credentials, op).await),
             Call::List(op) => Fed::Listed(access.execute(credentials, op).await),
+            Call::Recipients(op) => Fed::Recipients(access.execute(credentials, op).await),
             Call::Manage(op) => Fed::Stepped(access.manage(credentials, op).await),
             Call::Resume(resume) => Fed::Stepped(access.resume(credentials, resume).await),
             Call::End(with) => Fed::Ended(access.end(with.as_ref().unwrap_or(credentials)).await, with),

@@ -13,14 +13,16 @@ use kontofux_fints::feedback::{Diagnostic, Reply};
 #[non_exhaustive]
 pub enum Gap {
     /// The bank listed entries the library could not read or represent
-    /// (an account without IBAN, a schedule outside the standard), and left
-    /// them out.
+    /// (an account without IBAN, a schedule outside the standard, a standing
+    /// order or scheduled transfer in a segment version it does not know),
+    /// and left them out.
     EntriesLeftOut {
         /// How many.
         count: u32,
     },
-    /// The bank cut its answer without a point to continue from: the rest
-    /// cannot be requested.
+    /// The bank cut its answer without a point to continue from, or says of
+    /// a list of standing orders or scheduled transfers that it is not all:
+    /// the rest cannot be requested.
     CutWithoutContinuation,
     /// Entries of a statement could not be read (an amount that is no
     /// amount); the statement's entries do not add up to its balances.

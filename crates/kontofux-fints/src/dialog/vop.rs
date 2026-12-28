@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use super::answer::{Answer, Continuation, continuation, unreadable};
 use super::build::{Sent, Step};
+use super::decision::payee_open;
 use super::plan::{Part, Plan};
 use super::resubmission::{Resubmission, VopStep};
 use crate::compat::{Profile, Quirk};
@@ -171,7 +172,7 @@ pub(crate) fn flow(answer: &mut Answer<'_>, sent: &Sent, state: &AccessState) ->
                 valid_until: None,
             };
             let vop_id = hivoo.vop_id.into_bytes();
-            if voided(answer, sent) {
+            if voided(answer, sent) || held(answer, sent, vop.number) {
                 return Ok(VopFlow::Decide(check, VopStep::Confirm { vop_id }));
             }
             Ok(VopFlow::Continue { check: Some(check), confirm: Some(vop_id) })
@@ -215,9 +216,10 @@ fn checked(
     }
     let vop_id = hivpp.vop_id.map(Bytes::into_bytes);
     // A result that comes without the order needs the order again; so does
-    // one whose authorisation the bank voided [VOP E.8.1 (4), (5)].
+    // one whose authorisation the bank voided [VOP E.8.1 (4), (5)], and one
+    // the bank holds an order without `HKTAN` for.
     match vop_id {
-        Some(vop_id) if sent.parts.is_empty() || voided(answer, sent) => {
+        Some(vop_id) if sent.parts.is_empty() || voided(answer, sent) || held(answer, sent, number) => {
             VopFlow::Decide(check, VopStep::Confirm { vop_id })
         }
         // Without 3091 the bank expects the confirmation, with the answer to
@@ -278,6 +280,33 @@ fn status(result: Option<&SingleResult>, report: bool, no_deviation: Option<Stri
 /// message counts.
 fn voided(answer: &Answer<'_>, sent: &Sent) -> bool {
     sent.hktan.is_some() && answer.feedback.contains(ReturnCode::APPROVAL_VOID)
+}
+
+/// Whether the bank holds an order sent without `HKTAN` (its `HIPINS`
+/// exempts the transaction) until its payee check `number` is confirmed:
+/// there is no `HKTAN` to void with 3945, so the check's own 3090 "Ergebnis
+/// des Namensabgleichs prüfen" ("Aufklärungstext beachten" for an opt-out)
+/// says so (not beside 3091, "VOP-Ausführungsauftrag nicht benötigt"), and
+/// the order has no code that accepts it [VOP C.10.7.1.1,
+/// C.10.7.1.2]. Without 3090 nothing says that the order may be sent again:
+/// what became of it is then the order verdict's to say, which counts no
+/// success of the message for it unless the check is [`settled`]
+/// ([`super::decision`]).
+fn held(answer: &Answer<'_>, sent: &Sent, number: u16) -> bool {
+    let feedback = &answer.feedback;
+    sent.hktan.is_none() && payee_open(feedback, number) && !sent.parts.iter().any(|part| feedback.accepts(*part))
+}
+
+/// Whether nothing of the payee check can hold the order any more, so that
+/// a success of the message is the order's too [Formals B.7.5.2]: there was
+/// no check, the request confirmed it (`HKVPA`), or the bank said that
+/// nothing deviates (0025) or that it needs no confirmation (3091) and
+/// `awaited` none. Never beside a 3090 that asks for a decision.
+pub(crate) fn settled(answer: &Answer<'_>, sent: &Sent, awaited: bool) -> bool {
+    let Some(vop) = sent.vop.as_ref() else { return true };
+    let confirmed = matches!(vop.request, VopRequest::Confirm { .. });
+    let no_deviation = || !awaited && no_deviation(&answer.feedback, vop.number).is_some();
+    !payee_open(&answer.feedback, vop.number) && (confirmed || no_deviation())
 }
 
 /// "Aufklärungstext strukturiert" of the parameter segment `P` [VOP D].

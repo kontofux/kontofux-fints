@@ -20,6 +20,13 @@ Nothing has been released yet. The first release will contain:
   Payee, accounts, balances, statements with pages (MT940 and camt), the
   list of pending transactions some banks keep beside them (`HKVMK`,
   `PendingTransactions`), electronic statements, single, instant, scheduled and batch transfers,
+  transfers to the accounts the bank keeps as recipients (`HKCUB`, `HKCUM`: `RecipientAccounts`,
+  `InternalTransfer`), the return of a direct debit by its payer (`HKDSB`, `HKDSW`:
+  `ReturnableDebits`, `ReturnDirectDebit`), the user's trusted payees ("PSD2 Whitelist", `HKPWB`,
+  `HKPWE`, `HKPWA`, `HKPWL`: `TrustedPayees`, `AddTrustedPayee`, `ChangeTrustedPayee`,
+  `RemoveTrustedPayee`), the user's exemption orders ("Freistellungsaufträge", `HKFRD`, `HKFRA`,
+  `HKFRN`, `HKFRL`: `ExemptionOrders`, `CreateExemptionOrder`, `ChangeExemptionOrder`,
+  `DeleteExemptionOrder`),
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
   business transactions need a TAN (`Capabilities::service`,
@@ -39,6 +46,34 @@ Nothing has been released yet. The first release will contain:
   `Transactions::pending_is_complete` says whether they are all,
   `Transactions::pending_list` why not, and `pending_transactions` asks for
   the list alone.
+  Standing orders, scheduled transfers and the status of an instant payment
+  can be read without the user: `standing_orders_without_tan`,
+  `scheduled_transfers_without_tan` and `instant_status_without_tan` never
+  return a challenge, and a bank that wants a TAN for the request is
+  `NotOffered::AuthenticationRequired` (`without_tan` on `StandingOrders`,
+  `ScheduledTransfers` and `InstantStatus` in the protocol library). An order
+  the bank lists in a segment version the library does not know is a gap of
+  the list (`Gap::EntriesLeftOut`), never "none".
+  Transfers between the user's own accounts at a bank ("SEPA-Übertrag",
+  often without a TAN): `recipient_accounts` lists the accounts the bank
+  accepts, `prepare_internal_transfer` prepares a transfer to one of them,
+  and `submit` sends it only if the bank listed the account in the same
+  dialog; `Service::InternalTransfer` says whether the bank offers it and
+  whether it needs a TAN.
+  Returning a direct debit ("Lastschriftwiderspruch"): `returnable_debits`
+  lists what the bank takes back, `prepare_debit_return` prepares the return
+  of one, also of a debit known from a statement where the bank allows it;
+  `Capabilities::debit_returns` says what the bank needs and charges.
+  Trusted payees, whom the bank may pay without a TAN: `trusted_payees`
+  lists them, `prepare_add_trusted_payee`, `prepare_change_trusted_payee`
+  and `prepare_remove_trusted_payee` change the list. It belongs to the
+  user: `UserParameters::permission` and `Capabilities::service` count what
+  the user parameter data permit without naming an account.
+  Exemption orders for investment income: `exemption_orders` lists them with
+  their periods and what was used, `prepare_exemption_order`,
+  `prepare_change_exemption_order` and `prepare_delete_exemption_order`
+  submit, change and delete one. A joint order needs the partner's agreement,
+  stated by the user.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The

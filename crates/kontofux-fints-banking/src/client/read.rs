@@ -4,12 +4,12 @@ use kontofux_fints::client::{Store, Transport};
 use kontofux_fints::feedback::Reply;
 use kontofux_fints::op::{
     Accounts, AcknowledgeStatements, Balance, Balances, DepotStatement, DepotTransactions, ElectronicStatements,
-    InstantPaymentStatus, InstantStatus, PendingTransactions, SecuritiesOrderState, SecuritiesOrders, Statement,
-    StatementOverview, StatementSummary,
+    InstantPaymentStatus, InstantStatus, PendingTransactions, RecipientAccount, RecipientAccounts,
+    SecuritiesOrderState, SecuritiesOrders, Statement, StatementOverview, StatementSummary,
 };
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::state::Account;
-use kontofux_fints::types::OrderId;
+use kontofux_fints::types::{OrderId, SegmentId};
 
 use super::{Bank, Stepped};
 use crate::depot::{self as securities, DepotActivity, Holdings};
@@ -18,7 +18,7 @@ use crate::error::Error;
 use crate::period::Period;
 use crate::plan;
 use crate::transactions::Transactions;
-use crate::{calls, collect, pending};
+use crate::{calls, collect, internal, pending};
 
 impl<T: Transport, S: Store> Bank<T, S> {
     /// The async twin of [`blocking::Bank::accounts`](crate::blocking::Bank::accounts).
@@ -28,6 +28,20 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// As there.
     pub async fn accounts(&mut self, credentials: &Credentials) -> Stepped<Vec<Account>, Accounts> {
         let start = calls::accounts(self.max_pages());
+        self.drive(credentials, start).await
+    }
+
+    /// The async twin of [`blocking::Bank::recipient_accounts`](crate::blocking::Bank::recipient_accounts).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn recipient_accounts(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+    ) -> Stepped<Vec<RecipientAccount>, RecipientAccounts> {
+        let start = internal::recipient_accounts(account, self.max_pages());
         self.drive(credentials, start).await
     }
 
@@ -182,6 +196,21 @@ impl<T: Transport, S: Store> Bank<T, S> {
         account: &Account,
         order_id: &OrderId,
     ) -> Stepped<InstantPaymentStatus, InstantStatus> {
-        self.drive(credentials, calls::instant_status(account, order_id)).await
+        self.drive(credentials, calls::instant_status(InstantStatus::of(account, order_id))).await
+    }
+
+    /// The async twin of [`blocking::Bank::instant_status_without_tan`](crate::blocking::Bank::instant_status_without_tan).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn instant_status_without_tan(
+        &mut self,
+        credentials: &Credentials,
+        account: &Account,
+        order_id: &OrderId,
+    ) -> Result<Reply<InstantPaymentStatus>, Error> {
+        let start = calls::instant_status(InstantStatus::of(account, order_id).without_tan());
+        plan::unattended(self.drive(credentials, start).await, SegmentId::from_static("HKIPS"))
     }
 }

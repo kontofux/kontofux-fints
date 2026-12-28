@@ -12,10 +12,11 @@ use std::ops::RangeInclusive;
 use super::capabilities::{Capabilities, Service, StatementFormat};
 use super::schemas::{self, SepaOrder};
 use crate::compat::Profile;
-use crate::types::SepaDescriptor;
+use crate::types::{Amount, SepaDescriptor};
 use crate::v3::segment::business::batch::{HiccmsV1, Hkccm};
 use crate::v3::segment::business::camt::{HicazsV1, Hkcaz};
 use crate::v3::segment::business::debit::batch::{HibmesV1, HibmesV2, HidmesV1, HidmesV2, Hkbme, Hkdme};
+use crate::v3::segment::business::debit::returned::{HidsbsV1, HidswsV1, Hkdsb, Hkdsw};
 use crate::v3::segment::business::instant::{HiipmsV1, HiipmsV2, Hkipm};
 use crate::v3::segment::business::scheduled::{HicsesV1, Hkcse};
 use crate::v3::segment::business::securities::status::HiwsosV5;
@@ -23,6 +24,7 @@ use crate::v3::segment::business::standing::{
     DeleteParameters, HicdesV1, HicdlsV1, HicdlsV2, HicdnsV1, Hkcde, Hkcdl, Hkcdn, ModifyParameters,
 };
 use crate::v3::segment::business::statement::{HikazsV5, HikazsV6, HikazsV7, Hkkaz};
+use crate::v3::segment::business::trusted::{HipwasV2, Hkpwa};
 use crate::v3::segment::{Catalog, Family, Segment};
 
 impl Capabilities<'_> {
@@ -146,6 +148,42 @@ impl Capabilities<'_> {
         Some(StandingOrderDeletion::of(&parameters))
     }
 
+    /// How the bank takes back direct debits ("Lastschriftwiderspruch"
+    /// [Messages C.10.2.5.2, C.10.2.5.3]): from the parameters of the return
+    /// (`HIDSWS`) and of the list of returnable debits (`HIDSBS`); `None` if
+    /// the bank offers no return.
+    pub fn debit_returns(&self) -> Option<DebitReturns> {
+        self.best::<Hkdsw>()?;
+        let returns = self.parameters::<HidswsV1>().map(|hidsws| hidsws.parameters);
+        let list = self.best::<Hkdsb>().and_then(|_| self.parameters::<HidsbsV1>()).map(|hidsbs| hidsbs.parameters);
+        Some(DebitReturns {
+            order_data_required: returns.as_ref().is_none_or(|returns| returns.order_data_required),
+            price: returns
+                .and_then(|returns| returns.price)
+                .map(|price| Amount { value: price.value, currency: price.currency }),
+            period_allowed: list.is_some_and(|list| list.period_allowed),
+            retention_days: list.map(|list| days(list.retention_days.get())).filter(|days| *days > 0),
+        })
+    }
+
+    /// What a change of a trusted payee may touch ("Ändern … erlaubt" of
+    /// `HIPWAS` [Messages C.11.4.2]); `None` if the bank offers no change:
+    /// remove the entry and add it again.
+    pub fn trusted_payee_changes(&self) -> Option<TrustedPayeeChanges> {
+        match self.best::<Hkpwa>()? {
+            // "Es können grundsätzlich alle Felder geändert werden."
+            1 => Some(TrustedPayeeChanges { entry_name: true, name: true, account: true }),
+            _ => {
+                let parameters = self.parameters::<HipwasV2>()?.parameters;
+                Some(TrustedPayeeChanges {
+                    entry_name: parameters.entry_name_changeable,
+                    name: parameters.payee_name_changeable,
+                    account: parameters.account_changeable,
+                })
+            }
+        }
+    }
+
     /// Whether a listing of securities orders may ask for a copy of each
     /// order ("Orderauskunft gewünscht erlaubt" of `HIWSOS`,
     /// [`SecuritiesOrders::with_order_copies`](crate::op::SecuritiesOrders::with_order_copies));
@@ -258,6 +296,42 @@ impl StandingOrderDeletion {
             order_data_required: parameters.order_data_required,
         }
     }
+}
+
+/// What a change of a trusted payee may touch, from "Parameter Eintrag in
+/// einer PSD2 Whitelist ändern" (`HIPWAS` [Messages D]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TrustedPayeeChanges {
+    /// "Ändern Name Whitelist-Eintrag erlaubt": the user's name for it.
+    pub entry_name: bool,
+    /// "Ändern SEPA-Name Begünstigter erlaubt".
+    pub name: bool,
+    /// "Ändern Kontoverbindung international Begünstigter erlaubt".
+    pub account: bool,
+}
+
+/// How the bank takes back direct debits, from "Parameter
+/// SEPA-Lastschriftwiderspruch" (`HIDSWS`) and "Parameter Bestand
+/// SEPA-Lastschriftwiderspruch" (`HIDSBS`) [Messages D].
+///
+/// The parameters name no deadline: the periods of the SEPA scheme apply,
+/// and the bank refuses a late return.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DebitReturns {
+    /// "Senden der Auftragsdaten erforderlich": the bank identifies a debit
+    /// by its data (account, booking, amount, creditor), so that one known
+    /// only from a statement can be returned; otherwise by its own id,
+    /// which only its list gives. `true` where the bank does not say.
+    pub order_data_required: bool,
+    /// "Rückgabepreis": what the bank charges for a return, if it says so.
+    pub price: Option<Amount>,
+    /// "Zeitraum möglich": whether the list may be limited to a period.
+    pub period_allowed: bool,
+    /// "Speicherzeitraum": for how many days back the bank lists returnable
+    /// debits; `None` if it has no list or does not say.
+    pub retention_days: Option<u16>,
 }
 
 /// A number of days of the parameter data (`num ..4`), which always fits.

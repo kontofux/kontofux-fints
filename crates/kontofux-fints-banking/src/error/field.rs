@@ -14,14 +14,25 @@ pub enum Field {
     OrderingName,
     /// The IBAN of the user's account the order is for.
     AccountIban,
-    /// The name of the payee of a transfer.
+    /// The name of the payee of a transfer, or of a trusted payee.
     PayeeName,
     /// The IBAN of the payee of a transfer.
     PayeeIban,
     /// The BIC of the payee's bank.
     PayeeBic,
-    /// The name of the creditor of a direct debit: the user.
+    /// The entry of the trusted payees an order changes or removes.
+    TrustedPayee,
+    /// The user's own name for an entry of the trusted payees.
+    EntryName,
+    /// The name of the creditor of a direct debit: the user, or for a debit
+    /// that is returned the one who collected it.
     CreditorName,
+    /// The IBAN of the creditor of a direct debit that is returned.
+    CreditorIban,
+    /// The BIC of that creditor's bank.
+    CreditorBic,
+    /// The bank's id of a direct debit that is returned.
+    DebitId,
     /// The creditor identifier ("Gläubiger-Identifikationsnummer").
     CreditorId,
     /// The name of the debtor of a direct debit.
@@ -38,6 +49,14 @@ pub enum Field {
     EndToEndId,
     /// The amount.
     Amount,
+    /// The exemption order an order changes or deletes.
+    ExemptionOrder,
+    /// The last day of an exemption order.
+    ValidTo,
+    /// The marital status an exemption order is given for.
+    MaritalStatus,
+    /// The partner's agreement to a joint exemption order.
+    PartnerConsent,
     /// The transactions of a batch.
     Transactions,
 }
@@ -50,7 +69,12 @@ impl Field {
             Self::PayeeName => "the payee's name",
             Self::PayeeIban => "the payee's IBAN",
             Self::PayeeBic => "the payee's BIC",
+            Self::TrustedPayee => "the entry of the trusted payees",
+            Self::EntryName => "the name of the trusted payee's entry",
             Self::CreditorName => "the creditor's name",
+            Self::CreditorIban => "the creditor's IBAN",
+            Self::CreditorBic => "the creditor's BIC",
+            Self::DebitId => "the bank's id of the direct debit",
             Self::CreditorId => "the creditor identifier",
             Self::DebtorName => "the debtor's name",
             Self::DebtorIban => "the debtor's IBAN",
@@ -59,6 +83,10 @@ impl Field {
             Self::Purpose => "the purpose",
             Self::EndToEndId => "the end-to-end identification",
             Self::Amount => "the amount",
+            Self::ExemptionOrder => "the exemption order",
+            Self::ValidTo => "the last day",
+            Self::MaritalStatus => "the marital status",
+            Self::PartnerConsent => "the partner's agreement",
             Self::Transactions => "the transactions",
         }
     }
@@ -98,8 +126,21 @@ pub enum FieldProblem {
     /// An amount in another currency than the euro: SEPA payments are in
     /// euro.
     NotEuro,
+    /// The bank does not list the account, or not with this BIC, among those
+    /// a transfer of this kind may go to
+    /// ([`recipient_accounts`](crate::blocking::Bank::recipient_accounts));
+    /// or the last list read in the dialog does not have the entry an order
+    /// changes or removes as the order shows it, or an order on it was sent
+    /// since: read the list again.
+    NotListed,
+    /// The account or entry is not among those of [`FieldProblem::NotListed`] that
+    /// could be read, but the bank's list had entries that could not: it
+    /// may be one of them.
+    ListIncomplete,
     /// Not allowed here (an ordering name of its own for one transfer of a
-    /// batch: the batch has one).
+    /// batch: the batch has one; the user's own account as payee;
+    /// a last day before the first; an exemption order over a negative
+    /// amount or a fraction of a cent).
     NotAllowed,
 }
 
@@ -154,6 +195,8 @@ impl fmt::Display for FieldError {
             FieldProblem::Duplicate => f.write_str(" repeats another transaction's"),
             FieldProblem::TooMany { max } => write!(f, ": the bank accepts at most {max}"),
             FieldProblem::NotEuro => f.write_str(" is not in euro"),
+            FieldProblem::NotListed => f.write_str(" is not among those the bank listed"),
+            FieldProblem::ListIncomplete => f.write_str(" cannot be confirmed: the bank's list was read incompletely"),
             FieldProblem::NotAllowed => f.write_str(" is not allowed here"),
         }
     }

@@ -106,7 +106,9 @@ pub enum Incomplete {
     /// could not be read (each is also a
     /// [`DeviationKind::UnreadableEntry`](crate::compat::DeviationKind::UnreadableEntry))
     /// or the library cannot represent them (an account without IBAN or
-    /// number, a schedule outside the standard's ranges).
+    /// number, a schedule outside the standard's ranges), or, for standing
+    /// orders and scheduled transfers, the bank sent them in a segment
+    /// version the library does not know.
     EntriesLeftOut {
         /// The segment that listed them.
         segment: SegmentId,
@@ -115,7 +117,8 @@ pub enum Incomplete {
     },
     /// The bank cut its answer (code 3040, Formals B.6.3) without a
     /// continuation point ("Aufsetzpunkt") the library can send back: the
-    /// rest cannot be requested.
+    /// rest cannot be requested. For standing orders and scheduled transfers
+    /// also where it says without 3040 that this is not all (3000, 3080).
     CutWithoutContinuation,
 }
 

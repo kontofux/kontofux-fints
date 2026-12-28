@@ -29,6 +29,8 @@
 //! | [`PendingTransactions`] | `HKVMK` | per page a fragment of an MT942 with the transactions not booked yet |
 //! | [`TanMedia`] | `HKTAB` | the user's TAN media |
 //! | [`CreditTransfer`] | `HKCCS`, instant: `HKIPZ` | [`OrderReceipt`] |
+//! | [`RecipientAccounts`] | `HKCUB` | the [`RecipientAccount`]s an [`InternalTransfer`] may go to, per page |
+//! | [`InternalTransfer`] | `HKCUM` | [`OrderReceipt`] |
 //! | [`InstantStatus`] | `HKIPS` | [`InstantPaymentStatus`] |
 //! | [`ScheduledTransfer`] | `HKCSE` | [`OrderReceipt`] |
 //! | [`ScheduledTransfers`] | `HKCSB` | the pending [`PendingTransfer`]s, per page |
@@ -44,6 +46,12 @@
 //! | [`DirectDebit`], [`BatchDirectDebit`] | `HKDSE`, `HKDME`; B2B `HKBSE`, `HKBME` | [`OrderReceipt`] |
 //! | [`ScheduledDebits`], [`DebitBatches`] | `HKDBS`, `HKDMB`; B2B `HKBBS`, `HKBMB` | the pending [`ScheduledDebit`]s, [`ScheduledDebitBatch`]es, per page |
 //! | [`ModifyDirectDebit`], [`CancelDirectDebit`], [`CancelDebitBatch`] | `HKDSA`, `HKDSL`, `HKDML`; B2B `HKBSA`, `HKBSL`, `HKBML` | [`OrderReceipt`] |
+//! | [`ReturnableDebits`] | `HKDSB` | the [`ReturnableDebit`]s of the user's account, per page |
+//! | [`ReturnDirectDebit`] | `HKDSW` | [`OrderReceipt`] |
+//! | [`TrustedPayees`] | `HKPWB` | the [`TrustedPayee`]s of the user (PSD2 whitelist), per page |
+//! | [`AddTrustedPayee`], [`ChangeTrustedPayee`], [`RemoveTrustedPayee`] | `HKPWE`, `HKPWA`, `HKPWL` | [`OrderReceipt`] |
+//! | [`ExemptionOrders`] | `HKFRD` | the [`ExemptionOrder`]s of the user (tax on investment income), per page |
+//! | [`CreateExemptionOrder`], [`ChangeExemptionOrder`], [`DeleteExemptionOrder`] | `HKFRA`, `HKFRN`, `HKFRL` | [`OrderReceipt`] |
 //! | [`DepotStatement`], [`DepotTransactions`] | `HKWPD`, `HKWDU` | per page an MT 535 or MT 536 fragment |
 //! | [`SecuritiesOrder`], [`ChangeSecuritiesOrder`], [`CancelSecuritiesOrder`] | `HKWPO`, `HKWOA`, `HKWPS` | [`SecuritiesOrderReceipt`] |
 //! | [`SecuritiesOrders`] | `HKWSO` | [`SecuritiesOrderState`]s, per page |
@@ -105,7 +113,9 @@ mod batch;
 mod custom;
 mod debit;
 mod electronic;
+mod exemption;
 mod instant;
+mod internal;
 mod pages;
 mod payment;
 mod pending;
@@ -120,6 +130,7 @@ mod standing;
 mod statement;
 mod tan_management;
 mod transfer;
+mod trusted;
 
 use crate::error::Error;
 use crate::types::Date;
@@ -133,13 +144,19 @@ pub use self::batch::BatchTransfer;
 pub use self::custom::{Custom, RawReply};
 pub use self::debit::{
     BatchDirectDebit, CancelDebitBatch, CancelDirectDebit, Cancellation, DebitBatches, DebitScheme, DirectDebit,
-    ModifyDirectDebit, ScheduledDebit, ScheduledDebitBatch, ScheduledDebits,
+    ModifyDirectDebit, ReturnDirectDebit, ReturnReason, ReturnableDebit, ReturnableDebits, ScheduledDebit,
+    ScheduledDebitBatch, ScheduledDebits,
 };
 pub use self::electronic::{
     AcknowledgeStatements, DocumentFormat, ElectronicStatement, ElectronicStatements, ReceiptStatus, StatementOverview,
     StatementReceipt, StatementSummary,
 };
+pub use self::exemption::{
+    ChangeExemptionOrder, CreateExemptionOrder, DeleteExemptionOrder, ExemptionAccounts, ExemptionKind, ExemptionOrder,
+    ExemptionOrderDetails, ExemptionOrders, MaritalStatus,
+};
 pub use self::instant::{InstantPaymentStatus, InstantStatus, PaymentStatus};
+pub use self::internal::{InternalTransfer, RecipientAccount, RecipientAccounts};
 pub use self::pages::PageCursor;
 pub use self::pending::{PendingTransactions, PendingTransactionsPage};
 pub use self::pin::{ChangePin, LockPin, UnlockPin};
@@ -165,6 +182,9 @@ pub use self::tan_management::{
     SynchronizeTanGenerator,
 };
 pub use self::transfer::CreditTransfer;
+pub use self::trusted::{
+    AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, TrustedPayee, TrustedPayeeDetails, TrustedPayees,
+};
 pub use crate::dialog::{Login, Operation, OperationKind, Paged, SyncSummary, Synchronize, TanMedia, TanMedium};
 pub use crate::payload::{CollectError, Collector, Payload, PayloadFormat, RequestedExecution, SepaDocument};
 pub use crate::v3::segment::CodeValue;

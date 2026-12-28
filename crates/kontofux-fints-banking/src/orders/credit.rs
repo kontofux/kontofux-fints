@@ -9,8 +9,8 @@
 
 use kontofux_fints::error::NotOffered;
 use kontofux_fints::op::{
-    BatchTransfer, CreateStandingOrder, CreditTransfer, ModifyScheduledTransfer, ModifyStandingOrder, PendingTransfer,
-    ScheduledTransfer, SepaDocument, StandingOrder, StandingOrderSchedule,
+    BatchTransfer, CreateStandingOrder, CreditTransfer, InternalTransfer, ModifyScheduledTransfer, ModifyStandingOrder,
+    PendingTransfer, ScheduledTransfer, SepaDocument, StandingOrder, StandingOrderSchedule,
 };
 use kontofux_fints::state::{Account, SepaOrder, Service};
 use kontofux_fints::types::{Date, OrderId, SegmentId};
@@ -38,6 +38,18 @@ pub(crate) fn transfer(
     ready.offered(service, account)?;
     let descriptor = ready.pain001(Schemas::Offered(sepa), kind)?;
     ready.prepare(account, descriptor, Inputs::Transfer(transfer.clone(), speed))
+}
+
+/// `prepare_internal_transfer`: that the bank lists the payee is checked
+/// with the submission, in the bank's list of that time.
+pub(crate) fn internal(
+    ready: &Ready<'_>,
+    account: &Account,
+    transfer: &Transfer,
+) -> Result<PreparedOrder<InternalTransfer>, Error> {
+    ready.offered(Service::InternalTransfer, account)?;
+    let descriptor = ready.pain001(Schemas::Offered(SepaOrder::InternalTransfer), OrderKind::InternalTransfer)?;
+    ready.prepare(account, descriptor, Inputs::Internal(transfer.clone()))
 }
 
 /// `prepare_scheduled_transfer`: the date within the bank's lead days.
@@ -159,6 +171,23 @@ pub(super) fn write_transfer(recipe: &Recipe, transfer: &Transfer, speed: Speed)
             op = op.instant();
         }
         AnyOrder::Credit(match &transfer.reference {
+            Some(reference) => op.with_reference(reference.clone()),
+            None => op,
+        })
+    })
+}
+
+/// A transfer to one of the bank's recipient accounts, never the debited
+/// account itself.
+pub(super) fn write_internal(recipe: &Recipe, transfer: &Transfer) -> Result<Writing, Error> {
+    if recipe.account.iban() == Some(&transfer.payee_iban) {
+        return Err(FieldError::new(Field::PayeeIban, FieldProblem::NotAllowed).into());
+    }
+    let name = transfer.ordering_name.as_deref();
+    let (summary, checked) = summarise(recipe, OrderKind::InternalTransfer, &[transfer], name)?;
+    written(recipe, summary, checked, |summary, document| {
+        let op = InternalTransfer::new(summary.account.clone(), document);
+        AnyOrder::Internal(match &transfer.reference {
             Some(reference) => op.with_reference(reference.clone()),
             None => op,
         })
@@ -304,7 +333,7 @@ fn summarise(
     for (index, transfer) in transfers.iter().enumerate() {
         checked.transaction = (transfers.len() > 1).then_some(index);
         let generate = kind.is_batch().then_some((recipe.id, index));
-        let payment = payment(&mut checked, transfer, generate, &payments)?;
+        let payment = payment(&mut checked, kind, transfer, generate, &payments)?;
         payments.push(payment);
     }
     checked.transaction = None;
@@ -316,6 +345,7 @@ fn summarise(
 /// their own.
 fn payment(
     checked: &mut Checked,
+    kind: OrderKind,
     transfer: &Transfer,
     generate: Option<(DocumentId, usize)>,
     earlier: &[Payment],
@@ -324,7 +354,11 @@ fn payment(
         return Err(FieldError::new(Field::OrderingName, FieldProblem::NotAllowed)
             .in_transaction(checked.transaction.unwrap_or_default()));
     }
-    let name = checked.name(Field::PayeeName, &transfer.payee_name)?;
+    // The payee's name of an internal transfer comes from the bank's list.
+    let name = match kind {
+        OrderKind::InternalTransfer => checked.bank_name(Field::PayeeName, &transfer.payee_name)?,
+        _ => checked.name(Field::PayeeName, &transfer.payee_name)?,
+    };
     checked.euro(transfer.amount)?;
     let purpose = checked.purpose(&transfer.purpose, !transfer.convert_purpose)?;
     let end_to_end_id = checked.end_to_end_id(transfer.end_to_end_id.as_deref(), generate, earlier)?;

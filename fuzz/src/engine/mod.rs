@@ -22,8 +22,8 @@ use kontofux_fints::types::TanMethodId;
 mod business;
 
 use self::business::{
-    batch_total, business, business_login, monthly, november, payee_check, pending_list, statement_next_page,
-    transfer_tan,
+    batch_total, business, business_login, exemption_list, monthly, november, payee_check, pending_list,
+    recipient_list, returnable_list, statement_next_page, transfer_tan, trusted_list,
 };
 pub(crate) use self::business::{business_state, login_challenge, transfer_challenge};
 use crate::world::{SequenceEntropy, account, credentials, document, env, setup, tan};
@@ -81,11 +81,21 @@ pub enum Stage {
     /// HKVMK without HKTAN at the bank that lists pending transactions
     /// [Messages C.2.1.1.5].
     PendingList,
+    /// HKCUB at the bank that keeps recipient accounts [Messages
+    /// C.10.2.8.2.1].
+    RecipientList,
+    /// HKDSB at the bank that takes back direct debits [Messages
+    /// C.10.2.5.3].
+    ReturnableList,
+    /// HKPWB at the bank that keeps trusted payees [Messages C.11.4.3].
+    TrustedList,
+    /// HKFRD at the bank that keeps exemption orders [Messages C.9.1.1].
+    ExemptionList,
 }
 
 impl Stage {
     /// Every stage.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 28] = [
         Self::AnonymousInit,
         Self::AnonymousEnd,
         Self::Sync,
@@ -110,6 +120,10 @@ impl Stage {
         Self::StandingList,
         Self::StatementNextPage,
         Self::PendingList,
+        Self::RecipientList,
+        Self::ReturnableList,
+        Self::TrustedList,
+        Self::ExemptionList,
     ];
 
     /// The stage of a selector.
@@ -145,6 +159,10 @@ impl Stage {
             Self::StandingList => vector!("business/standing-delete/02-list.response.fints"),
             Self::StatementNextPage => vector!("business/statement-mt940/03-page.response.fints"),
             Self::PendingList => vector!("business/pending/02-page.response.fints"),
+            Self::RecipientList => vector!("business/internal-list/02-page.response.fints"),
+            Self::ReturnableList => vector!("business/return-list/02-list.response.fints"),
+            Self::TrustedList => vector!("business/trust-list/02-list.response.fints"),
+            Self::ExemptionList => vector!("business/exempt-list/02-list.response.fints"),
         }
     }
 
@@ -177,6 +195,10 @@ impl Stage {
             Self::StandingList => business(StandingOrders::of(account()), answer),
             Self::StatementNextPage => statement_next_page(answer),
             Self::PendingList => pending_list(answer),
+            Self::RecipientList => recipient_list(answer),
+            Self::ReturnableList => returnable_list(answer),
+            Self::TrustedList => trusted_list(answer),
+            Self::ExemptionList => exemption_list(answer),
         }
     }
 }

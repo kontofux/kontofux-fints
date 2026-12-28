@@ -7,11 +7,14 @@ pub(crate) mod checks;
 mod credit;
 mod debit;
 mod document;
+mod exemption;
 mod held;
 mod prepared;
 mod recipe;
+mod returned;
 mod summary;
 mod transfer;
+mod trusted;
 
 use kontofux_fints::error::{NotOffered, SetupRequired};
 use kontofux_fints::op::{Payload, PayloadFormat};
@@ -21,17 +24,27 @@ use kontofux_fints::types::{AccountRef, Date, SegmentId, SepaDescriptor};
 use kontofux_fints_formats::bridge;
 
 pub(crate) use self::checks::DocumentId;
-pub(crate) use self::credit::{batch, change_scheduled, change_standing_order, scheduled, standing_order, transfer};
+pub(crate) use self::credit::{
+    batch, change_scheduled, change_standing_order, internal, scheduled, standing_order, transfer,
+};
 pub use self::debit::{DebitCollection, DirectDebit};
 pub(crate) use self::debit::{debit, debits};
+pub use self::exemption::ExemptionOrderSummary;
+pub(crate) use self::exemption::{
+    change_exemption_order, create_exemption_order, delete_exemption_order, is_listed_exemption,
+};
 pub use self::held::Effective;
 pub(crate) use self::held::{delete_scheduled, delete_standing_order, suspend_standing_order};
 use self::prepared::Binding;
 pub(crate) use self::prepared::submit;
 pub use self::prepared::{FieldConversion, PreparedOrder};
 use self::recipe::{Inputs, Recipe};
+pub use self::returned::DebitReturnSummary;
+pub(crate) use self::returned::return_debit;
 pub use self::summary::{CollectionSummary, DebitMandate, OrderKind, OrderSummary, Payment};
 pub use self::transfer::{BatchOptions, Speed, Transfer};
+pub use self::trusted::TrustedPayeeSummary;
+pub(crate) use self::trusted::{add_trusted_payee, change_trusted_payee, is_listed_payee, remove_trusted_payee};
 use crate::error::Error;
 use crate::plan::Request;
 
@@ -74,6 +87,7 @@ impl Ready<'_> {
 fn segment(service: Service) -> SegmentId {
     SegmentId::from_static(match service {
         Service::InstantTransfer => "HKIPZ",
+        Service::InternalTransfer => "HKCUM",
         Service::ScheduledTransfer => "HKCSE",
         Service::BatchTransfer => "HKCCM",
         Service::InstantBatchTransfer => "HKIPM",

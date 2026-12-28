@@ -6,16 +6,17 @@
 //! The pending transfers are what the ledger says: every executed `HKCSE`,
 //! with the document of its last change, unless it was deleted.
 
-use kontofux_fints::types::Iban;
+use kontofux_fints::types::{Iban, Touchdown};
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::segment::business::scheduled::{
     DeleteScheduledParameters, HicsaV1, HicsasV1, HicsbV1, HicsbV2, HicsbsV1, HicsbsV2, HicseV1, HicsesV1, HicslsV1,
     HkcsaV1, HkcsbV1, HkcsbV2, HkcseV1, HkcslV1, ScheduledListParametersV1, ScheduledListParametersV2,
     ScheduledTransferParameters,
 };
+use kontofux_fints::v3::segment::group::Kti;
 use kontofux_fints::v3::wire::RawSegment;
 
-use super::common::{Head, binary, execute, head, kti, num, record, refuse, text};
+use super::common::{Head, binary, entries_page, execute, head, kti, list_page, num, record, refuse, text};
 use super::transfer::debtor;
 use super::{Cx, Handler};
 use crate::bank::scenario::Scenario;
@@ -60,6 +61,7 @@ impl Handler for ScheduledTransfer {
 }
 
 /// A pending scheduled transfer as the ledger leaves it.
+#[derive(Clone)]
 struct Pending {
     order_id: String,
     account: Iban,
@@ -122,24 +124,23 @@ impl Handler for ScheduledTransfers {
             .collect())
     }
 
+    fn page(&self, request: &RawSegment<'_, '_>) -> u32 {
+        list_request(request).map_or(1, |(_, touchdown)| list_page(touchdown.as_ref()))
+    }
+
     /// One `HICSB` per pending transfer of the account, in the version of
-    /// the request; 3010 if there is none.
+    /// the request, cut as [`Scenario::entries_per_page`] says; 3010 if
+    /// there is none.
     fn handle(&self, cx: &mut Cx<'_>, request: &RawSegment<'_, '_>) -> Result<(), EncodeError> {
-        let account = match request.head().version {
-            2 => decode::<HkcsbV2>(*request).map(|hkcsb| hkcsb.account),
-            _ => decode::<HkcsbV1>(*request).map(|hkcsb| hkcsb.account),
-        };
-        let Some(account) = account.ok().and_then(|account| debtor(cx.scenario, &account)) else {
+        let asked = list_request(request)
+            .and_then(|(account, touchdown)| debtor(cx.scenario, &account).map(|account| (account, touchdown)));
+        let Some((account, touchdown)) = asked else {
             refuse(cx, 9210, "Keine gültige IBAN des Kunden.");
             return Ok(());
         };
         let listed: Vec<Pending> = pending(cx).into_iter().filter(|pending| pending.account == account).collect();
-        if listed.is_empty() {
-            cx.answer.segment(cx.reference, 3010, "Es liegen keine Einträge vor.");
-            return Ok(());
-        }
         let descriptor = listed_schema(cx.scenario);
-        for pending in listed {
+        for pending in entries_page(cx, Transaction::ScheduledTransfers, &listed, touchdown.as_ref()) {
             let (account, document, order_id) =
                 (kti(cx.scenario, &pending.account)?, binary(&pending.document)?, Some(text(&pending.order_id)?));
             let descriptor = descriptor.clone();
@@ -169,8 +170,15 @@ impl Handler for ScheduledTransfers {
                 }
             });
         }
-        cx.answer.segment(cx.reference, 20, "Auftrag ausgeführt.");
         Ok(())
+    }
+}
+
+/// The account and touchdown point of `HKCSB` 1 or 2 (same elements).
+fn list_request(request: &RawSegment<'_, '_>) -> Option<(Kti, Option<Touchdown>)> {
+    match request.head().version {
+        2 => decode::<HkcsbV2>(*request).ok().map(|hkcsb| (hkcsb.account, hkcsb.touchdown)),
+        _ => decode::<HkcsbV1>(*request).ok().map(|hkcsb| (hkcsb.account, hkcsb.touchdown)),
     }
 }
 

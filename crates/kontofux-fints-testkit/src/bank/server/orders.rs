@@ -140,6 +140,8 @@ pub(crate) fn run(
         answer: &mut *answer,
         reference,
         standing_orders: &mut bank.standing_orders,
+        trusted: &mut bank.trusted,
+        exemptions: &mut bank.exemptions,
         debits: &mut bank.debits,
         securities: &mut bank.securities,
         services: &mut bank.services,

@@ -10,6 +10,7 @@
 //! | [Messages C.10.2.5.4.5, C.10.2.5.4.6, C.10.2.6.2.4, C.10.2.6.2.5, C.10.3.2.2.4, C.10.3.3.2.3] list the pending debits | HKDBS, HIDBS, HIDBSS, HKBBS, HIBBS, HIBBSS (1, 2); HKDMB, HIDMB, HIDMBS, HKBMB, HIBMB, HIBMBS (1) | [`list`] |
 //! | [Messages C.10.2.5.4.4, C.10.2.6.2.3] change a pending debit | HKDSA, HIDSA, HIDSAS, HKBSA, HIBSA, HIBSAS (1) | [`modify`] |
 //! | [Messages C.10.2.5.4.7, C.10.2.6.2.6, C.10.3.2.2.5, C.10.3.3.2.4] cancel a pending debit or batch | HKDSL, HIDSLS, HKBSL, HIBSLS, HKDML, HIDMLS, HKBML, HIBMLS (1) | [`cancel`] |
+//! | [Messages C.10.2.5.2, C.10.2.5.3] the payer's side: the debits that can be returned, the return of one | HKDSB, HIDSB, HIDSBS, HKDSW, HIDSWS (1) | [`returned`] |
 //! | [Messages D] Minimale/Maximale Vorlaufzeit SEPA-Lastschrift, -Firmenlastschrift | the coded lead times of version 2 | [`lead`] |
 //!
 //! The document is the synthetic one of [`values`](super::values) (its
@@ -20,6 +21,7 @@ mod cancel;
 mod lead;
 mod list;
 mod modify;
+mod returned;
 mod single;
 
 use kontofux_fints::types::SepaDescriptor;

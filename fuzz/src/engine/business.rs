@@ -4,7 +4,10 @@
 use std::sync::OnceLock;
 
 use kontofux_fints::dialog::{Authenticated, Dialog, Exec, Login, Operation, Paged, Transmit};
-use kontofux_fints::op::{CreditTransfer, PendingTransactions, StandingOrderSchedule, Statement, StatementFormat};
+use kontofux_fints::op::{
+    CreditTransfer, ExemptionOrders, PendingTransactions, RecipientAccounts, ReturnableDebits, StandingOrderSchedule,
+    Statement, StatementFormat, TrustedPayees,
+};
 use kontofux_fints::sca::Challenge;
 use kontofux_fints::state::AccessState;
 use kontofux_fints::types::{Amount, Currency, Decimal, TanMethodId};
@@ -95,12 +98,57 @@ pub(super) fn statement_next_page(answer: &[u8]) -> bool {
 pub(super) fn pending_list(answer: &[u8]) -> bool {
     static BANK: OnceLock<AccessState> = OnceLock::new();
     let bpd = vector!("business/pending-bank/01-bpd.response.fints");
-    let mut state = BANK.get_or_init(|| synchronize(fetch_bpd(bpd))).clone();
+    let login = vector!("business/pending-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, PendingTransactions::of(account()).without_tan(), answer)
+}
+
+/// The recipient accounts of internal transfers, likewise
+/// (`vectors/business/internal-bank`).
+pub(super) fn recipient_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/internal-bank/01-bpd.response.fints");
+    let login = vector!("business/internal-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, RecipientAccounts::of(account()), answer)
+}
+
+/// The direct debits that can be returned, likewise
+/// (`vectors/business/return-bank`).
+pub(super) fn returnable_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/return-bank/01-bpd.response.fints");
+    let login = vector!("business/return-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, ReturnableDebits::of(account()), answer)
+}
+
+/// The user's trusted payees, likewise (`vectors/business/trust-bank`).
+pub(super) fn trusted_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/trust-bank/01-bpd.response.fints");
+    let login = vector!("business/trust-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, TrustedPayees::of(account()), answer)
+}
+
+/// The user's exemption orders, likewise (`vectors/business/exempt-bank`).
+pub(super) fn exemption_list(answer: &[u8]) -> bool {
+    static BANK: OnceLock<AccessState> = OnceLock::new();
+    let bpd = vector!("business/exempt-bank/01-bpd.response.fints");
+    let login = vector!("business/exempt-bank/03-login.response.fints");
+    listing(&BANK, bpd, login, ExemptionOrders::all(), answer)
+}
+
+/// The answer to `request` at a bank with parameter data of its own,
+/// synchronised once in `bank`.
+fn listing<O: Operation>(
+    bank: &OnceLock<AccessState>,
+    bpd: &'static [u8],
+    login: &[u8],
+    request: O,
+    answer: &[u8],
+) -> bool {
+    let mut state = bank.get_or_init(|| synchronize(fetch_bpd(bpd))).clone();
     state.select_tan_method(TanMethodId::new(912).expect("method")).expect("select");
     let mut entropy = SequenceEntropy::default();
-    let login = vector!("business/pending-bank/03-login.response.fints");
     let opened = done(golden(open_login(&state, &mut entropy), login, &mut state, &mut entropy));
-    let request = PendingTransactions::of(account()).without_tan();
     let Ok(transmit) = opened.dialog.execute(request, &state, &credentials(), &mut env(&mut entropy)) else {
         panic!("the golden request is sent");
     };

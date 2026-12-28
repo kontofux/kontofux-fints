@@ -3,12 +3,14 @@
 //! `async`; both run the same sans-IO plans (docs/API.md §7).
 
 mod builder;
+mod exemption;
 mod held;
 mod orders;
 mod read;
 mod record;
 mod session;
 mod state;
+mod trusted;
 
 pub use self::builder::BankBuilder;
 
@@ -104,6 +106,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
     fn drive<O: Request>(&mut self, credentials: &Credentials, start: Result<Start<O>, Error>) -> Stepped<O::Value, O> {
         let Start { need, plan, call } = start?;
         self.facade.admit(self.access.dialog_state(), need)?;
+        plan.begin(&mut self.facade);
         self.run(credentials, plan, call)
     }
 
@@ -136,6 +139,7 @@ impl<T: Transport, S: Store> Bank<T, S> {
             }
             Call::Execute(op) => Fed::Stepped(access.execute(credentials, op)),
             Call::List(op) => Fed::Listed(access.execute(credentials, op)),
+            Call::Recipients(op) => Fed::Recipients(access.execute(credentials, op)),
             Call::Manage(op) => Fed::Stepped(access.manage(credentials, op)),
             Call::Resume(resume) => Fed::Stepped(access.resume(credentials, resume)),
             Call::End(with) => Fed::Ended(access.end(with.as_ref().unwrap_or(credentials)), with),

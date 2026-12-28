@@ -158,6 +158,9 @@ pub struct UserParameters {
     version: u16,
     usage: UpdUsage,
     accounts: Vec<Account>,
+    /// The transactions any `HIUPD` lists, also one without an account:
+    /// "nicht kontobezogene Geschäftsvorfälle" (Formals E.3).
+    permitted: Vec<SegmentId>,
     segments: Vec<SegmentBuf>,
 }
 
@@ -180,6 +183,19 @@ impl UserParameters {
         &self.accounts
     }
 
+    /// What the user parameter data say about `segment` for the user,
+    /// whatever the account: for a transaction that belongs to no account
+    /// ("nicht kontobezogene Geschäftsvorfälle", Formals E.3), such as the
+    /// trusted payees. [`Permission::Permitted`] if they list it for any
+    /// account or without one.
+    pub fn permission(&self, segment: SegmentId) -> Permission {
+        match (self.permitted.contains(&segment), self.lists_all_permitted()) {
+            (true, _) => Permission::Permitted,
+            (false, true) => Permission::NotPermitted,
+            (false, false) => Permission::BankDecides,
+        }
+    }
+
     /// The segments exactly as the bank sent them.
     pub(crate) fn segments(&self) -> &[SegmentBuf] {
         &self.segments
@@ -196,12 +212,16 @@ impl UserParameters {
             .ok_or(SegmentError::missing("HIUPA"))?;
         let hiupa = codec::from_bytes::<HiupaV4>(hiupa.as_bytes(), cx)?.segment;
         let mut accounts = Vec::new();
+        let mut permitted: Vec<SegmentId> = Vec::new();
         for segment in segments.iter().filter(|segment| segment.head().id == HiupdV6::ID) {
             match decode_hiupd(segment, cx) {
-                Ok(hiupd) => accounts.extend(
-                    Account::from_hiupd(&hiupd)
-                        .map(|account| Account { complete_list: hiupa.usage == UpdUsage::ListedOnly, ..account }),
-                ),
+                Ok(hiupd) => {
+                    permitted.extend(hiupd.transactions.iter().map(|transaction| transaction.segment));
+                    accounts.extend(
+                        Account::from_hiupd(&hiupd)
+                            .map(|account| Account { complete_list: hiupa.usage == UpdUsage::ListedOnly, ..account }),
+                    );
+                }
                 Err(error) => {
                     let head = segment.head();
                     let location = Location { segment: Some(head.id), number: Some(head.number), element: None };
@@ -210,7 +230,9 @@ impl UserParameters {
             }
         }
         let version = u16::try_from(hiupa.upd_version.get()).unwrap_or(u16::MAX);
-        Ok(Self { version, usage: hiupa.usage, accounts, segments })
+        permitted.sort_unstable();
+        permitted.dedup();
+        Ok(Self { version, usage: hiupa.usage, accounts, permitted, segments })
     }
 }
 

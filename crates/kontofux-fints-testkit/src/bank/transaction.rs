@@ -24,6 +24,12 @@ pub enum Transaction {
     CreditTransfer,
     /// SEPA instant payment, `HKIPZ` [Messages C.10.2.9.1].
     InstantTransfer,
+    /// The accounts kept as recipients of internal transfers, `HKCUB`
+    /// [Messages C.10.2.8.2.1].
+    RecipientAccounts,
+    /// SEPA transfer to one of those accounts, `HKCUM` [Messages
+    /// C.10.2.8.2.2].
+    InternalTransfer,
     /// Scheduled SEPA credit transfer, `HKCSE` [Messages C.10.2.2.1].
     ScheduledTransfer,
     /// The pending scheduled SEPA credit transfers, `HKCSB` [Messages
@@ -81,6 +87,26 @@ pub enum Transaction {
     CancelDebitBatch,
     /// Cancellation of a pending batch of SEPA B2B direct debits, `HKBML` [Messages C.10.3.3.2.4].
     CancelB2bDebitBatch,
+    /// The direct debits the payer can return, `HKDSB` [Messages C.10.2.5.3].
+    ReturnableDebits,
+    /// Return of a direct debit by its payer, `HKDSW` [Messages C.10.2.5.2].
+    ReturnDirectDebit,
+    /// The payees the user trusts, `HKPWB` [Messages C.11.4.3].
+    TrustedPayees,
+    /// Adding a trusted payee, `HKPWE` [Messages C.11.4.1].
+    AddTrustedPayee,
+    /// Changing a trusted payee, `HKPWA` [Messages C.11.4.2].
+    ChangeTrustedPayee,
+    /// Removing a trusted payee, `HKPWL` [Messages C.11.4.4].
+    RemoveTrustedPayee,
+    /// The user's exemption orders, `HKFRD` [Messages C.9.1.1].
+    ExemptionOrders,
+    /// Submitting an exemption order, `HKFRA` [Messages C.9.1.2].
+    CreateExemptionOrder,
+    /// Changing an exemption order, `HKFRN` [Messages C.9.1.3].
+    ChangeExemptionOrder,
+    /// Deleting an exemption order, `HKFRL` [Messages C.9.1.4].
+    DeleteExemptionOrder,
     /// Electronic statement, `HKEKA` [Messages C.2.1.1.3].
     ElectronicStatement,
     /// Electronic statement as PDF, `HKEKP` [Messages C.2.5].
@@ -131,7 +157,7 @@ pub enum Transaction {
 
 impl Transaction {
     /// Every transaction the mock bank knows.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 69] = [
         Self::Accounts,
         Self::Balance,
         Self::StatementMt940,
@@ -140,6 +166,8 @@ impl Transaction {
         Self::TanMedia,
         Self::CreditTransfer,
         Self::InstantTransfer,
+        Self::RecipientAccounts,
+        Self::InternalTransfer,
         Self::ScheduledTransfer,
         Self::ScheduledTransfers,
         Self::ModifyScheduledTransfer,
@@ -167,6 +195,16 @@ impl Transaction {
         Self::CancelB2bDirectDebit,
         Self::CancelDebitBatch,
         Self::CancelB2bDebitBatch,
+        Self::ReturnableDebits,
+        Self::ReturnDirectDebit,
+        Self::TrustedPayees,
+        Self::AddTrustedPayee,
+        Self::ChangeTrustedPayee,
+        Self::RemoveTrustedPayee,
+        Self::ExemptionOrders,
+        Self::CreateExemptionOrder,
+        Self::ChangeExemptionOrder,
+        Self::DeleteExemptionOrder,
         Self::ElectronicStatement,
         Self::ElectronicStatementPdf,
         Self::ElectronicStatementCamt,
@@ -202,6 +240,8 @@ impl Transaction {
             Self::TanMedia => "HKTAB",
             Self::CreditTransfer => "HKCCS",
             Self::InstantTransfer => "HKIPZ",
+            Self::RecipientAccounts => "HKCUB",
+            Self::InternalTransfer => "HKCUM",
             Self::ScheduledTransfer => "HKCSE",
             Self::ScheduledTransfers => "HKCSB",
             Self::ModifyScheduledTransfer => "HKCSA",
@@ -229,6 +269,16 @@ impl Transaction {
             Self::CancelB2bDirectDebit => "HKBSL",
             Self::CancelDebitBatch => "HKDML",
             Self::CancelB2bDebitBatch => "HKBML",
+            Self::ReturnableDebits => "HKDSB",
+            Self::ReturnDirectDebit => "HKDSW",
+            Self::TrustedPayees => "HKPWB",
+            Self::AddTrustedPayee => "HKPWE",
+            Self::ChangeTrustedPayee => "HKPWA",
+            Self::RemoveTrustedPayee => "HKPWL",
+            Self::ExemptionOrders => "HKFRD",
+            Self::CreateExemptionOrder => "HKFRA",
+            Self::ChangeExemptionOrder => "HKFRN",
+            Self::DeleteExemptionOrder => "HKFRL",
             Self::ElectronicStatement => "HKEKA",
             Self::ElectronicStatementPdf => "HKEKP",
             Self::ElectronicStatementCamt => "HKECA",
@@ -255,12 +305,13 @@ impl Transaction {
     }
 
     /// Whether the transaction submits an order that the bank executes:
-    /// a payment or a change of a standing order.
+    /// a payment or a change of what the bank keeps for the user.
     pub const fn is_order(self) -> bool {
         matches!(
             self,
             Self::CreditTransfer
                 | Self::InstantTransfer
+                | Self::InternalTransfer
                 | Self::ScheduledTransfer
                 | Self::ModifyScheduledTransfer
                 | Self::DeleteScheduledTransfer
@@ -280,6 +331,13 @@ impl Transaction {
                 | Self::CancelB2bDirectDebit
                 | Self::CancelDebitBatch
                 | Self::CancelB2bDebitBatch
+                | Self::ReturnDirectDebit
+                | Self::AddTrustedPayee
+                | Self::ChangeTrustedPayee
+                | Self::RemoveTrustedPayee
+                | Self::CreateExemptionOrder
+                | Self::ChangeExemptionOrder
+                | Self::DeleteExemptionOrder
                 | Self::SecuritiesOrder
                 | Self::ChangeSecuritiesOrder
                 | Self::CancelSecuritiesOrder
@@ -317,6 +375,23 @@ impl Transaction {
                 | Self::SecuritiesOrderStatus
                 | Self::ChangeSecuritiesOrder
                 | Self::CancelSecuritiesOrder
+        )
+    }
+
+    /// Whether the transaction belongs to the user and to no account ("Es
+    /// besteht kein direkter Kontobezug" [Messages C.11.4]; an exemption
+    /// order holds for all accounts [Messages C.9.1.2]).
+    pub const fn is_of_the_user(self) -> bool {
+        matches!(
+            self,
+            Self::TrustedPayees
+                | Self::AddTrustedPayee
+                | Self::ChangeTrustedPayee
+                | Self::RemoveTrustedPayee
+                | Self::ExemptionOrders
+                | Self::CreateExemptionOrder
+                | Self::ChangeExemptionOrder
+                | Self::DeleteExemptionOrder
         )
     }
 
