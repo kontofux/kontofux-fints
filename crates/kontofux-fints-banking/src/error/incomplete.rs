@@ -13,8 +13,9 @@ use kontofux_fints::feedback::{Diagnostic, Reply};
 #[non_exhaustive]
 pub enum Gap {
     /// The bank listed entries the library could not read or represent
-    /// (an account without IBAN, a schedule outside the standard), and left
-    /// them out.
+    /// (an account without IBAN, a schedule outside the standard, a standing
+    /// order or scheduled transfer in a segment version it does not know),
+    /// and left them out.
     EntriesLeftOut {
         /// How many.
         count: u32,

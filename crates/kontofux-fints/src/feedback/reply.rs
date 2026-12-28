@@ -106,7 +106,9 @@ pub enum Incomplete {
     /// could not be read (each is also a
     /// [`DeviationKind::UnreadableEntry`](crate::compat::DeviationKind::UnreadableEntry))
     /// or the library cannot represent them (an account without IBAN or
-    /// number, a schedule outside the standard's ranges).
+    /// number, a schedule outside the standard's ranges), or, for standing
+    /// orders and scheduled transfers, the bank sent them in a segment
+    /// version the library does not know.
     EntriesLeftOut {
         /// The segment that listed them.
         segment: SegmentId,

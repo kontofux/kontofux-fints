@@ -6,6 +6,7 @@
 use kontofux_fints::Error;
 use kontofux_fints::error::EncodeError;
 use kontofux_fints::error::NotOffered;
+use kontofux_fints::feedback::{Diagnostic, Incomplete};
 use kontofux_fints::op::{
     Accounts, Balance, CreditTransfer, DeleteStandingOrder, DepotStatement, DepotTransactions, ModifyStandingOrder,
     StandingOrderSchedule, StandingOrders, Statement, StatementFormat, SuspendStandingOrder,
@@ -14,7 +15,7 @@ use kontofux_fints::state::{SepaOrder, Service};
 use kontofux_fints::types::OrderId;
 use kontofux_fints::types::{AccountRef, SegmentId, SepaDescriptor};
 use kontofux_fints_testkit::bank::{
-    MockBalance, MockDepot, MockStandingOrder, MockStatement, MockTanMedium, Scenario, Transaction,
+    At, MockBalance, MockDepot, MockStandingOrder, MockStatement, MockTanMedium, Reshape, Scenario, Transaction,
 };
 use kontofux_fints_testkit::fixtures;
 
@@ -28,6 +29,7 @@ both_drivers!(
     the_tan_media_are_listed_with_hktab_4,
     depot_statement_and_transactions_use_hkwpd_5_and_hkwdu_4,
     standing_orders_are_listed_and_deleted_in_version_2,
+    held_orders_in_a_version_nobody_knows_are_left_out_and_said,
     a_standing_order_is_suspended_in_version_2,
     with_national_accounts_allowed_the_kti_carries_iban_bic_and_the_national_elements,
     with_national_accounts_forbidden_the_kti_carries_iban_and_bic_only,
@@ -154,6 +156,27 @@ fn standing_orders_are_listed_and_deleted_in_version_2<F: Flavour>() {
 
     assert_eq!(bank.ledger().executed()[0].transaction(), Transaction::DeleteStandingOrder);
     assert_eq!((sent_version(&bank, "HKCDB"), sent_version(&bank, "HKCDL")), (2, 2));
+}
+
+fn held_orders_in_a_version_nobody_knows_are_left_out_and_said<F: Flavour>() {
+    // Of three orders the second comes in version 9: an application that
+    // keeps the list must not take the two for all of it.
+    let hicdb = SegmentId::from_static("HICDB");
+    for version in [1, 2] {
+        let (find, replace) = (format!("HICDB:5:{version}:"), b"HICDB:5:9:".to_vec());
+        let edit = Reshape::Bytes { segment: hicdb, find: find.into_bytes(), replace };
+        let scenario =
+            ["SO-1", "SO-2", "SO-3"].into_iter().fold(Scenario::new(), |bank, id| bank.standing_order(rent(id)));
+        let scenario = scenario.segment_versions(Transaction::StandingOrders, &[version]);
+        let (_bank, mut access) = session::<F>(scenario.reshape(At::Transaction(Transaction::StandingOrders), [edit]));
+
+        let reply = done(access.execute(&fixtures::credentials(), StandingOrders::of(fixtures::account())));
+
+        let ids: Vec<_> = reply.value().iter().map(|order| order.order_id().map(OrderId::as_str)).collect();
+        assert_eq!(ids, [Some("SO-1"), Some("SO-3")]);
+        let left_out = Diagnostic::Incomplete(Incomplete::EntriesLeftOut { segment: hicdb, count: 1 });
+        assert_eq!(reply.diagnostics(), [left_out]);
+    }
 }
 
 fn a_standing_order_is_suspended_in_version_2<F: Flavour>() {

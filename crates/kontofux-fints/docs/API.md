@@ -457,6 +457,10 @@ The facade follows §3.1–§3.6 with these decisions:
   an application would keep what is gone for ever. A list that was lost, cannot be read or broke off
   after a page is `Failed`, and so is a refusal that ended the dialog, is about the login (also 9030,
   9040) or is for maintenance (9997) or technical reasons (9999).
+- **Standing orders and scheduled transfers in a segment version the library does not know** are
+  counted as `Incomplete::EntriesLeftOut` (`Gap::EntriesLeftOut`), with those it can read inside: an
+  application that keeps the list must be able to tell "none" from "not understood". An answer
+  without any order is an empty list, also with a success code alone (0020, no 3010).
 - **Lists the user did not ask for** (`standing_orders_without_tan`, `scheduled_transfers_without_tan`)
   are calls of their own that return `Result<Reply<Vec<Listed<_>>>, Error>`, not a `Step`: there is no
   challenge to handle, and today's calls stay as they are. A list the bank gives only with a TAN is

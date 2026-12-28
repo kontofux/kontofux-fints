@@ -6,8 +6,9 @@
 
 use kontofux_fints::error::DialogFate;
 use kontofux_fints::feedback::ReturnCode;
-use kontofux_fints_banking::ops::StandingOrderSchedule;
-use kontofux_fints_banking::{Account, Error, Gap, NotOffered, Reply, Step, Transfer};
+use kontofux_fints::types::SegmentId;
+use kontofux_fints_banking::ops::{PendingTransfer, StandingOrder, StandingOrderSchedule};
+use kontofux_fints_banking::{Account, Error, Gap, Listed, NotOffered, Reply, Step, Transfer};
 use kontofux_fints_testkit::bank::{
     At, Fault, MockAccount, MockBank, MockStandingOrder, MockTanMethod, Reshape, Sca, Scenario, Target, Transaction,
 };
@@ -28,6 +29,8 @@ both_facades!(
     a_list_that_is_not_there_is_no_list_with_a_tan,
     a_cut_list_is_incomplete,
     a_refusal_that_ends_the_dialog_says_so,
+    orders_in_an_unknown_version_are_a_gap_and_never_none,
+    a_success_code_alone_is_an_empty_list,
 );
 
 /// How many orders one of the two lists has, read without the user.
@@ -111,11 +114,11 @@ fn an_account_without_orders_says_so<F: Flavour>() {
     let (_mock, mut bank) = logged_in::<F>(Scenario::new());
     let account = flow::first_account(&mut bank);
 
-    for (_, _, read) in lists() {
+    for read in calls() {
         let reply = read(&mut bank, &account).unwrap();
 
         assert_eq!(*reply.value(), 0);
-        assert!(reply.feedback().contains(ReturnCode::NO_ENTRIES), "the bank's word, not an answer without a list");
+        assert!(reply.feedback().contains(ReturnCode::NO_ENTRIES), "the bank's word");
     }
 }
 
@@ -191,8 +194,7 @@ fn a_list_that_is_not_there_is_no_list_with_a_tan<F: Flavour>() {
 
 fn a_cut_list_is_incomplete<F: Flavour>() {
     // Cut (3040) without a point to continue at.
-    let cut =
-        |id| [Reshape::add(Target::Segment(kontofux_fints::types::SegmentId::from_static(id)), ReturnCode::TOUCHDOWN)];
+    let cut = |id| [Reshape::add(Target::Segment(SegmentId::from_static(id)), ReturnCode::TOUCHDOWN)];
     let scenario = holding().standing_orders_per_page(9).entries_per_page(SCHEDULED, 9);
     let scenario = scenario.reshape(At::Transaction(STANDING), cut("HKCDB"));
     let (_mock, mut bank, account) = session::<F>(scenario.reshape(At::Transaction(SCHEDULED), cut("HKCSB")));
@@ -221,5 +223,75 @@ fn a_refusal_that_ends_the_dialog_says_so<F: Flavour>() {
             assert!(error.feedback().is_some_and(|said| said.contains(ReturnCode::SCA_MISSING)), "{error:?}");
             assert_eq!((error.dialog(), bank.is_logged_in()), (DialogFate::Closed, false));
         }
+    }
+}
+
+/// The answer's segment `number` (the first order is 4) of the list that
+/// `id` asks for in version 9, which the library does not know.
+fn in_version_9(id: &str, number: u16) -> Reshape {
+    Reshape::Bytes {
+        segment: SegmentId::from_static(if id == "HKCDB" { "HICDB" } else { "HICSB" }),
+        find: format!(":{number}:2:").into_bytes(),
+        replace: format!(":{number}:9:").into_bytes(),
+    }
+}
+
+/// The three orders of each list in one answer, changed by `edits`.
+fn edited(edits: impl Fn(&'static str) -> Vec<Reshape>) -> Scenario {
+    let scenario = holding().standing_orders_per_page(9).entries_per_page(SCHEDULED, 9);
+    let scenario = scenario.reshape(At::Transaction(STANDING), edits("HKCDB"));
+    scenario.reshape(At::Transaction(SCHEDULED), edits("HKCSB"))
+}
+
+/// Both lists as [`lists`], without and with `without_tan`: what the bank
+/// sent is judged the same.
+fn calls<B: Facade>() -> [Read<B>; 4] {
+    let [(_, _, standing), (_, _, scheduled)] = lists();
+    [
+        standing,
+        scheduled,
+        |bank, account| {
+            Ok(done(Ok(bank.standing_orders(&fixtures::credentials(), account)?)).map(|orders| orders.len()))
+        },
+        |bank, account| {
+            Ok(done(Ok(bank.scheduled_transfers(&fixtures::credentials(), account)?)).map(|orders| orders.len()))
+        },
+    ]
+}
+
+/// The gap of an incomplete list and how many orders were read.
+fn incomplete(error: Error) -> (Vec<Gap>, usize) {
+    let Error::Incomplete(incomplete) = error else { panic!("{error:?}") };
+    let standing = incomplete.partial::<Vec<Listed<StandingOrder>>>().map(|reply| reply.value().len());
+    let scheduled = incomplete.partial::<Vec<Listed<PendingTransfer>>>().map(|reply| reply.value().len());
+    (incomplete.gaps().to_vec(), standing.or(scheduled).expect("a partial list"))
+}
+
+fn orders_in_an_unknown_version_are_a_gap_and_never_none<F: Flavour>() {
+    // All three orders, and one of them between two that are read.
+    for (numbers, left_out) in [(vec![4, 5, 6], 3), (vec![5], 1)] {
+        for read in calls() {
+            let edits = |id| numbers.iter().map(|number| in_version_9(id, *number)).collect();
+            let (_mock, mut bank, account) = session::<F>(edited(edits));
+
+            let error = read(&mut bank, &account).unwrap_err();
+
+            let expected = (vec![Gap::EntriesLeftOut { count: left_out }], 3 - numbers.len());
+            assert_eq!(incomplete(error), expected);
+            assert!(bank.is_logged_in());
+        }
+    }
+}
+
+fn a_success_code_alone_is_an_empty_list<F: Flavour>() {
+    // 0020 without an order and without 3010, as some banks answer.
+    let omitted = |id| vec![Reshape::Omit(SegmentId::from_static(if id == "HKCDB" { "HICDB" } else { "HICSB" }))];
+    for read in calls() {
+        let (_mock, mut bank, account) = session::<F>(edited(omitted));
+
+        let reply = read(&mut bank, &account).unwrap();
+
+        assert_eq!(*reply.value(), 0);
+        assert!(!reply.feedback().contains(ReturnCode::NO_ENTRIES));
     }
 }

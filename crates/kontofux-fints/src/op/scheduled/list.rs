@@ -13,9 +13,9 @@ use crate::op::{Cancellation, PaymentStatus};
 use crate::payload::{Payload, PayloadFormat};
 use crate::sealed;
 use crate::types::{AccountRef, OrderId, Touchdown};
-use crate::v3::segment::Family;
 use crate::v3::segment::business::scheduled::{HicsbV1, HicsbV2, HicsbsV2, Hkcsb, HkcsbV1, HkcsbV2};
 use crate::v3::segment::business::standing::SupportedPainMessages;
+use crate::v3::segment::{Family, Segment};
 
 /// Lists the pending scheduled transfers of an account (`HKCSB`): those
 /// submitted ([`super::ScheduledTransfer`]) and not yet executed, each with
@@ -204,9 +204,12 @@ impl Operation for ScheduledTransfers {
         })
     }
 
-    /// One `HICSB` per pending transfer; none (return code 3010) is an
-    /// empty list. A transfer whose account the library cannot represent
-    /// is left out.
+    /// One `HICSB` per pending transfer. A transfer whose account the
+    /// library cannot represent, or that came in a version of `HICSB` it
+    /// does not know, is left out and the reply marked incomplete
+    /// ([`Incomplete`](crate::feedback::Incomplete)). An answer without
+    /// `HICSB` is an empty list, with return code 3010 or without: banks
+    /// also answer with a success code alone.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<PendingTransfer>, Error> {
         let mut transfers = answer.listed::<HicsbV1, _>(|hicsb| {
             let listed = listing(&hicsb.account, hicsb.descriptor, hicsb.document, hicsb.order_id)?;
@@ -221,6 +224,7 @@ impl Operation for ScheduledTransfers {
                 ..listed
             })
         })?);
+        answer.left_out_versions(HicsbV1::ID, &[HicsbV1::VERSION, HicsbV2::VERSION]);
         Ok(transfers)
     }
 }

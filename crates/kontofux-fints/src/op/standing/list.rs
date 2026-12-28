@@ -10,10 +10,10 @@ use crate::op::address::kti;
 use crate::op::payment::{PainMessage, accepted_schemas};
 use crate::sealed;
 use crate::types::{AccountRef, Touchdown};
-use crate::v3::segment::Family;
 use crate::v3::segment::business::standing::{
     HicdbV1, HicdbV2, HicdbsV2, Hkcdb, HkcdbV1, HkcdbV2, SupportedPainMessages,
 };
+use crate::v3::segment::{Family, Segment};
 
 /// Lists the standing orders of an account (`HKCDB`); the bank may cut the
 /// list into pages [Messages C.10.2.3.4].
@@ -114,11 +114,15 @@ impl Operation for StandingOrders {
 
     /// One `HICDB` per order, as its next execution would be. An order the
     /// library cannot represent (an account without IBAN or national
-    /// number, a schedule out of range) is left out and the reply marked
-    /// incomplete ([`Incomplete`](crate::feedback::Incomplete)).
+    /// number, a schedule out of range), or that came in a version of
+    /// `HICDB` it does not know, is left out and the reply marked
+    /// incomplete ([`Incomplete`](crate::feedback::Incomplete)). An answer
+    /// without `HICDB` is an empty list, with return code 3010 or without:
+    /// banks also answer with a success code alone.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<StandingOrder>, Error> {
         let mut orders = answer.listed::<HicdbV1, _>(StandingOrder::listed)?;
         orders.extend(answer.listed::<HicdbV2, _>(StandingOrder::listed_v2)?);
+        answer.left_out_versions(HicdbV1::ID, &[HicdbV1::VERSION, HicdbV2::VERSION]);
         Ok(orders)
     }
 }

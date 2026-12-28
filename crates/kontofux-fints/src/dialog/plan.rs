@@ -367,6 +367,15 @@ impl AnswerCx<'_, '_> {
         }
     }
 
+    /// Records the segments with `id` that came in none of the versions
+    /// `read`: each lists one entry the library cannot read, so the list is
+    /// not all the bank sent, and an empty one is not "none there".
+    pub(crate) fn left_out_versions(&mut self, id: SegmentId, read: &[u16]) {
+        let unread = |segment: &RawSegment<'_, '_>| segment.head().id == id && !read.contains(&segment.head().version);
+        let count = self.incoming.segments().filter(unread).count();
+        self.left_out(id, count);
+    }
+
     /// Records, where the bank says that more follows (3040), that no request
     /// continues this answer: the reply is
     /// [`Incomplete::CutWithoutContinuation`] and names no touchdown point.
