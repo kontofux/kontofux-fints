@@ -263,6 +263,24 @@ impl FeedbackSet {
         self.for_segment(segment).any(|item| item.code.class() == Class::Success && of_order(item.code))
     }
 
+    /// Whether an answer to `segments` that lists nothing, and does not say
+    /// 3010, says by its success that there is nothing: a success code of
+    /// one of them ([`FeedbackSet::order_succeeds`]) without a warning
+    /// beside it that only a part was done (3000), that there is more (3080)
+    /// or that an approval is open or void; or, where the bank has no code for any of them, one
+    /// for the message without such a code anywhere. A warning alone never
+    /// says it.
+    pub(crate) fn lists_none(&self, segments: &[u16]) -> bool {
+        let partial = |code: ReturnCode| matches!(code.get(), 3000 | 3080);
+        let approval = [ReturnCode::DECOUPLED_REQUESTED, ReturnCode::DECOUPLED_PENDING, ReturnCode::APPROVAL_VOID];
+        let open = |item: &Feedback| partial(item.code) || approval.contains(&item.code);
+        if segments.iter().any(|number| self.for_segment(*number).next().is_some()) {
+            return segments.iter().any(|number| self.order_succeeds(*number) && !self.for_segment(*number).any(open));
+        }
+        let received = |item: &Feedback| item.scope == Scope::Message && item.code.class() == Class::Success;
+        self.iter().any(received) && !self.iter().any(|item| partial(item.code) || item.code.is_about_authorisation())
+    }
+
     /// Appends one return code.
     pub fn push(&mut self, feedback: Feedback) {
         self.items.push(feedback);

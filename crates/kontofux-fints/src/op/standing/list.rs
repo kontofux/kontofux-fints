@@ -117,12 +117,15 @@ impl Operation for StandingOrders {
     /// number, a schedule out of range), or that came in a version of
     /// `HICDB` it does not know, is left out and the reply marked
     /// incomplete ([`Incomplete`](crate::feedback::Incomplete)). An answer
-    /// without `HICDB` is an empty list, with return code 3010 or without:
-    /// banks also answer with a success code alone.
+    /// without `HICDB` is an empty list where the bank says 3010 or answers
+    /// with a success code alone, as some do; with only a warning (an
+    /// approval is open, 3955; there is more, 3080) it is
+    /// [`Error::Rejected`], and the dialog stays open.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<StandingOrder>, Error> {
         let mut orders = answer.listed::<HicdbV1, _>(StandingOrder::listed)?;
         orders.extend(answer.listed::<HicdbV2, _>(StandingOrder::listed_v2)?);
         answer.left_out_versions(HicdbV1::ID, &[HicdbV1::VERSION, HicdbV2::VERSION]);
+        answer.lists_none(HicdbV1::ID)?;
         Ok(orders)
     }
 }

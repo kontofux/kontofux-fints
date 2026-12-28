@@ -13,7 +13,7 @@ use super::Operation;
 use super::vop::VopRequest;
 use crate::compat::{Conformance, Deviation, DeviationKind, Deviations, Location, Profile};
 use crate::error::{Error, NotOffered, ProtocolError};
-use crate::feedback::{Diagnostic, Feedback, FeedbackSet, Incomplete, ReturnCode, Scope};
+use crate::feedback::{Diagnostic, Feedback, FeedbackSet, Incomplete, Rejection, ReturnCode, Scope};
 use crate::sca::PayeeCheck;
 use crate::state::{AccessState, Account, Changes, Permission};
 use crate::types::{AccountRef, DialogId, SegmentId};
@@ -374,6 +374,21 @@ impl AnswerCx<'_, '_> {
         let unread = |segment: &RawSegment<'_, '_>| segment.head().id == id && !read.contains(&segment.head().version);
         let count = self.incoming.segments().filter(unread).count();
         self.left_out(id, count);
+    }
+
+    /// Refuses an answer without a segment `id`, in any version, that does
+    /// not say that there is none: the bank states it with 3010 or with a
+    /// success code ([`FeedbackSet::lists_none`]); one with only a warning
+    /// (an approval is open, there is more) is no empty list. An
+    /// [`Error::Rejected`] with the bank's codes and not a broken answer:
+    /// the dialog stays open. A page the bank cut (3040) goes on or is
+    /// incomplete as any other.
+    pub(crate) fn lists_none(&self, id: SegmentId) -> Result<(), Error> {
+        let cut = continuation(self.feedback, self.refers_to) != Continuation::None;
+        if self.carries(id) || cut || self.says_no_entries() || self.feedback.lists_none(self.refers_to) {
+            return Ok(());
+        }
+        Err(Error::Rejected(Rejection::new(self.feedback.clone(), self.deviations.as_slice().to_vec())))
     }
 
     /// Records, where the bank says that more follows (3040), that no request

@@ -460,7 +460,9 @@ The facade follows §3.1–§3.6 with these decisions:
 - **Standing orders and scheduled transfers in a segment version the library does not know** are
   counted as `Incomplete::EntriesLeftOut` (`Gap::EntriesLeftOut`), with those it can read inside: an
   application that keeps the list must be able to tell "none" from "not understood". An answer
-  without any order is an empty list, also with a success code alone (0020, no 3010).
+  without any order is an empty list with 3010 and also with a success code alone (0020, or 0010 for
+  the message where the bank has no code for the request). With only a warning, such as an approval
+  that is open (3955) or more that there is (3080), it is `Error::Rejected` and the dialog stays open.
 - **Lists the user did not ask for** (`standing_orders_without_tan`, `scheduled_transfers_without_tan`)
   are calls of their own that return `Result<Reply<Vec<Listed<_>>>, Error>`, not a `Step`: there is no
   challenge to handle, and today's calls stay as they are. A list the bank gives only with a TAN is

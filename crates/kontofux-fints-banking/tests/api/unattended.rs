@@ -31,6 +31,7 @@ both_facades!(
     a_refusal_that_ends_the_dialog_says_so,
     orders_in_an_unknown_version_are_a_gap_and_never_none,
     a_success_code_alone_is_an_empty_list,
+    a_warning_alone_is_no_empty_list,
 );
 
 /// How many orders one of the two lists has, read without the user.
@@ -283,15 +284,57 @@ fn orders_in_an_unknown_version_are_a_gap_and_never_none<F: Flavour>() {
     }
 }
 
+/// Both lists without an order, answered with `message` for the message and
+/// `segment` for the request alone.
+fn answered(message: &[u16], segment: &[u16]) -> Scenario {
+    let code = |code: &u16| ReturnCode::new(*code).unwrap();
+    edited(|id| {
+        let list = Target::Segment(SegmentId::from_static(id));
+        let answer = SegmentId::from_static(if id == "HKCDB" { "HICDB" } else { "HICSB" });
+        let mut edits = vec![Reshape::Omit(answer), Reshape::Clear(Target::Message), Reshape::Clear(list)];
+        edits.extend(message.iter().map(|said| Reshape::add(Target::Message, code(said))));
+        edits.extend(segment.iter().map(|said| Reshape::add(list, code(said))));
+        edits
+    })
+}
+
 fn a_success_code_alone_is_an_empty_list<F: Flavour>() {
-    // 0020 without an order and without 3010, as some banks answer.
-    let omitted = |id| vec![Reshape::Omit(SegmentId::from_static(if id == "HKCDB" { "HICDB" } else { "HICSB" }))];
-    for read in calls() {
-        let (_mock, mut bank, account) = session::<F>(edited(omitted));
+    // Some banks answer without an order and without 3010. The success of
+    // the message counts where the bank has no code for the request.
+    for (message, segment) in [(&[10][..], &[20][..]), (&[10], &[3010]), (&[10], &[]), (&[10], &[20, 3060])] {
+        for read in calls() {
+            let (_mock, mut bank, account) = session::<F>(answered(message, segment));
 
-        let reply = read(&mut bank, &account).unwrap();
+            let reply = read(&mut bank, &account).unwrap();
 
-        assert_eq!(*reply.value(), 0);
-        assert!(!reply.feedback().contains(ReturnCode::NO_ENTRIES));
+            assert_eq!(*reply.value(), 0, "{message:?} {segment:?}");
+            assert_eq!(reply.feedback().contains(ReturnCode::NO_ENTRIES), segment.contains(&3010));
+        }
+    }
+}
+
+fn a_warning_alone_is_no_empty_list<F: Flavour>() {
+    // An application that took it for "none" would drop what it kept.
+    let answers: [(&[u16], &[u16]); 7] = [
+        (&[], &[3955]),
+        (&[], &[3080]),
+        (&[10], &[3955]),
+        (&[10], &[3000]),
+        (&[10], &[20, 3080]),
+        (&[10], &[900]),
+        (&[10, 3080], &[]),
+    ];
+    for (message, segment) in answers {
+        for read in calls() {
+            let (_mock, mut bank, account) = session::<F>(answered(message, segment));
+
+            let error = read(&mut bank, &account).unwrap_err();
+
+            assert!(matches!(error, Error::Rejected(_)), "{message:?} {segment:?}: {error:?}");
+            let said = error.feedback().expect("the bank's codes");
+            assert!(segment.iter().chain(message).all(|code| said.contains(ReturnCode::new(*code).unwrap())));
+            assert_eq!((error.dialog(), bank.is_logged_in()), (DialogFate::Alive, true));
+            done(bank.accounts(&fixtures::credentials()));
+        }
     }
 }
