@@ -211,7 +211,8 @@ impl Operation for ScheduledTransfers {
     /// `HICSB` is an empty list where the bank says 3010 or answers with a
     /// success code alone, as some do; with only a warning (an approval is
     /// open, 3955; there is more, 3080) it is [`Error::Rejected`],
-    /// and the dialog stays open.
+    /// and the dialog stays open. Transfers the bank sent with a warning
+    /// that there are more (3000, 3080) are an incomplete list.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<PendingTransfer>, Error> {
         let mut transfers = answer.listed::<HicsbV1, _>(|hicsb| {
             let listed = listing(&hicsb.account, hicsb.descriptor, hicsb.document, hicsb.order_id)?;
@@ -228,6 +229,7 @@ impl Operation for ScheduledTransfers {
         })?);
         answer.left_out_versions(HicsbV1::ID, &[HicsbV1::VERSION, HicsbV2::VERSION]);
         answer.lists_none(HicsbV1::ID)?;
+        answer.listed_in_part(HicsbV1::ID);
         Ok(transfers)
     }
 }

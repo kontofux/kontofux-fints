@@ -117,7 +117,8 @@ pub enum Incomplete {
     },
     /// The bank cut its answer (code 3040, Formals B.6.3) without a
     /// continuation point ("Aufsetzpunkt") the library can send back: the
-    /// rest cannot be requested.
+    /// rest cannot be requested. For standing orders and scheduled transfers
+    /// also where it says without 3040 that this is not all (3000, 3080).
     CutWithoutContinuation,
 }
 

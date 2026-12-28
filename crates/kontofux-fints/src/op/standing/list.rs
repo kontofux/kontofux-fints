@@ -120,12 +120,14 @@ impl Operation for StandingOrders {
     /// without `HICDB` is an empty list where the bank says 3010 or answers
     /// with a success code alone, as some do; with only a warning (an
     /// approval is open, 3955; there is more, 3080) it is
-    /// [`Error::Rejected`], and the dialog stays open.
+    /// [`Error::Rejected`], and the dialog stays open. Orders the bank sent
+    /// with a warning that there are more (3000, 3080) are an incomplete list.
     fn output(answer: &mut AnswerCx<'_, '_>) -> Result<Vec<StandingOrder>, Error> {
         let mut orders = answer.listed::<HicdbV1, _>(StandingOrder::listed)?;
         orders.extend(answer.listed::<HicdbV2, _>(StandingOrder::listed_v2)?);
         answer.left_out_versions(HicdbV1::ID, &[HicdbV1::VERSION, HicdbV2::VERSION]);
         answer.lists_none(HicdbV1::ID)?;
+        answer.listed_in_part(HicdbV1::ID);
         Ok(orders)
     }
 }

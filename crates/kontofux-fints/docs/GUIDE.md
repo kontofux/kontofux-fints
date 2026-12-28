@@ -625,7 +625,7 @@ match bank.standing_orders_without_tan(&credentials, &account) {
 | `Ok(reply)` | the whole list; `reply.feedback()` has the bank's codes. Empty: the bank has none; most say so with 3010 (`ReturnCode::NO_ENTRIES`), some with a success code alone | are gone |
 | `Err(Error::NotOffered(NotOffered::AuthenticationRequired { .. }))` | the bank gives the list only with a TAN or an approval: it was not asked, or answered 9075 and is not asked again by these calls | stay; ask with `standing_orders` or `scheduled_transfers` |
 | `Err(Error::NotOffered(_))` | the bank does not offer the list, or not for this account | stay |
-| `Err(Error::Incomplete(_))` | what could be read is inside (`into_partial`); `Gap::EntriesLeftOut` also counts orders in a segment version the library does not know, so "not understood" is never an empty list | stay |
+| `Err(Error::Incomplete(_))` | what could be read is inside (`into_partial`); `Gap::EntriesLeftOut` also counts orders in a segment version the library does not know, so "not understood" is never an empty list; `Gap::CutWithoutContinuation`: the bank has more than it sent | stay |
 | any other error | nothing of the list; `dialog()` and `remedy()` say how to go on. `Error::Rejected` also where the bank sent no order and neither 3010 nor a success code, only a warning (an approval is open): the dialog stays open | stay |
 
 `HIPINS` "TAN erforderlich" `J` covers a bank's exemptions too: a bank that would have given the list

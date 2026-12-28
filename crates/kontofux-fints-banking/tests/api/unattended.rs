@@ -32,6 +32,9 @@ both_facades!(
     orders_in_an_unknown_version_are_a_gap_and_never_none,
     a_success_code_alone_is_an_empty_list,
     a_warning_alone_is_no_empty_list,
+    orders_the_bank_says_are_not_all_are_incomplete,
+    after_a_tan_the_codes_for_it_say_that_the_orders_are_not_all,
+    harmless_warnings_and_a_continuation_leave_the_list_complete,
 );
 
 /// How many orders one of the two lists has, read without the user.
@@ -107,7 +110,7 @@ fn a_list_that_needs_no_tan_comes_whole_with_what_the_bank_said<F: Flavour>() {
 
         assert_eq!((*reply.value(), mock.ledger().submissions(list)), (3, 2), "two pages");
         let said = |code| reply.feedback().contains(code);
-        assert!(said(ReturnCode::TOUCHDOWN) && said(ReturnCode::new(20).unwrap()), "of every page");
+        assert!(said(ReturnCode::TOUCHDOWN) && said(code(20)), "of every page");
     }
 }
 
@@ -209,7 +212,7 @@ fn a_cut_list_is_incomplete<F: Flavour>() {
 fn a_refusal_that_ends_the_dialog_says_so<F: Flavour>() {
     // The bank wants a TAN and closes the dialog with it: the application
     // has to log in again, which "needs a TAN" alone would hide.
-    let aborted = ReturnCode::new(9800).unwrap();
+    let aborted = code(9800);
     for (list, _, read) in lists() {
         let banks = [
             holding().fault(At::Transaction(list), Fault::Refused(ReturnCode::SCA_MISSING)),
@@ -284,17 +287,25 @@ fn orders_in_an_unknown_version_are_a_gap_and_never_none<F: Flavour>() {
     }
 }
 
-/// Both lists without an order, answered with `message` for the message and
-/// `segment` for the request alone.
+fn code(code: u16) -> ReturnCode {
+    ReturnCode::new(code).unwrap()
+}
+
+/// The answer to `id` with `message` for the message and `segment` for the
+/// request alone.
+fn coded(id: &'static str, message: &[u16], segment: &[u16]) -> Vec<Reshape> {
+    let list = Target::Segment(SegmentId::from_static(id));
+    let mut edits = vec![Reshape::Clear(Target::Message), Reshape::Clear(list)];
+    edits.extend(message.iter().map(|said| Reshape::add(Target::Message, code(*said))));
+    edits.extend(segment.iter().map(|said| Reshape::add(list, code(*said))));
+    edits
+}
+
+/// Both lists without an order, answered with [`coded`].
 fn answered(message: &[u16], segment: &[u16]) -> Scenario {
-    let code = |code: &u16| ReturnCode::new(*code).unwrap();
     edited(|id| {
-        let list = Target::Segment(SegmentId::from_static(id));
         let answer = SegmentId::from_static(if id == "HKCDB" { "HICDB" } else { "HICSB" });
-        let mut edits = vec![Reshape::Omit(answer), Reshape::Clear(Target::Message), Reshape::Clear(list)];
-        edits.extend(message.iter().map(|said| Reshape::add(Target::Message, code(said))));
-        edits.extend(segment.iter().map(|said| Reshape::add(list, code(said))));
-        edits
+        [vec![Reshape::Omit(answer)], coded(id, message, segment)].concat()
     })
 }
 
@@ -332,9 +343,74 @@ fn a_warning_alone_is_no_empty_list<F: Flavour>() {
 
             assert!(matches!(error, Error::Rejected(_)), "{message:?} {segment:?}: {error:?}");
             let said = error.feedback().expect("the bank's codes");
-            assert!(segment.iter().chain(message).all(|code| said.contains(ReturnCode::new(*code).unwrap())));
+            assert!(segment.iter().chain(message).all(|code| said.contains(self::code(*code))));
             assert_eq!((error.dialog(), bank.is_logged_in()), (DialogFate::Alive, true));
             done(bank.accounts(&fixtures::credentials()));
+        }
+    }
+}
+
+fn orders_the_bank_says_are_not_all_are_incomplete<F: Flavour>() {
+    // "Auftrag nur teilweise ausgeführt", "Es liegen weitere Informationen
+    // vor", and no point to continue from.
+    let answers: [(&[u16], &[u16]); 5] =
+        [(&[10], &[20, 3000]), (&[10], &[20, 3080]), (&[10], &[3080]), (&[10, 3080], &[20]), (&[10, 3000], &[])];
+    for (message, segment) in answers {
+        for read in calls() {
+            let (_mock, mut bank, account) = session::<F>(edited(|id| coded(id, message, segment)));
+
+            let error = read(&mut bank, &account).unwrap_err();
+
+            assert_eq!(incomplete(error), (vec![Gap::CutWithoutContinuation], 3), "{message:?} {segment:?}");
+            assert!(bank.is_logged_in());
+        }
+    }
+}
+
+fn after_a_tan_the_codes_for_it_say_that_the_orders_are_not_all<F: Flavour>() {
+    // The answer to the TAN refers to its HKTAN, not to the list.
+    let scenario = || guarded(Sca::Required).standing_orders_per_page(9).entries_per_page(SCHEDULED, 9);
+    let (mock, _bank, _account) = session::<F>(scenario());
+    let authorisation = At::Message(u32::try_from(flow::messages(&mock)).unwrap() + 2);
+    let hktan = Target::Segment(SegmentId::from_static("HKTAN"));
+    for (said, complete) in [(3080, false), (3000, false), (3060, true)] {
+        let edited = || scenario().reshape(authorisation, [Reshape::add(hktan, code(said))]);
+        let credentials = fixtures::credentials();
+
+        let (_mock, mut bank, account) = session::<F>(edited());
+        let step = bank.standing_orders(&credentials, &account).unwrap();
+        let standing = finish(&mut bank, step).map(|reply| reply.map(|orders| orders.len()));
+        let (_mock, mut bank, account) = session::<F>(edited());
+        let step = bank.scheduled_transfers(&credentials, &account).unwrap();
+        let scheduled = finish(&mut bank, step).map(|reply| reply.map(|orders| orders.len()));
+
+        for list in [standing, scheduled] {
+            match list {
+                Ok(reply) => {
+                    assert_eq!((*reply.value(), complete), (3, true));
+                    assert!(reply.feedback().contains(code(said)), "the edit reached the answer");
+                }
+                Err(error) => {
+                    assert_eq!((incomplete(error), complete), ((vec![Gap::CutWithoutContinuation], 3), false));
+                }
+            }
+        }
+    }
+}
+
+fn harmless_warnings_and_a_continuation_leave_the_list_complete<F: Flavour>() {
+    let harmless: [(&[u16], &[u16]); 4] =
+        [(&[3060], &[20]), (&[10], &[20, 3060]), (&[10], &[20, 3076]), (&[10, 1060], &[20, 3050])];
+    let whole = harmless.map(|(message, segment)| edited(|id| coded(id, message, segment)));
+    // The first of two pages says 3040 and 3080: the second one has the rest.
+    let more = |id| [Reshape::add(Target::Segment(SegmentId::from_static(id)), code(3080))];
+    let paged = holding().reshape(At::Transaction(STANDING), more("HKCDB"));
+    let paged = paged.reshape(At::Transaction(SCHEDULED), more("HKCSB"));
+    for scenario in whole.into_iter().chain([paged]) {
+        for read in calls() {
+            let (_mock, mut bank, account) = session::<F>(scenario.clone());
+
+            assert_eq!(*read(&mut bank, &account).unwrap().value(), 3);
         }
     }
 }

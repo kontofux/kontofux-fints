@@ -463,6 +463,8 @@ The facade follows §3.1–§3.6 with these decisions:
   without any order is an empty list with 3010 and also with a success code alone (0020, or 0010 for
   the message where the bank has no code for the request). With only a warning, such as an approval
   that is open (3955) or more that there is (3080), it is `Error::Rejected` and the dialog stays open.
+  Orders sent with a warning that they are not all (3000, 3080, no 3040) are
+  `Gap::CutWithoutContinuation`.
 - **Lists the user did not ask for** (`standing_orders_without_tan`, `scheduled_transfers_without_tan`)
   are calls of their own that return `Result<Reply<Vec<Listed<_>>>, Error>`, not a `Step`: there is no
   challenge to handle, and today's calls stay as they are. A list the bank gives only with a TAN is

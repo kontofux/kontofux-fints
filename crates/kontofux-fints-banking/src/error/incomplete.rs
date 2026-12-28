@@ -20,8 +20,9 @@ pub enum Gap {
         /// How many.
         count: u32,
     },
-    /// The bank cut its answer without a point to continue from: the rest
-    /// cannot be requested.
+    /// The bank cut its answer without a point to continue from, or says of
+    /// a list of standing orders or scheduled transfers that it is not all:
+    /// the rest cannot be requested.
     CutWithoutContinuation,
     /// Entries of a statement could not be read (an amount that is no
     /// amount); the statement's entries do not add up to its balances.

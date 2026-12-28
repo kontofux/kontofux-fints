@@ -391,6 +391,18 @@ impl AnswerCx<'_, '_> {
         Err(Error::Rejected(Rejection::new(self.feedback.clone(), self.deviations.as_slice().to_vec())))
     }
 
+    /// Records, where the bank says that its answer is not all there is
+    /// ([`FeedbackSet::says_not_all`]) and gives no point to continue from,
+    /// that the list is cut: [`Incomplete::CutWithoutContinuation`]. Not
+    /// where it lists nothing and says 3010, that there is none.
+    pub(crate) fn listed_in_part(&mut self, id: SegmentId) {
+        let none = !self.carries(id) && self.says_no_entries();
+        let goes_on = continuation(self.feedback, self.refers_to) != Continuation::None;
+        if self.feedback.says_not_all(self.refers_to) && !goes_on && !none {
+            self.diagnostics.push(Diagnostic::Incomplete(Incomplete::CutWithoutContinuation));
+        }
+    }
+
     /// Records, where the bank says that more follows (3040), that no request
     /// continues this answer: the reply is
     /// [`Incomplete::CutWithoutContinuation`] and names no touchdown point.
