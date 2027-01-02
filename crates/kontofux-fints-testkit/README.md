@@ -31,7 +31,7 @@ are future work (ARCHITECTURE §17).
 
 | Module | Content |
 |---|---|
-| `bank` | `MockBank`: an in-process bank built on the library's own codecs, described by a `Scenario` (accounts, parameter data, TAN methods including decoupled approval after n polls and their class in `HITANS`, TAN media, strong customer authentication for the login and per transaction, touchdown paging, every Verification of Payee outcome, rejections with given return codes, dialog timeout, wire faults, answer shapes of real banks with `Scenario::reshape`: return codes on other segments, another message code, data segments left out or without reference); what it saw and did is in its `Ledger` |
+| `bank` | `MockBank`: an in-process bank built on the library's own codecs, described by a `Scenario` (accounts, parameter data, TAN methods including decoupled approval after n polls and their class in `HITANS`, TAN media, strong customer authentication for the login and per transaction, touchdown paging, every Verification of Payee outcome, also per payment of a batch and with the report in steps, rejections with given return codes, dialog timeout, wire faults, answer shapes of real banks with `Scenario::reshape`: return codes on other segments, another message code, data segments left out or without reference); what it saw and did is in its `Ledger` |
 | `script` | `ScriptedTransport`: exact expected requests, canned answers, a `Mismatch` with the first differing byte |
 | `record` | `Recorder` around any transport, exact `Replay` of a `Recording` (in memory) |
 | `store` | `MemoryStore`: the store contract in memory, with injectable faults |

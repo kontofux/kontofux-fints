@@ -20,6 +20,7 @@ use kontofux_fints::v3::segment::{EncodeError, Segment};
 use kontofux_fints::v3::wire::RawSegment;
 
 use super::Marks;
+use super::payee_report::{self, Batch};
 use super::reply::{Answer, Code, deferred};
 use super::request::{Request, decode};
 use super::sca;
@@ -46,6 +47,22 @@ pub(crate) struct Waiting {
     transaction: Transaction,
     /// The checks answered so far: the first `HKVPP` and every poll.
     checks: u32,
+}
+
+impl Waiting {
+    fn checked(&self) -> Checked<'_> {
+        Checked { transaction: self.transaction, order: &self.order, polled: self.checks > 1 }
+    }
+}
+
+/// What a result is about.
+#[derive(Clone, Copy)]
+struct Checked<'a> {
+    transaction: Transaction,
+    /// The order segment after its head.
+    order: &'a [u8],
+    /// Whether an answer before this one said "still checking".
+    polled: bool,
 }
 
 /// The Verification of Payee segment of a message.
@@ -120,32 +137,33 @@ fn check(
     let Some(outcome) = bank.scenario.payee.clone() else { return Ok(Some(Marks::default())) };
     let hktan = sca::process_four(request);
     let waiting = Waiting { vop_id: None, order: order.segment, transaction: order.transaction, checks: 1 };
+    let checked = waiting.checked();
     match &outcome {
         PayeeOutcome::Exempt => {
             answer.segment(number, 3091, "VOP-Ausführungsauftrag nicht benötigt.");
             Ok(Some(Marks { exempt: true, ..Marks::default() }))
         }
         PayeeOutcome::Pending { rounds, wait, .. } if *rounds > 0 => {
-            pending(&bank.scenario, answer, number, *wait, order.transaction)?;
+            pending(&bank.scenario, answer, number, *wait, checked)?;
             void(answer, hktan);
             keep(bank, request, waiting);
             Ok(None)
         }
         PayeeOutcome::Match => {
             let vop_id = bank.server.vop_id();
-            result(&bank.scenario, answer, number, &outcome, order.transaction, &vop_id)?;
+            result(&bank.scenario, answer, number, &outcome, checked, &vop_id)?;
             answer.segment(number, 25, "Namensabgleich: Übereinstimmung.");
             answer.segment(number, 3091, "Bestätigung des Namensabgleichs nicht erforderlich.");
             Ok(Some(Marks::default()))
         }
         PayeeOutcome::MatchConfirmedWithTan => {
             let vop_id = bank.server.vop_id();
-            result(&bank.scenario, answer, number, &outcome, order.transaction, &vop_id)?;
+            result(&bank.scenario, answer, number, &outcome, checked, &vop_id)?;
             answer.segment(number, 25, "Namensabgleich: Übereinstimmung.");
             Ok(Some(Marks { confirm: Some(vop_id), ..Marks::default() }))
         }
         _ => {
-            let vop_id = deviation(bank, answer, number, final_outcome(&outcome), order.transaction)?;
+            let vop_id = deviation(bank, answer, number, final_outcome(&outcome), checked)?;
             void(answer, hktan);
             keep(bank, request, Waiting { vop_id: Some(vop_id), ..waiting });
             Ok(None)
@@ -174,10 +192,11 @@ pub(crate) fn poll(
     waiting.checks += 1;
     match &outcome {
         PayeeOutcome::Pending { rounds, wait, .. } if waiting.checks <= *rounds => {
-            pending(&bank.scenario, answer, number, *wait, waiting.transaction)?;
+            pending(&bank.scenario, answer, number, *wait, waiting.checked())?;
         }
         _ if waiting.vop_id.is_none() => {
-            waiting.vop_id = Some(deviation(bank, answer, number, final_outcome(&outcome), waiting.transaction)?);
+            let vop_id = deviation(bank, answer, number, final_outcome(&outcome), waiting.checked())?;
+            waiting.vop_id = Some(vop_id);
         }
         _ => {}
     }
@@ -199,10 +218,10 @@ fn deviation(
     answer: &mut Answer,
     number: u16,
     outcome: &PayeeOutcome,
-    transaction: Transaction,
+    checked: Checked<'_>,
 ) -> Result<String, EncodeError> {
     let vop_id = bank.server.vop_id();
-    result(&bank.scenario, answer, number, outcome, transaction, &vop_id)?;
+    result(&bank.scenario, answer, number, outcome, checked, &vop_id)?;
     answer.segment(number, 3090, "Ergebnis des Namensabgleichs prüfen.");
     Ok(vop_id)
 }
@@ -227,12 +246,12 @@ fn pending(
     answer: &mut Answer,
     number: u16,
     wait: Duration,
-    transaction: Transaction,
+    checked: Checked<'_>,
 ) -> Result<(), EncodeError> {
     answer.segment(number, 3093, "Namensabgleich ist noch in Bearbeitung.");
     let touchdown = Code::new(3040, "Es liegen weitere Informationen vor.").parameters(["TESTKIT-VOP".to_owned()]);
     answer.segment_code(number, touchdown);
-    let found = scenario.payee_interim.as_ref().map(|outcome| found(scenario, outcome, transaction)).transpose()?;
+    let found = scenario.payee_interim.as_ref().map(|outcome| found(scenario, outcome, checked, true)).transpose()?;
     let Found { report, single } = found.unwrap_or_default();
     let hivpp = HivppV1 {
         vop_id: None,
@@ -256,7 +275,13 @@ struct Found {
     single: Option<SingleResult>,
 }
 
-fn found(scenario: &Scenario, outcome: &PayeeOutcome, transaction: Transaction) -> Result<Found, EncodeError> {
+/// What the bank has found; `interim` while the check goes on.
+fn found(
+    scenario: &Scenario,
+    outcome: &PayeeOutcome,
+    checked: Checked<'_>,
+    interim: bool,
+) -> Result<Found, EncodeError> {
     let (code, actual_name, reason) = match outcome {
         PayeeOutcome::CloseMatch { actual_name } => (VopResult::CloseMatch, Some(actual_name.as_str()), None),
         PayeeOutcome::NoMatch => (VopResult::NoMatch, None, None),
@@ -267,7 +292,13 @@ fn found(scenario: &Scenario, outcome: &PayeeOutcome, transaction: Transaction) 
     if scenario.payee_result_omitted {
         return Ok(Found::default());
     }
-    let batch = matches!(transaction, Transaction::BatchTransfer | Transaction::InstantBatchTransfer);
+    let batch = matches!(checked.transaction, Transaction::BatchTransfer | Transaction::InstantBatchTransfer);
+    if batch {
+        let batch = Batch { order: checked.order, polled: checked.polled };
+        if let Some(xml) = payee_report::write(scenario, outcome, batch, interim) {
+            return Ok(Found { report: Some(binary(xml.as_bytes())?), single: None });
+        }
+    }
     if batch || scenario.payee_report_only {
         return Ok(Found { report: Some(report(code, actual_name)?), single: None });
     }
@@ -288,10 +319,10 @@ fn result(
     answer: &mut Answer,
     number: u16,
     outcome: &PayeeOutcome,
-    transaction: Transaction,
+    checked: Checked<'_>,
     vop_id: &str,
 ) -> Result<(), EncodeError> {
-    let Found { report, single } = found(scenario, outcome, transaction)?;
+    let Found { report, single } = found(scenario, outcome, checked, false)?;
     let notice = scenario.payee_notice.as_deref().filter(|_| outcome.needs_confirmation()).map(text).transpose()?;
     let hivpp = HivppV1 {
         vop_id: Some(binary(vop_id.as_bytes())?),
@@ -308,8 +339,8 @@ fn result(
     Ok(())
 }
 
-/// A synthetic pain.002 with the result of the batch's one transaction, and
-/// the name on record of a close match in `AddtlInf` [DK 2.2.6.6].
+/// A synthetic pain.002 with the result of a single transfer (or of a batch
+/// whose payments the mock bank cannot read), and the name on record of a close match in `AddtlInf` [DK 2.2.6.6].
 fn report(code: VopResult, actual_name: Option<&str>) -> Result<Bytes, EncodeError> {
     let status = match code {
         VopResult::CloseMatch => "RVMC",

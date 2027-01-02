@@ -337,7 +337,10 @@ pub(crate) fn payee_parameters(scenario: &Scenario, reference: u16) -> Result<Ve
         parameters: CheckParameters {
             max_transactions: num(u64::from(scenario.max_checked_transactions), "max_transactions")?,
             structured_notice: scenario.payee_notice_structured,
-            delivery: ReportDelivery::Complete,
+            delivery: match scenario.payee_report_stepwise {
+                true => ReportDelivery::Stepwise,
+                false => ReportDelivery::Complete,
+            },
             single_order_batches: true,
             max_entries_allowed: false,
             report_formats: ReportFormats(vec![vop::descriptor(vop::PAIN_002)?]),

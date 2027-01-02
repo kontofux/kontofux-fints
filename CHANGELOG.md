@@ -106,7 +106,9 @@ Nothing has been released yet. The first release will contain:
   the directory's data from the institute list.
 - `kontofux-fints-keys` (unstable tier): RAH-10 key files.
 - `kontofux-fints-testkit` (unstable tier): mock bank, scripted transport,
-  memory store, contracts for transports and stores.
+  memory store, contracts for transports and stores. The mock bank's report
+  on the payees of a batch names every payment with its reference, account
+  and result (`Scenario::payee_result_for`, `payee_report_stepwise`).
 - Fuzz targets for every reader of bank data and of stored state.
 
 ### Changed

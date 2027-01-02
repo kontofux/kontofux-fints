@@ -7,6 +7,7 @@
 mod init;
 mod orders;
 pub(crate) mod parameters;
+mod payee_report;
 pub(crate) mod reply;
 pub(crate) mod request;
 pub(crate) mod sca;

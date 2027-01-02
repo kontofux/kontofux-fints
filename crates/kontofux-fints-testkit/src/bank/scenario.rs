@@ -74,6 +74,8 @@ pub struct Scenario {
     pub(crate) payee_notice: Option<String>,
     pub(crate) payee_notice_structured: bool,
     pub(crate) payee_report_only: bool,
+    pub(crate) payee_results: Vec<(String, PayeeOutcome)>,
+    pub(crate) payee_report_stepwise: bool,
     pub(crate) payee_result_omitted: bool,
     pub(crate) payee_opt_out_notice: Option<String>,
     pub(crate) refusals: Vec<(Transaction, Refusal)>,
@@ -150,6 +152,8 @@ impl Scenario {
             payee_notice: None,
             payee_notice_structured: false,
             payee_report_only: false,
+            payee_results: Vec::new(),
+            payee_report_stepwise: false,
             payee_result_omitted: false,
             payee_opt_out_notice: None,
             refusals: Vec::new(),
@@ -451,6 +455,28 @@ impl Scenario {
     #[must_use]
     pub fn payee_report_only(mut self, report_only: bool) -> Self {
         self.payee_report_only = report_only;
+        self
+    }
+
+    /// In the report on a batch, the payments with the end-to-end reference
+    /// `end_to_end` have this result instead of the one of
+    /// [`Self::payee_check`] and [`Self::payee_interim`], which the others
+    /// have and which alone decides the return codes. One that is
+    /// [`PayeeOutcome::Pending`] is `PDNG` while the check goes on and has
+    /// its result in the last report.
+    #[must_use]
+    pub fn payee_result_for(mut self, end_to_end: &str, outcome: PayeeOutcome) -> Self {
+        self.payee_results.push((end_to_end.to_owned(), outcome));
+        self
+    }
+
+    /// Whether the report on a batch comes in steps ("schrittweise
+    /// Lieferung", default: no) [VOP D]: the payments that match are only
+    /// counted, never listed, and a report after one of
+    /// [`Self::payee_interim`] lists only payments that were pending in it.
+    #[must_use]
+    pub fn payee_report_stepwise(mut self, stepwise: bool) -> Self {
+        self.payee_report_stepwise = stepwise;
         self
     }
 
