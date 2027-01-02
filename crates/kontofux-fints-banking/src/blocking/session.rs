@@ -171,13 +171,23 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// The usual result is a TAN challenge; answer it with
     /// [`Bank::resume`]. **Keep a copy of `new_pin` until the change is
     /// settled**: after an [`Error::InDoubt`] the bank may or may not have
-    /// it (let the next login tell, new PIN first); an
-    /// [`Error::PinChanged`] means it does.
+    /// it (let the next login tell, new PIN first), and nothing more is sent
+    /// with the old one; an [`Error::PinChanged`] means it does. If the
+    /// facade [is logged in](Self::is_logged_in) after that, the dialog is
+    /// yours to end: [`Self::logout`] with the new credentials.
     ///
     /// # Errors
     ///
     /// [`Error::NotOffered`] for a PIN outside the bank's rules, nothing
     /// sent; [`Error::Busy`] while a challenge waits; the bank's refusals.
+    ///
+    /// Logged out, a bank that wants strong customer authentication for the
+    /// dialog itself gives
+    /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired).
+    /// Then the change was not sent, [`Error::order_fate`] is
+    /// [`OrderFate::NotExecuted`](crate::OrderFate::NotExecuted), the record
+    /// of orders holds nothing of it, and the same call may be made again
+    /// after [`Self::login`], whose challenge the user answers.
     ///
     /// # Examples
     ///
@@ -208,12 +218,17 @@ impl<T: Transport, S: Store> Bank<T, S> {
 
     /// Locks the PIN/TAN access at the bank [PINTAN C.1.2], for example
     /// after the PIN became known to someone else. Logged out, in a dialog
-    /// of its own; logged in, the dialog then ends. Only the bank can lift
-    /// the lock.
+    /// of its own; logged in, in the open dialog, which is closed then.
+    /// Nothing is sent after a confirmed lock or one in doubt: the bank
+    /// times the dialog out. Only the bank can lift the lock.
     ///
     /// # Errors
     ///
     /// [`Error::Busy`] while a challenge waits; the bank's refusals.
+    /// Logged out,
+    /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired)
+    /// as for [`Self::change_pin`]: nothing was locked and nothing is left in
+    /// the record; the same call may be made again after [`Self::login`].
     ///
     /// # Examples
     ///

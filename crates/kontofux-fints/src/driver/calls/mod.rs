@@ -23,9 +23,10 @@ use super::exchange::{Driven, Halt, Opener, Options, Settled, exchange};
 use super::persist::When;
 use super::slot::Ending;
 use super::{Machine, Next};
-use crate::dialog::{Authenticated, Dialog, End, Exec, Login, Open, Operation, Unsent};
+use crate::dialog::{Authenticated, Dialog, End, Exec, Login, Open, Operation, OperationKind, Unsent};
 use crate::error::{DialogFate, Error};
 use crate::feedback::{Diagnostic, EndFailure, FeedbackSet, Reply};
+use crate::outcome::OrderFate;
 use crate::sca::{Challenge, Step};
 use crate::security::Credentials;
 
@@ -50,6 +51,18 @@ impl<T> Concluded<T> {
 
     fn ending(dialog: Dialog<Authenticated>, result: Result<T, Error>) -> Self {
         Self { result, to_end: Some(dialog), end_with: None }
+    }
+}
+
+/// Whether the PIN that signed the order `O` may be one the bank no longer
+/// accepts, and no other is known to end the dialog with: after a PIN change
+/// or a lock in doubt, and after a confirmed lock. Signing the dialog end
+/// with it would count as a wrong PIN [PINTAN C.1.1, C.2.2]. A confirmed PIN
+/// change is not meant: its dialog ends with the new PIN ([`Ending`]).
+fn pin_spent<O: Operation, T>(outcome: &Result<Reply<T>, Error>) -> bool {
+    match outcome {
+        Ok(_) => O::KIND == OperationKind::LockPin,
+        Err(error) => O::KIND.spends_pin() && error.order_fate() == OrderFate::InDoubt,
     }
 }
 
@@ -195,13 +208,19 @@ impl Machine {
         }
     }
 
-    /// The dialog is back with `outcome`.
+    /// The dialog is back with `outcome`. Where the bank may no longer
+    /// accept the PIN of the call ([`pin_spent`]), the dialog is given up
+    /// without a dialog end, and the bank times it out.
     fn done<T, O: Operation>(
         &mut self,
         dialog: Dialog<Authenticated>,
         outcome: Result<Reply<T>, Error>,
         ending: Ending,
     ) -> Concluded<Step<Reply<T>, O>> {
+        if pin_spent::<O, T>(&outcome) {
+            self.close();
+            return Concluded::kept(outcome.map(Step::Done));
+        }
         let alive = outcome.as_ref().err().is_none_or(|error| error.dialog() == DialogFate::Alive);
         let result = outcome.map(Step::Done);
         match ending {

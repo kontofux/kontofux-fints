@@ -22,7 +22,10 @@
 //!   the bank's codes leave it open): the bank may or may not have the new
 //!   PIN.
 //!   Keep both and let the next login tell; never try the old one twice,
-//!   each refused attempt counts towards the lock.
+//!   each refused attempt counts towards the lock. The drivers send nothing
+//!   more with the old PIN then: they neither end the dialog, which the bank
+//!   times out, nor give the answer to the challenge again in a new dialog.
+//!   The same goes for a lock in doubt, and for a confirmed one.
 //!
 //! A PIN change needs strong customer authentication [PINTAN C.1.1,
 //! "Hinweis"]. A bank that forces one (return code 3916 at the login) or a

@@ -225,6 +225,9 @@ impl MockBank {
             }
             _ => server::respond(&mut bank, &parsed),
         };
+        if fault == Some(Fault::AbortedAfterProcessing) {
+            fault::end_dialog(&mut bank, &parsed);
+        }
         let response = response.and_then(|mut response| {
             if let Some(edits) = reshapes(&mut bank, &parsed) {
                 reshape::apply(&mut response.answer, &parsed, &edits);

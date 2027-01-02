@@ -5,6 +5,7 @@
 
 mod media;
 mod pin;
+mod spent_pin;
 mod statements;
 
 use kontofux_fints::Error;

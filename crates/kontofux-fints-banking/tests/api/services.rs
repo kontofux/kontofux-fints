@@ -29,6 +29,9 @@ both_facades!(
     a_pin_change_confirmed_after_a_restart_is_executed,
     a_pin_outside_the_banks_limits_is_refused_before_sending,
     the_pin_is_locked_in_a_dialog_of_its_own,
+    a_lock_from_an_open_dialog_sends_nothing_after_it,
+    a_pin_change_or_lock_in_doubt_sends_nothing_after_it,
+    a_bank_that_authenticates_the_dialog_of_its_own_is_asked_again_after_a_login,
 );
 
 fn statement(number: u32) -> MockElectronicStatement {
@@ -279,4 +282,86 @@ fn the_pin_is_locked_in_a_dialog_of_its_own<F: Flavour>() {
 
     assert_eq!(mock.ledger().services().pin_locks(), 1);
     assert!(!bank.is_logged_in());
+}
+
+fn a_lock_from_an_open_dialog_sends_nothing_after_it<F: Flavour>() {
+    // [PINTAN C.2.2] the confirmation locks the PIN: a dialog end signed
+    // with it is an attempt with a locked PIN.
+    let (mock, mut bank) = logged_in::<F>(Scenario::new());
+
+    let reply = done(bank.lock_pin(&fixtures::credentials()));
+    let sent = messages(&mock);
+    bank.logout(&fixtures::credentials()).expect("nothing to end");
+
+    assert!(reply.diagnostics().is_empty(), "{:?}", reply.diagnostics());
+    assert_eq!(mock.ledger().services().pin_locks(), 1);
+    assert!(mock.ledger().messages().last().is_some_and(|message| message.contains("HKPSP")));
+    assert_eq!(messages(&mock), sent, "there is no dialog to log out of");
+    assert!(!bank.is_logged_in());
+    assert_eq!(mock.ledger().refused_pins(), 0);
+}
+
+fn a_pin_change_or_lock_in_doubt_sends_nothing_after_it<F: Flavour>() {
+    // [Formals B.7.5.2] a status that "nicht eindeutig bestimmbar ist", in
+    // the open dialog and in one of its own: the bank may have the new PIN.
+    use kontofux_fints::outcome::OrderFate;
+    use kontofux_fints_testkit::bank::{At, Fault};
+    for transaction in [Transaction::ChangePin, Transaction::LockPin] {
+        for open in [true, false] {
+            let scenario = Scenario::new()
+                .sca(transaction, Sca::Exempt)
+                .fault(At::Transaction(transaction), Fault::WithoutOrderCodes);
+            let (mock, mut bank) = if open { logged_in::<F>(scenario) } else { ready::<F>(scenario) };
+
+            let credentials = fixtures::credentials();
+            let error = match transaction {
+                Transaction::ChangePin => bank.change_pin(&credentials, fixtures::new_pin()).unwrap_err(),
+                _ => bank.lock_pin(&credentials).unwrap_err(),
+            };
+
+            let context = format!("{transaction:?}, open dialog: {open}: {error:?}");
+            assert_eq!(error.order_fate(), OrderFate::InDoubt, "{context}");
+            assert!(!bank.is_logged_in(), "{context}");
+            let ledger = mock.ledger();
+            let last = ledger.messages().last().expect("a message");
+            assert!(last.contains(transaction.segment().as_str()), "{context}: {:?}", last.segments());
+            assert_eq!(ledger.refused_pins(), 0, "{context}");
+        }
+    }
+}
+
+fn a_bank_that_authenticates_the_dialog_of_its_own_is_asked_again_after_a_login<F: Flavour>() {
+    // [PINTAN B.4.3.1] the promise of `change_pin` and `lock_pin`, logged
+    // out: where the bank wants a TAN for the dialog itself, nothing was
+    // ordered and nothing stays in the record, so an application may log in
+    // and make the same call again.
+    use kontofux_fints::outcome::OrderFate;
+    use kontofux_fints_banking::NotOffered;
+    let scenario = Scenario::new().login_sca(Sca::Required).management_dialogs_authenticated();
+    let (mock, mut bank) = ready::<F>(scenario);
+    let credentials = fixtures::credentials();
+
+    let change = bank.change_pin(&credentials, fixtures::new_pin()).unwrap_err();
+    let lock = bank.lock_pin(&credentials).unwrap_err();
+
+    for (error, named) in [(change, "HKPAE"), (lock, "HKPSP")] {
+        let Error::NotOffered(NotOffered::AuthenticationRequired { segment }) = &error else {
+            panic!("{named}: {error:?}")
+        };
+        assert_eq!(segment.as_str(), named);
+        assert_eq!(error.order_fate(), OrderFate::NotExecuted, "{named}");
+        assert!(mock.ledger().sent(named).is_empty(), "{named} was not sent");
+    }
+    assert!(bank.orders_in_doubt().is_empty());
+    assert!(bank.accepted_orders().is_empty());
+    assert!(!bank.is_logged_in());
+
+    login(&mut bank);
+    let challenge = tan(bank.change_pin(&credentials, fixtures::new_pin()));
+    let changed = done(bank.resume(&credentials, challenge.answer(fixtures::tan()))).into_value();
+    assert_eq!(mock.ledger().services().pin_changes(), 1);
+    assert_eq!(mock.ledger().refused_pins(), 0);
+    let challenge = tan(bank.login(&changed));
+    done(bank.resume(&changed, challenge.answer(fixtures::tan())));
+    assert!(bank.is_logged_in());
 }

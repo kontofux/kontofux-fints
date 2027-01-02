@@ -104,6 +104,13 @@ Nothing has been released yet. The first release will contain:
 
 For those who built from an earlier commit; nothing of the API was removed.
 
+- After a PIN change or a PIN lock whose outcome is open, nothing more is
+  sent with the PIN that signed it: no dialog end, and no second try of the
+  TAN or the status request in a new dialog. The old PIN counted as a wrong
+  one where the bank had executed the change. The same after a confirmed
+  lock, also through `lock_pin`, and after the cancelled approval of either.
+  A change or lock the bank certainly refused ends its dialog as before.
+
 - camt: the side of a payment with the statement's own IBAN is no longer
   the counterparty where the bank names no other side:
   `TransactionDetails::counterparty` is absent, the side named is

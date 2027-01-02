@@ -176,50 +176,13 @@ impl Request for ChangePin {
     type Value = Credentials;
 }
 
-/// A PIN lock [PINTAN C.1.2]: in a dialog of its own, or in the open
-/// dialog, which then ends (nothing works with a locked PIN).
-pub(crate) struct LockSteps {
-    reply: Option<Reply<()>>,
-    alone: bool,
-}
-
-/// `lock_pin`.
+/// `lock_pin`: in a dialog of its own, or in the open dialog, which the
+/// access then gives up without a dialog end: the PIN that would sign it is
+/// locked [PINTAN C.2.2].
 pub(crate) fn lock_pin(dialog: DialogState) -> Start<LockPin> {
     let alone = dialog != DialogState::Open;
     let call = if alone { Call::Manage(LockPin::new()) } else { Call::Execute(LockPin::new()) };
-    Start::new(Need::Any, LockSteps { reply: None, alone }, call)
-}
-
-impl Steps<LockPin> for LockSteps {
-    fn answer(&mut self, reply: Reply<()>) -> Result<Turn<LockPin>, Error> {
-        if self.alone {
-            return Ok(Turn::Done(reply));
-        }
-        self.reply = Some(reply);
-        Ok(Turn::Call(Call::End(None)))
-    }
-
-    fn ended(
-        &mut self,
-        result: Result<Reply<()>, kontofux_fints::Error>,
-        _credentials: Option<Credentials>,
-    ) -> Result<Turn<LockPin>, Error> {
-        let mut reply = self.reply.take().ok_or(Error::Busy)?;
-        if let Err(error) = result {
-            reply.push_diagnostic(end_failure(error));
-        }
-        Ok(Turn::Done(reply))
-    }
-}
-
-impl sealed::Sealed for LockPin {
-    fn alone() -> Option<Plan<Self>> {
-        Some(Box::new(LockSteps { reply: None, alone: true }))
-    }
-}
-
-impl Request for LockPin {
-    type Value = ();
+    Start::new(Need::Any, Single::new(), call)
 }
 
 /// A dialog end that failed after the call that ended it, as a diagnostic

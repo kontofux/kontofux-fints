@@ -971,7 +971,8 @@ the new one [PINTAN B.4.3.1.1]. The library never keeps a PIN: the challenge of 
 none, in memory or in its bytes, so the application keeps the new PIN until it has the bank's
 answer and then replaces its credentials. An answer that is lost leaves the change in doubt
 (`Error::InDoubt`): keep both PINs and let the next login tell, never trying the old one
-twice.
+twice. From then on the library itself sends nothing more with the old PIN: no dialog end, and no
+second try of the TAN in a new dialog. The same goes for a lock (`LockPin`), also a confirmed one.
 
 ### In banking terms
 
@@ -997,8 +998,13 @@ bank.acknowledge_documents(&credentials, documents.value())?;
 returns the credentials to use from then on; logged out, it runs in a dialog of its own. Keep your
 own copy of the new PIN until the change is settled: a confirmation the facade can no longer hand
 back (a challenge resumed after a restart) is `Error::PinChanged`, and the change stands: its
-`order_fate()` is `Executed` and its `remedy()` `UpdateLoginData`, so store the new PIN.
-`lock_pin` locks the access at the bank.
+`order_fate()` is `Executed` and its `remedy()` `UpdateLoginData`, so store the new PIN. If
+`is_logged_in()` still says yes then, the change ran in the dialog of a login: log out with the new
+credentials. `lock_pin` locks the access at the bank; nothing is sent after it.
+
+Logged out, both run in a dialog of their own, which some banks authenticate only with a TAN. That
+is `NotOffered::AuthenticationRequired`, and a promise: the change or lock was not sent, the
+record holds nothing of it, and the same call may be made again after `login`.
 
 ```rust
 let mut step = bank.change_pin(&credentials, ui.new_pin())?;
@@ -1431,7 +1437,8 @@ A continuation is only as durable as the bank makes it. If the bank refused the 
 a whole, resuming fails with `Error::DialogGone`: nothing was authorised. Only where the codes
 prove that the bank forgot the dialog and say nothing else (9800 alone, `DialogGone::dialog_unknown`)
 do the drivers give the same answer in a new dialog, and only where the bank allows that; never
-after 9000 "Status indifferent", which keeps the order in doubt. The
+after 9000 "Status indifferent", which keeps the order in doubt, and never for a PIN change or a
+lock, whose new dialog would open with a PIN the bank may no longer accept. The
 status request of a decoupled approval is different: the user approves on the other device, and
 the order may have been executed meanwhile, so every outcome but its acceptance is
 `Error::InDoubt` (`DoubtReason::StatusUnknown`).

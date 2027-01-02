@@ -405,7 +405,8 @@ continues in a new dialog where `HITANS` permits it ("TAN Zeit- und Dialogbezug"
 never for a login; `Dialog::continue_in`, done by the drivers' `resume`). Otherwise the result is
 `Error::DialogGone` when the refused message carried the authorisation (nothing authorised), and
 `Error::InDoubt` for a refused status request of a decoupled approval. A refused PIN is never
-given again.
+given again, and the answer for a PIN change or a lock is never given again in a new dialog: that
+dialog would open with a PIN the bank may have replaced or locked with the first answer.
 
 ## 11. Long-lived state (`state`)
 
@@ -594,12 +595,16 @@ that both drivers send the same messages and write the same records.
 - **Errors and the dialog.** After an order or TAN the bank declined and after every request not
   sent, the dialog is open as before; after anything else a dialog still open at the bank is ended
   (`HKEND`) and the slot closed (`Error::dialog()`).
+- **A PIN the bank may no longer accept signs nothing.** After a PIN change or a lock in doubt (a
+  cancelled approval of one included) and after a confirmed lock, the slot is closed without
+  `HKEND` and the bank times the dialog out: every message signed with that PIN could count
+  towards the lock.
 - **A request that never left** costs nothing (`Transmit::unsent`): `execute` keeps the dialog
   with its message number unconsumed; an answer to a challenge comes back as the same challenge
   with `Challenge::not_sent()` set.
 - **Dialogs of their own** (`synchronize`, `list_tan_media`, `manage`, `fetch_bank_parameters`)
-  always end their dialog, also after a challenge, after a PIN change with the new PIN. If only the
-  end failed, the result stands with `Diagnostic::DialogEnd`.
+  always end their dialog, also after a challenge, after a PIN change with the new PIN (but see
+  above). If only the end failed, the result stands with `Diagnostic::DialogEnd`.
 - **Dropping a future** in flight drops the dialog; an order's intent stays as
   `DoubtReason::Interrupted`. There is no async `Drop`: an access dropped with an open dialog
   leaves it to time out.
@@ -746,7 +751,7 @@ to this table (TLS, key files, files on disk) is in its crate documentation.
 `Busy`, `WrongAccess`, `State`). Consumers branch on the classification methods (API.md §4):
 `order_fate()` (`NotExecuted` or `InDoubt`), `outcome::order_outcome` (accepted, awaiting the user,
 not executed, in doubt), `remedy()` (what the user interface does), `dialog()` (`Alive`, `Closed`:
-the drivers end it with `HKEND` [Formals C.4], or `Unknown`), and the deliberately narrow
+the drivers end it with `HKEND` [Formals C.4] where its PIN is still good, or `Unknown`), and the deliberately narrow
 `is_retryable()` (nothing was sent and the cause is transient). Refusals of the credentials are
 never retried, by nothing.
 

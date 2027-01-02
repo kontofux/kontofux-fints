@@ -61,6 +61,11 @@ pub enum Fault {
     /// Warnungen vor" for the message and no code for any segment: a status
     /// that "nicht eindeutig bestimmbar ist" [Formals B.7.5.2].
     WithoutOrderCodes,
+    /// The bank processes the message completely (an order is executed),
+    /// then ends the dialog and answers only 9800 "Dialog abgebrochen" for
+    /// the message [Codes B.4, Formals C.1]: to the client the same answer
+    /// as from a bank that no longer knew the dialog.
+    AbortedAfterProcessing,
 }
 
 /// Where a [`Fault`] happens: the first message the bank receives that
@@ -141,11 +146,16 @@ pub(crate) fn take(bank: &mut Bank, request: Option<&Request<'_>>) -> Option<Fau
 /// The answer of a [`Fault::Refused`]: the bank refuses the message before
 /// processing it, and its dialog ends.
 pub(crate) fn refuse(bank: &mut Bank, request: &Request<'_>, code: ReturnCode) -> Option<Response> {
-    let ended = bank.server.dialogs.remove(&request.dialog);
-    sca::dialog_gone(bank, ended);
+    end_dialog(bank, request);
     let frame = frame(request, request.dialog.as_str()).ok()?;
     let refusal = Refusal { message: vec![Code::new(code.get(), "Nachricht abgelehnt.")], segments: Vec::new() };
     Some(abort(frame, refusal))
+}
+
+/// The bank ends the dialog of `request` without a dialog end of the client.
+pub(crate) fn end_dialog(bank: &mut Bank, request: &Request<'_>) {
+    let ended = bank.server.dialogs.remove(&request.dialog);
+    sca::dialog_gone(bank, ended);
 }
 
 /// A fault before the bank sees the message.
@@ -194,6 +204,10 @@ pub(crate) fn after_delivery(fault: Option<Fault>, mut response: Response) -> Re
         Some(Fault::Oversized(size)) => Ok(vec![b' '; size]),
         Some(Fault::WithoutOrderCodes) => {
             response.answer.only_message_code(Code::new(3060, "Teilweise liegen Warnungen vor."));
+            encode(response)
+        }
+        Some(Fault::AbortedAfterProcessing) => {
+            response.answer.only_message_code(Code::new(9800, "Dialog abgebrochen."));
             encode(response)
         }
         // Answered before the bank processed the message (`refuse`).

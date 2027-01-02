@@ -243,11 +243,14 @@ impl<O: Operation> Resume<O> {
     /// of an order in different dialogs for the method of its dialog: a TAN
     /// or a status request, never for the authentication of a dialog
     /// initialisation. A cancel or a payee confirmation is never given
-    /// again.
+    /// again, and neither is the answer for a PIN change or a lock: the new
+    /// dialog would open with a PIN the bank may have replaced or locked
+    /// with the first answer ([`OperationKind::spends_pin`]).
     pub(crate) fn retry(&self, state: &crate::state::AccessState) -> Option<Retry<O>> {
         let suspended = self.pending.suspended();
         let method = state.bank().and_then(|bank| bank.method(suspended.dialog.method));
-        if suspended.next.answer().is_none_or(|continuation| continuation.initialisation)
+        if suspended.kind.spends_pin()
+            || suspended.next.answer().is_none_or(|continuation| continuation.initialisation)
             || !method.is_some_and(|method| method.cross_dialog)
         {
             return None;
