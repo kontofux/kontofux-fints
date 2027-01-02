@@ -1,6 +1,7 @@
 //! The elements of a payment status report ([DK 2.2.3], [DK 2.2.6]) as a
 //! [`StatusReport`].
 
+use super::numbers::{Numbers, Tally};
 use super::{PaymentInformationStatus, Status, StatusReport, TransactionStatus};
 use crate::diag::{DiagnosticKind, ReadError, Recorder};
 use crate::iso20022::Schema;
@@ -49,17 +50,32 @@ pub(super) fn report(xml: &mut Reader<'_>, recorder: &mut Recorder) -> Result<St
         group_reasons: Vec::new(),
         payment_information: Vec::new(),
         transactions: Vec::new(),
+        numbers: Numbers::default(),
     };
+    let mut group_line = None;
+    let mut listed = Tally::default();
     while let Some(start) = xml.next_child()? {
         match start.name.as_str() {
-            "OrgnlGrpInfAndSts" => group(&mut report, &xml.node(start)?, recorder),
-            "OrgnlPmtInfAndSts" => block(&mut report, &xml.node(start)?, recorder),
+            "OrgnlGrpInfAndSts" => {
+                let node = xml.node(start)?;
+                group(&mut report, &node, recorder);
+                if group_line.replace(node.line).is_some() {
+                    // Nothing says whose numbers count.
+                    recorder.report(DiagnosticKind::Inconsistent, Some(node.line), "OrgnlGrpInfAndSts");
+                    report.numbers = Numbers { doubtful: true, ..Numbers::default() };
+                }
+            }
+            "OrgnlPmtInfAndSts" => listed.join(&block(&mut report, &xml.node(start)?, recorder)),
             "GrpHdr" | "SplmtryData" => xml.skip(start)?,
             other => {
                 recorder.report(DiagnosticKind::UnknownField, Some(start.line), format!("CstmrPmtStsRpt/{other}"));
                 xml.skip(start)?;
             }
         }
+    }
+    if let Some(line) = group_line {
+        let parts = [listed, Tally::of_blocks(&report.payment_information)];
+        report.numbers.compare(&parts, line, "OrgnlGrpInfAndSts", recorder);
     }
     Ok(report)
 }
@@ -72,23 +88,30 @@ fn group(report: &mut StatusReport, node: &Node, recorder: &mut Recorder) {
     report.group_status =
         node.value_at(&["GrpSts"]).map(|code| status(code, node.line, "OrgnlGrpInfAndSts/GrpSts", recorder));
     report.group_reasons = reasons(node);
+    report.numbers = Numbers::read(node, "OrgnlGrpInfAndSts", recorder);
 }
 
 /// `OrgnlPmtInfAndSts`: one block and the transactions in it. A transaction
 /// without a status of its own has the status of its block or else of the
-/// document.
-fn block(report: &mut StatusReport, node: &Node, recorder: &mut Recorder) {
+/// document. Returns how many transactions the block lists.
+fn block(report: &mut StatusReport, node: &Node, recorder: &mut Recorder) -> Tally {
     report_unknown(node, BLOCK, "OrgnlPmtInfAndSts", recorder);
     let block_status =
         node.value_at(&["PmtInfSts"]).map(|code| status(code, node.line, "OrgnlPmtInfAndSts/PmtInfSts", recorder));
     let inherited = block_status.clone().or_else(|| report.group_status.clone());
     let id = node.value_at(&["OrgnlPmtInfId"]).map(str::to_owned);
+    let mut listed = Tally::default();
     for transaction in node.children("TxInfAndSts") {
+        listed.add(transaction.value_at(&["TxSts"]), 1);
         let mut status = self::transaction(transaction, inherited.as_ref(), recorder);
         status.payment_information_id = id.clone();
         report.transactions.push(status);
     }
-    report.payment_information.push(PaymentInformationStatus { id, status: block_status, reasons: reasons(node) });
+    let mut numbers = Numbers::read(node, "OrgnlPmtInfAndSts", recorder);
+    numbers.compare(std::slice::from_ref(&listed), node.line, "OrgnlPmtInfAndSts", recorder);
+    let block = PaymentInformationStatus { id, status: block_status, reasons: reasons(node), numbers };
+    report.payment_information.push(block);
+    listed
 }
 
 /// `TxInfAndSts`.
@@ -136,7 +159,7 @@ fn transaction(node: &Node, inherited: Option<&Status>, recorder: &mut Recorder)
 }
 
 /// A status code, classified; an unknown one is kept and reported.
-fn status(code: &str, line: u32, path: &str, recorder: &mut Recorder) -> Status {
+pub(super) fn status(code: &str, line: u32, path: &str, recorder: &mut Recorder) -> Status {
     let status = Status::from_code(code);
     if matches!(status, Status::Other(_)) {
         recorder.report(DiagnosticKind::UnknownCode, Some(line), path);

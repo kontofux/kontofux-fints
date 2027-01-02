@@ -124,6 +124,7 @@ pub kontofux_fints_formats::diag::DiagnosticKind::Inconsistent
 pub kontofux_fints_formats::diag::DiagnosticKind::InvalidAccount
 pub kontofux_fints_formats::diag::DiagnosticKind::InvalidAmount
 pub kontofux_fints_formats::diag::DiagnosticKind::InvalidDate
+pub kontofux_fints_formats::diag::DiagnosticKind::InvalidNumber
 pub kontofux_fints_formats::diag::DiagnosticKind::MissingField
 pub kontofux_fints_formats::diag::DiagnosticKind::StatusFromSlot
 pub kontofux_fints_formats::diag::DiagnosticKind::Structure
@@ -1310,9 +1311,13 @@ pub fn kontofux_fints_formats::pain002::Status::fmt(&self, &mut core::fmt::Forma
 impl core::marker::StructuralPartialEq for kontofux_fints_formats::pain002::Status
 pub struct kontofux_fints_formats::pain002::PaymentInformationStatus
 impl kontofux_fints_formats::pain002::PaymentInformationStatus
+pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::has_doubtful_numbers(&self) -> bool
 pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::id(&self) -> core::option::Option<&str>
+pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::original_control_sum(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
+pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::original_transaction_count(&self) -> core::option::Option<u32>
 pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::reasons(&self) -> &[alloc::string::String]
 pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::status(&self) -> core::option::Option<&kontofux_fints_formats::pain002::Status>
+pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::transactions_per_status(&self) -> &[(kontofux_fints_formats::pain002::Status, u32)]
 impl core::clone::Clone for kontofux_fints_formats::pain002::PaymentInformationStatus
 pub fn kontofux_fints_formats::pain002::PaymentInformationStatus::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_formats::pain002::PaymentInformationStatus
@@ -1325,10 +1330,14 @@ pub struct kontofux_fints_formats::pain002::StatusReport
 impl kontofux_fints_formats::pain002::StatusReport
 pub fn kontofux_fints_formats::pain002::StatusReport::group_reasons(&self) -> &[alloc::string::String]
 pub fn kontofux_fints_formats::pain002::StatusReport::group_status(&self) -> core::option::Option<&kontofux_fints_formats::pain002::Status>
+pub fn kontofux_fints_formats::pain002::StatusReport::has_doubtful_numbers(&self) -> bool
+pub fn kontofux_fints_formats::pain002::StatusReport::original_control_sum(&self) -> core::option::Option<kontofux_fints_types::decimal::Decimal>
 pub fn kontofux_fints_formats::pain002::StatusReport::original_message_id(&self) -> core::option::Option<&str>
 pub fn kontofux_fints_formats::pain002::StatusReport::original_schema(&self) -> core::option::Option<kontofux_fints_formats::iso20022::Schema>
+pub fn kontofux_fints_formats::pain002::StatusReport::original_transaction_count(&self) -> core::option::Option<u32>
 pub fn kontofux_fints_formats::pain002::StatusReport::payment_information(&self) -> &[kontofux_fints_formats::pain002::PaymentInformationStatus]
 pub fn kontofux_fints_formats::pain002::StatusReport::transactions(&self) -> &[kontofux_fints_formats::pain002::TransactionStatus]
+pub fn kontofux_fints_formats::pain002::StatusReport::transactions_per_status(&self) -> &[(kontofux_fints_formats::pain002::Status, u32)]
 impl core::clone::Clone for kontofux_fints_formats::pain002::StatusReport
 pub fn kontofux_fints_formats::pain002::StatusReport::clone(&self) -> Self
 impl core::cmp::Eq for kontofux_fints_formats::pain002::StatusReport
@@ -2695,6 +2704,7 @@ pub kontofux_fints_formats::DiagnosticKind::Inconsistent
 pub kontofux_fints_formats::DiagnosticKind::InvalidAccount
 pub kontofux_fints_formats::DiagnosticKind::InvalidAmount
 pub kontofux_fints_formats::DiagnosticKind::InvalidDate
+pub kontofux_fints_formats::DiagnosticKind::InvalidNumber
 pub kontofux_fints_formats::DiagnosticKind::MissingField
 pub kontofux_fints_formats::DiagnosticKind::StatusFromSlot
 pub kontofux_fints_formats::DiagnosticKind::Structure

@@ -150,6 +150,10 @@ pub enum DiagnosticKind {
     /// for an MT940 amount without its decimal comma it is read as whole
     /// units and kept (it may be 100 times too high).
     InvalidAmount,
+    /// A value that should be a plain number (how many transactions a
+    /// status report is about, or their control sum) is not one, or is too
+    /// large. It is absent.
+    InvalidNumber,
     /// An account identifier (IBAN, BIC) failed validation. It is absent.
     InvalidAccount,
     /// A mandatory field is missing.
@@ -163,7 +167,9 @@ pub enum DiagnosticKind {
     /// Values that must agree do not: the amounts of a batch and the
     /// amount booked, the number of transactions of a batch, the sums of an
     /// MT942, the opening balance plus the entries and the closing
-    /// balance. Every value is kept as the bank sent it.
+    /// balance, the numbers of transactions in a status report. Every value
+    /// is kept as the bank sent it, except one a status report repeats
+    /// although it may occur once, which is absent.
     Inconsistent,
     /// The status of entries contradicted the part of the bank's answer
     /// the document came in ("gebuchte" or "nicht gebuchte Umsätze"
@@ -183,6 +189,7 @@ impl DiagnosticKind {
             Self::UnknownField
             | Self::InvalidDate
             | Self::InvalidAmount
+            | Self::InvalidNumber
             | Self::InvalidAccount
             | Self::MissingField
             | Self::Inconsistent

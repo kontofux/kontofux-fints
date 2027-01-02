@@ -41,4 +41,6 @@ mod pain001;
 #[cfg(feature = "xml")]
 mod pain002;
 #[cfg(feature = "xml")]
+mod pain002_numbers;
+#[cfg(feature = "xml")]
 mod pain008;

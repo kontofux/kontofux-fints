@@ -12,9 +12,14 @@ fuzz_target!(|data: &[u8]| {
     if let Ok(read) = pain002::read(data, &limits) {
         check_diagnostics(&read, &limits);
         let report = &read.value;
+        let blocks = report.payment_information();
+        let numbers = blocks.iter().flat_map(|block| block.transactions_per_status());
+        let numbers = report.transactions_per_status().iter().chain(numbers).map(|(status, _)| status);
         let statuses = report.group_status().into_iter().chain(report.transactions().iter().map(|item| item.status()));
+        let statuses = statuses.chain(numbers);
         for status in statuses {
             assert_eq!(&Status::from_code(status.code()), status, "a status does not keep its code");
         }
+        assert!(!(report.has_doubtful_numbers() && read.is_clean()), "a doubtful number is not reported");
     }
 });

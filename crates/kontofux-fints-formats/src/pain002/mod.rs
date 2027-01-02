@@ -14,6 +14,7 @@
 //! |---|---|
 //! | `OrgnlGrpInfAndSts/OrgnlMsgId`, `OrgnlMsgNmId`, `GrpSts`, `StsRsnInf/Rsn/Cd` | [`StatusReport::original_message_id`], [`StatusReport::original_schema`], [`StatusReport::group_status`], [`StatusReport::group_reasons`] |
 //! | `OrgnlPmtInfAndSts/OrgnlPmtInfId`, `PmtInfSts`, `StsRsnInf/Rsn/Cd` | [`StatusReport::payment_information`] |
+//! | `OrgnlNbOfTxs`, `OrgnlCtrlSum`, `NbOfTxsPerSts/DtldSts`, `DtldNbOfTxs` of either | [`StatusReport::original_transaction_count`], [`StatusReport::original_control_sum`], [`StatusReport::transactions_per_status`], and the same of [`PaymentInformationStatus`] |
 //! | `OrgnlPmtInfAndSts/TxInfAndSts/OrgnlEndToEndId`, `TxSts` | [`TransactionStatus::end_to_end_id`], [`TransactionStatus::status`] |
 //! | `TxInfAndSts/StsRsnInf/Rsn/Cd`, `AddtlInf` | [`TransactionStatus::reasons`], [`TransactionStatus::additional_information`] |
 //! | `OrgnlTxRef/Cdtr/Nm` (version 10: `Cdtr/Pty/Nm`), `CdtrAcct/Id/IBAN` | [`TransactionStatus::creditor_name`], [`TransactionStatus::creditor_iban`] |
@@ -41,11 +42,35 @@
 //! [`ReadError::NotRecognised`]. Tolerance and safety are those of the camt
 //! reader ([`crate::camt`]).
 //!
+//! **How many transactions the report is about.** Before a status of the
+//! document counts for transactions that are not listed, compare the
+//! numbers with the document that was sent. A number that cannot be used
+//! is never dropped silently: it is reported, and
+//! [`StatusReport::has_doubtful_numbers`] is true.
+//!
+//! - Not a number, or a number of transactions above [`u32::MAX`]:
+//!   [`DiagnosticKind::InvalidNumber`]; it is absent. Without a value in
+//!   `NbOfTxsPerSts`: [`DiagnosticKind::MissingField`].
+//! - Repeated: [`DiagnosticKind::Inconsistent`]. Of an element that may
+//!   occur once, none is used. A status named twice in `NbOfTxsPerSts`
+//!   keeps both numbers.
+//! - Contradictory: [`DiagnosticKind::Inconsistent`], every number is kept.
+//!   The numbers per status add up to more than `OrgnlNbOfTxs`; more
+//!   transactions are listed than there are, in all, with the status they
+//!   are listed with, or with a status the numbers leave no room for; the
+//!   blocks state more than the document, in the same sense.
+//!
+//! Smaller numbers contradict nothing: a bank may list only some
+//! transactions, name only some statuses and report only some blocks.
+//! Neither does `GrpSts`, whose meaning the caller compares with them.
+//! `DtldCtrlSum` is checked to be a number and not handed on.
+//!
 //! Status and reason codes are kept as the bank sent them and classified in
 //! [`Status`]: unknown codes stay available as text and are reported
 //! ([`DiagnosticKind::UnknownCode`]).
 
 mod model;
+mod numbers;
 mod reader;
 
 pub use self::model::{PaymentInformationStatus, Status, StatusReport, TransactionStatus};

@@ -88,7 +88,12 @@ Nothing has been released yet. The first release will contain:
   of both sides, the bank's words for a return; of a statement its period,
   creation time, totals, interest conditions and credit lines; and what
   could not be read, as the bank sent it (`Unreadable::content`,
-  `TransactionDetails::other_fields`).
+  `TransactionDetails::other_fields`). A payment status report (pain.002)
+  says how many transactions it is about and how many have which status
+  (`StatusReport::original_transaction_count`, `original_control_sum`,
+  `transactions_per_status`, and the same of each block); a number that
+  cannot be read, is repeated or contradicts another one is reported and
+  makes `has_doubtful_numbers` true.
 - `kontofux-fints-types`: the shared value types.
 - `kontofux-fints-http`: a blocking HTTPS transport (rustls with the
   platform's verifier and trust store).

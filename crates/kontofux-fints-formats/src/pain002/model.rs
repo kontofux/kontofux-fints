@@ -2,8 +2,9 @@
 
 use std::fmt;
 
+use super::numbers::Numbers;
 use crate::iso20022::Schema;
-use crate::types::Iban;
+use crate::types::{Decimal, Iban};
 
 /// A status of a group, of a payment information block or of one
 /// transaction: the ISO 20022 code, classified. [`Status::code`] gives the
@@ -191,6 +192,7 @@ pub struct PaymentInformationStatus {
     pub(crate) id: Option<String>,
     pub(crate) status: Option<Status>,
     pub(crate) reasons: Vec<String>,
+    pub(super) numbers: Numbers,
 }
 
 impl PaymentInformationStatus {
@@ -209,6 +211,31 @@ impl PaymentInformationStatus {
     pub fn reasons(&self) -> &[String] {
         &self.reasons
     }
+
+    /// How many transactions the block of the original document has
+    /// (`OrgnlNbOfTxs`), where the bank says so. `None` also for a number
+    /// that could not be used ([`Self::has_doubtful_numbers`]).
+    pub fn original_transaction_count(&self) -> Option<u32> {
+        self.numbers.transactions
+    }
+
+    /// The sum of the amounts in the block of the original document
+    /// (`OrgnlCtrlSum`), as [`Self::original_transaction_count`].
+    pub fn original_control_sum(&self) -> Option<Decimal> {
+        self.numbers.control_sum
+    }
+
+    /// How many transactions of the block have which status
+    /// (`NbOfTxsPerSts`), as [`StatusReport::transactions_per_status`].
+    pub fn transactions_per_status(&self) -> &[(Status, u32)] {
+        &self.numbers.per_status
+    }
+
+    /// Whether a number of this block could not be read, is repeated or
+    /// contradicts another one, as [`StatusReport::has_doubtful_numbers`].
+    pub fn has_doubtful_numbers(&self) -> bool {
+        self.numbers.doubtful
+    }
 }
 
 /// A payment status report.
@@ -220,6 +247,7 @@ pub struct StatusReport {
     pub(crate) group_reasons: Vec<String>,
     pub(crate) payment_information: Vec<PaymentInformationStatus>,
     pub(crate) transactions: Vec<TransactionStatus>,
+    pub(super) numbers: Numbers,
 }
 
 impl StatusReport {
@@ -254,5 +282,42 @@ impl StatusReport {
     /// order.
     pub fn transactions(&self) -> &[TransactionStatus] {
         &self.transactions
+    }
+
+    /// How many transactions the original document has (`OrgnlNbOfTxs`),
+    /// where the bank says so. `None` also for a number that could not be
+    /// used ([`Self::has_doubtful_numbers`]).
+    pub fn original_transaction_count(&self) -> Option<u32> {
+        self.numbers.transactions
+    }
+
+    /// The sum of the amounts in the original document (`OrgnlCtrlSum`),
+    /// whatever their currencies, as [`Self::original_transaction_count`].
+    pub fn original_control_sum(&self) -> Option<Decimal> {
+        self.numbers.control_sum
+    }
+
+    /// How many transactions of the original document have which status
+    /// (`NbOfTxsPerSts`), in document order; empty where the bank does not
+    /// say. Also transactions count that are not listed in
+    /// [`Self::transactions`]; where a report comes in steps, those of all
+    /// steps so far [VOP D].
+    ///
+    /// The numbers need not add up to
+    /// [`Self::original_transaction_count`]: a bank may name only some
+    /// statuses. A number that could not be read is missing here, and
+    /// [`Self::has_doubtful_numbers`] says so; one without a status has an
+    /// empty [`Status::Other`].
+    pub fn transactions_per_status(&self) -> &[(Status, u32)] {
+        &self.numbers.per_status
+    }
+
+    /// Whether a number of the document or of one of its blocks could not
+    /// be read, is repeated or contradicts another one. **Conclude nothing
+    /// from the numbers then**, and nothing from a transaction that is not
+    /// listed. Each case is in the diagnostics as well, with the element it
+    /// is about; the [module](super) says what contradicts what.
+    pub fn has_doubtful_numbers(&self) -> bool {
+        self.numbers.doubtful || self.payment_information.iter().any(PaymentInformationStatus::has_doubtful_numbers)
     }
 }
