@@ -1224,9 +1224,9 @@ pub type kontofux_fints::op::pending::PendingTransactions::Value = kontofux_fint
 impl kontofux_fints_banking::Request for kontofux_fints::op::pin::ChangePin
 pub type kontofux_fints::op::pin::ChangePin::Value = kontofux_fints::security::credentials::Credentials
 impl kontofux_fints_banking::Request for kontofux_fints::op::pin::LockPin
-pub type kontofux_fints::op::pin::LockPin::Value = ()
+pub type kontofux_fints::op::pin::LockPin::Value = <kontofux_fints::op::pin::LockPin as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::pin::UnlockPin
-pub type kontofux_fints::op::pin::UnlockPin::Value = ()
+pub type kontofux_fints::op::pin::UnlockPin::Value = <kontofux_fints::op::pin::UnlockPin as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::scheduled::ScheduledTransfer
 pub type kontofux_fints::op::scheduled::ScheduledTransfer::Value = <kontofux_fints::op::scheduled::ScheduledTransfer as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::scheduled::change::DeleteScheduledTransfer

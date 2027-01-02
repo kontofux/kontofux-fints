@@ -412,8 +412,10 @@ Show the result and the bank's notice unaltered and let the user decide. Confirm
 to the next challenge (a TAN or an approval); cancelling abandons the order, for example to correct
 the name. A result that is still being computed is asked for again. Some banks report a result
 before the check is over: it is in `check.interim()` while the status is `Pending`. Show a warning
-from it and keep it until the check is over; later answers may not repeat it, and only the final
-result counts as a match.
+from it and keep it, because later answers may not repeat it. Only a final status that names a
+result (`Match`, `CloseMatch`, `NoMatch`, `NotApplicable`) or a final report that can be read
+replaces the warning. If the last answer names no result (`SeeReport` without a report,
+`NoDeviationReported`), the warning still stands. Only a final `Match` counts as a match.
 
 ```rust
 /// Verification of Payee: show the result and the bank's notice, let the

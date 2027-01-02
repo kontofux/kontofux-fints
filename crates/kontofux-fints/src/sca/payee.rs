@@ -104,9 +104,15 @@ impl PayeeCheck {
     ///
     /// An application shows a warning from it ([`PayeeStatus::CloseMatch`],
     /// [`PayeeStatus::NoMatch`], [`PayeeStatus::NotApplicable`]) and keeps
-    /// it until the check is over, whose result alone decides. An interim
-    /// [`PayeeStatus::Match`] is no verified match. What an interim
-    /// payment status report says is in [`Self::report`].
+    /// it beyond the end of the check, until something replaces it. Only a
+    /// final status that names a result does ([`PayeeStatus::Match`],
+    /// [`PayeeStatus::CloseMatch`], [`PayeeStatus::NoMatch`],
+    /// [`PayeeStatus::NotApplicable`]), or a final report that can be read.
+    /// After a last answer that names none ([`PayeeStatus::SeeReport`]
+    /// without a readable report, [`PayeeStatus::NoDeviationReported`]) the
+    /// warning still stands. An interim [`PayeeStatus::Match`] is no
+    /// verified match. What an interim payment status report says is in
+    /// [`Self::report`].
     pub fn interim(&self) -> Option<&PayeeStatus> {
         self.interim.as_ref()
     }
