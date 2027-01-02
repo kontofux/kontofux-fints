@@ -14,7 +14,7 @@ use kontofux_fints_banking::ops::{
     PendingTransactions, PendingTransfer, RecipientAccounts, RemoveTrustedPayee, ReturnDirectDebit, ReturnableDebits,
     ScheduledDebit, ScheduledDebitBatch, ScheduledDebits, ScheduledTransfer, ScheduledTransfers, SecuritiesOrderState,
     SecuritiesOrders, StandingOrder, StandingOrderSchedule, StandingOrders, Statement, StatementOverview,
-    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia, TrustedPayees,
+    StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia, TrustedPayees, UnlockPin,
 };
 use kontofux_fints_banking::{
     Account, AnyChallenge, BatchOptions, CancelToken, Capabilities, Credentials, Date, DebitCollection, DepotActivity,
@@ -36,6 +36,7 @@ pub trait Facade {
     fn logout(&mut self, c: &Credentials) -> Result<Reply<()>, Error>;
     fn change_pin(&mut self, c: &Credentials, new_pin: Pin) -> Stepped<Credentials, ChangePin>;
     fn lock_pin(&mut self, c: &Credentials) -> Stepped<(), LockPin>;
+    fn unlock_pin(&mut self, c: &Credentials) -> Stepped<(), UnlockPin>;
     fn accounts(&mut self, c: &Credentials) -> Stepped<Vec<Account>, Accounts>;
     fn balance(&mut self, c: &Credentials, account: &Account) -> Stepped<Balances, Balance>;
     fn recipient_accounts(&mut self, c: &Credentials, a: &Account)
@@ -280,6 +281,9 @@ macro_rules! facade {
             }
             fn lock_pin(&mut self, c: &Credentials) -> Stepped<(), LockPin> {
                 $run(self.lock_pin(c))
+            }
+            fn unlock_pin(&mut self, c: &Credentials) -> Stepped<(), UnlockPin> {
+                $run(self.unlock_pin(c))
             }
             fn accounts(&mut self, c: &Credentials) -> Stepped<Vec<Account>, Accounts> {
                 $run(self.accounts(c))

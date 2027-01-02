@@ -9,7 +9,7 @@ use kontofux_fints::Error;
 use kontofux_fints::blocking::DialogState;
 use kontofux_fints::error::DialogFate;
 use kontofux_fints::feedback::ReturnCode;
-use kontofux_fints::op::{ChangePin, LockPin, Operation};
+use kontofux_fints::op::{ChangePin, LockPin, Operation, UnlockPin};
 use kontofux_fints::outcome::{DoubtReason, OrderFate};
 use kontofux_fints::sca::Step;
 use kontofux_fints::transport::Delivery;
@@ -26,6 +26,7 @@ both_drivers!(
     an_authorised_change_the_bank_aborted_is_not_given_again_with_the_old_pin,
     an_authorised_lock_the_bank_aborted_is_not_given_again_with_the_pin,
     an_approval_polled_in_a_dialog_the_bank_forgot_opens_no_new_one,
+    lifting_a_lock_is_not_tried_again_in_an_ordinary_dialog,
     a_cancelled_approval_sends_nothing_more_with_the_old_pin,
     a_confirmed_lock_sends_nothing_more_with_the_locked_pin,
     a_refused_change_ends_its_dialog_with_the_old_pin,
@@ -219,6 +220,23 @@ fn an_approval_polled_in_a_dialog_the_bank_forgot_opens_no_new_one<F: Flavour>()
         assert_eq!(bank.ledger().services().pin_changes(), 1, "{place:?}: the bank has the new PIN");
         nothing_followed(&bank, &mut access, &format!("{place:?}"), order_or_answer);
     }
+}
+
+fn lifting_a_lock_is_not_tried_again_in_an_ordinary_dialog<F: Flavour>() {
+    // [PINTAN C.2.3] "In der Regel wird kreditinstitutsseitig nur ein
+    // einziger Versuch zur Aufhebung der PIN-Sperre zugelassen": a login
+    // with the locked PIN, which a new dialog needs, is refused.
+    let scenario = Scenario::new().pin_locked().continue_across_dialogs(true);
+    let (bank, mut access) = access_at::<F>(scenario, Place::Alone);
+    let challenge = tan(send(&mut access, Place::Alone, UnlockPin::new()));
+    bank.expire_dialogs();
+
+    let error = access.resume(&fixtures::credentials(), challenge.answer(fixtures::tan())).unwrap_err();
+
+    assert!(matches!(error, Error::DialogGone(_)), "{error:?}");
+    let ledger = bank.ledger();
+    let last = ledger.messages().last().expect("a message");
+    assert!(last.contains("HKTAN") && !last.contains("HKIDN"), "no login followed: {:?}", last.segments());
 }
 
 fn a_cancelled_approval_sends_nothing_more_with_the_old_pin<F: Flavour>() {

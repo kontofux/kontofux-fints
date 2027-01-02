@@ -407,7 +407,8 @@ never for a login; `Dialog::continue_in`, done by the drivers' `resume`). Otherw
 `Error::DialogGone` when the refused message carried the authorisation (nothing authorised), and
 `Error::InDoubt` for a refused status request of a decoupled approval. A refused PIN is never
 given again, and the answer for a PIN change or a lock is never given again in a new dialog: that
-dialog would open with a PIN the bank may have replaced or locked with the first answer.
+dialog would open with a PIN the bank may have replaced or locked with the first answer. Nor is
+one for lifting a lock: only a dialog of its own admits the locked PIN [PINTAN C.2.3].
 
 ## 11. Long-lived state (`state`)
 

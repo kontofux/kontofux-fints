@@ -63,4 +63,5 @@ single!(
     kontofux_fints::op::AddTrustedPayee,
     kontofux_fints::op::CreateExemptionOrder,
     kontofux_fints::op::LockPin,
+    kontofux_fints::op::UnlockPin,
 );

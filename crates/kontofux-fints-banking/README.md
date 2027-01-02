@@ -59,8 +59,9 @@ print what happens: `banking-setup` (feature `directory`), `banking-read`,
   library's `Challenge`, re-exported), and `resume` continues whatever
   returned it; meanwhile every other call is refused with `Error::Busy`
   before anything is sent. Calls that need no login (`synchronize`,
-  `tan_media`, `change_pin` and `lock_pin` when logged out) run in a dialog
-  of their own.
+  `tan_media`, `change_pin` and `lock_pin` when logged out, and
+  `unlock_pin`, which is refused while logged in) run in a dialog of their
+  own.
 - **Reading.** Accounts, balances, transactions (in the format the bank
   offers, across pages and challenges, joined and read into typed entries;
   `booked()` holds booked entries only), the pending transactions some

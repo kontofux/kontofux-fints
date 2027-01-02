@@ -205,6 +205,7 @@ pub fn kontofux_fints_banking::blocking::Bank<T, S>::login(&mut self, &kontofux_
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::logout(&mut self, &kontofux_fints::security::credentials::Credentials) -> core::result::Result<kontofux_fints::feedback::reply::Reply<()>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::synchronize(&mut self, &kontofux_fints::security::credentials::Credentials) -> kontofux_fints_banking::blocking::Stepped<kontofux_fints::dialog::flows::SyncSummary, kontofux_fints::dialog::flows::Synchronize>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::tan_media(&mut self, &kontofux_fints::security::credentials::Credentials) -> kontofux_fints_banking::blocking::Stepped<alloc::vec::Vec<kontofux_fints::dialog::flows::TanMedium>, kontofux_fints::dialog::flows::TanMedia>
+pub fn kontofux_fints_banking::blocking::Bank<T, S>::unlock_pin(&mut self, &kontofux_fints::security::credentials::Credentials) -> kontofux_fints_banking::blocking::Stepped<(), kontofux_fints::op::pin::UnlockPin>
 impl<T: kontofux_fints::blocking::Transport, S: kontofux_fints::blocking::Store> kontofux_fints_banking::blocking::Bank<T, S>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::execute<O: kontofux_fints::dialog::operation::Operation>(&mut self, &kontofux_fints::security::credentials::Credentials, O) -> core::result::Result<kontofux_fints::sca::Step<kontofux_fints::feedback::reply::Reply<<O as kontofux_fints::dialog::operation::Operation>::Output>, O>, kontofux_fints_banking::Error>
 pub fn kontofux_fints_banking::blocking::Bank<T, S>::resume<O: kontofux_fints_banking::Request>(&mut self, &kontofux_fints::security::credentials::Credentials, kontofux_fints::sca::pending::Resume<O>) -> kontofux_fints_banking::blocking::Stepped<<O as kontofux_fints_banking::Request>::Value, O>
@@ -326,6 +327,7 @@ pub async fn kontofux_fints_banking::client::Bank<T, S>::login(&mut self, &konto
 pub async fn kontofux_fints_banking::client::Bank<T, S>::logout(&mut self, &kontofux_fints::security::credentials::Credentials) -> core::result::Result<kontofux_fints::feedback::reply::Reply<()>, kontofux_fints_banking::Error>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::synchronize(&mut self, &kontofux_fints::security::credentials::Credentials) -> kontofux_fints_banking::client::Stepped<kontofux_fints::dialog::flows::SyncSummary, kontofux_fints::dialog::flows::Synchronize>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::tan_media(&mut self, &kontofux_fints::security::credentials::Credentials) -> kontofux_fints_banking::client::Stepped<alloc::vec::Vec<kontofux_fints::dialog::flows::TanMedium>, kontofux_fints::dialog::flows::TanMedia>
+pub async fn kontofux_fints_banking::client::Bank<T, S>::unlock_pin(&mut self, &kontofux_fints::security::credentials::Credentials) -> kontofux_fints_banking::client::Stepped<(), kontofux_fints::op::pin::UnlockPin>
 impl<T: kontofux_fints::client::Transport, S: kontofux_fints::client::Store> kontofux_fints_banking::client::Bank<T, S>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::execute<O: kontofux_fints::dialog::operation::Operation>(&mut self, &kontofux_fints::security::credentials::Credentials, O) -> core::result::Result<kontofux_fints::sca::Step<kontofux_fints::feedback::reply::Reply<<O as kontofux_fints::dialog::operation::Operation>::Output>, O>, kontofux_fints_banking::Error>
 pub async fn kontofux_fints_banking::client::Bank<T, S>::resume<O: kontofux_fints_banking::Request>(&mut self, &kontofux_fints::security::credentials::Credentials, kontofux_fints::sca::pending::Resume<O>) -> kontofux_fints_banking::client::Stepped<<O as kontofux_fints_banking::Request>::Value, O>
@@ -1222,6 +1224,8 @@ impl kontofux_fints_banking::Request for kontofux_fints::op::pin::ChangePin
 pub type kontofux_fints::op::pin::ChangePin::Value = kontofux_fints::security::credentials::Credentials
 impl kontofux_fints_banking::Request for kontofux_fints::op::pin::LockPin
 pub type kontofux_fints::op::pin::LockPin::Value = ()
+impl kontofux_fints_banking::Request for kontofux_fints::op::pin::UnlockPin
+pub type kontofux_fints::op::pin::UnlockPin::Value = ()
 impl kontofux_fints_banking::Request for kontofux_fints::op::scheduled::ScheduledTransfer
 pub type kontofux_fints::op::scheduled::ScheduledTransfer::Value = <kontofux_fints::op::scheduled::ScheduledTransfer as kontofux_fints::dialog::operation::Operation>::Output
 impl kontofux_fints_banking::Request for kontofux_fints::op::scheduled::change::DeleteScheduledTransfer

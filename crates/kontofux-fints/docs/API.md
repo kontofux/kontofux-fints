@@ -251,7 +251,7 @@ Without the feature `getrandom`, the builder requires `.entropy(..)` before `bui
 | exemption orders ("Freistellungsaufträge") | `exemption_orders(&[year])` (HKFRD), `prepare_exemption_order(account, &details, reference)`, `prepare_change_exemption_order(account, &order, &details, reference)`, `prepare_delete_exemption_order(account, &order, partner_consent, reference)` → `submit` (HKFRA, HKFRN, HKFRL); `Service::{ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder}` |
 | securities | `depots`, `holdings`, `depot_transactions`, `securities_orders`; placing, changing and cancelling orders through `execute` (tier-1 core operations) |
 | TAN methods / media | `tan_methods`, `select_tan_method`, `tan_media`, `select_tan_medium`; media management (activate, remove) through `execute` |
-| PIN change, lock | `change_pin`, `lock_pin` |
+| PIN change, lock, lifting a lock | `change_pin`, `lock_pin`, `unlock_pin` |
 | bank directory | feature `directory` |
 | persisted state | builder `.state`/`.store`, `state_bytes`, `state_changed`, `save` |
 | orders in doubt, accepted orders | `orders_in_doubt()`, `resolve(id)`, `accepted_orders()`, `acknowledge(id)` (§3.5) |

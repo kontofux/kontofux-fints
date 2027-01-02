@@ -245,11 +245,15 @@ impl<O: Operation> Resume<O> {
     /// initialisation. A cancel or a payee confirmation is never given
     /// again, and neither is the answer for a PIN change or a lock: the new
     /// dialog would open with a PIN the bank may have replaced or locked
-    /// with the first answer ([`OperationKind::spends_pin`]).
+    /// with the first answer ([`OperationKind::spends_pin`]). Nor is one
+    /// for lifting a lock, which only a dialog of its own admits: an
+    /// ordinary one would use up an attempt with the locked PIN [PINTAN
+    /// C.2.3].
     pub(crate) fn retry(&self, state: &crate::state::AccessState) -> Option<Retry<O>> {
         let suspended = self.pending.suspended();
         let method = state.bank().and_then(|bank| bank.method(suspended.dialog.method));
         if suspended.kind.spends_pin()
+            || suspended.kind == OperationKind::UnlockPin
             || suspended.next.answer().is_none_or(|continuation| continuation.initialisation)
             || !method.is_some_and(|method| method.cross_dialog)
         {

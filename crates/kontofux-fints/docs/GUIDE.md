@@ -1003,7 +1003,9 @@ own copy of the new PIN until the change is settled: a confirmation the facade c
 back (a challenge resumed after a restart) is `Error::PinChanged`, and the change stands: its
 `order_fate()` is `Executed` and its `remedy()` `UpdateLoginData`, so store the new PIN. If
 `is_logged_in()` still says yes then, the change ran in the dialog of a login: log out with the new
-credentials. `lock_pin` locks the access at the bank; nothing is sent after it.
+credentials. `lock_pin` locks the access at the bank; nothing is sent after it. `unlock_pin` lifts a
+lock with the right PIN and a TAN, where the bank offers it (`Service::PinUnlock`): only logged
+out, and never repeated by the library, because banks usually allow a single attempt.
 
 Logged out, both run in a dialog of their own, which some banks authenticate only with a TAN. That
 is `NotOffered::AuthenticationRequired`, and a promise: the change or lock was not sent, the
@@ -1441,7 +1443,8 @@ a whole, resuming fails with `Error::DialogGone`: nothing was authorised. Only w
 prove that the bank forgot the dialog and say nothing else (9800 alone, `DialogGone::dialog_unknown`)
 do the drivers give the same answer in a new dialog, and only where the bank allows that; never
 after 9000 "Status indifferent", which keeps the order in doubt, and never for a PIN change or a
-lock, whose new dialog would open with a PIN the bank may no longer accept. The
+lock, whose new dialog would open with a PIN the bank may no longer accept, or for lifting a lock,
+whose PIN is locked. The
 status request of a decoupled approval is different: the user approves on the other device, and
 the order may have been executed meanwhile, so every outcome but its acceptance is
 `Error::InDoubt` (`DoubtReason::StatusUnknown`).

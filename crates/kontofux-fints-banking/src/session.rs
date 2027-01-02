@@ -17,7 +17,7 @@
 use kontofux_fints::client::DialogState;
 use kontofux_fints::error::Remedy;
 use kontofux_fints::feedback::{Diagnostic, EndFailure, FeedbackSet, Reply, ReturnCode};
-use kontofux_fints::op::{ChangePin, LockPin, Login, TanMedia};
+use kontofux_fints::op::{ChangePin, LockPin, Login, TanMedia, UnlockPin};
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::types::Pin;
 
@@ -183,6 +183,12 @@ pub(crate) fn lock_pin(dialog: DialogState) -> Start<LockPin> {
     let alone = dialog != DialogState::Open;
     let call = if alone { Call::Manage(LockPin::new()) } else { Call::Execute(LockPin::new()) };
     Start::new(Need::Any, Single::new(), call)
+}
+
+/// `unlock_pin`: only in a dialog of its own, because the bank admits no
+/// other one with a locked PIN [PINTAN C.2.3].
+pub(crate) fn unlock_pin() -> Start<UnlockPin> {
+    Start::new(Need::Closed, Single::new(), Call::Manage(UnlockPin::new()))
 }
 
 /// A dialog end that failed after the call that ended it, as a diagnostic

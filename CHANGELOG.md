@@ -77,6 +77,7 @@ Nothing has been released yet. The first release will contain:
   `prepare_change_exemption_order` and `prepare_delete_exemption_order`
   submit, change and delete one. A joint order needs the partner's agreement,
   stated by the user.
+  `unlock_pin` lifts a lock of the PIN where the bank offers it.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The
@@ -116,6 +117,8 @@ For those who built from an earlier commit; nothing of the API was removed.
   one where the bank had executed the change. The same after a confirmed
   lock, also through `lock_pin`, and after the cancelled approval of either.
   A change or lock the bank certainly refused ends its dialog as before.
+  The TAN for lifting a lock is not tried again in a new dialog either: it
+  would open with the locked PIN.
 
 - camt: the side of a payment with the statement's own IBAN is no longer
   the counterparty where the bank names no other side:

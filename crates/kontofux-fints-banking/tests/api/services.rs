@@ -30,6 +30,8 @@ both_facades!(
     a_pin_change_confirmed_after_a_restart_is_executed,
     a_pin_outside_the_banks_limits_is_refused_before_sending,
     the_pin_is_locked_in_a_dialog_of_its_own,
+    a_locked_pin_is_unlocked_with_a_tan_in_a_dialog_of_its_own,
+    a_lock_is_lifted_only_while_logged_out,
     a_lock_from_an_open_dialog_sends_nothing_after_it,
     a_pin_change_or_lock_in_doubt_sends_nothing_after_it,
     a_bank_that_authenticates_the_dialog_of_its_own_is_asked_again_after_a_login,
@@ -371,5 +373,34 @@ fn a_bank_that_authenticates_the_dialog_of_its_own_is_asked_again_after_a_login<
     assert_eq!(mock.ledger().refused_pins(), 0);
     let challenge = tan(bank.login(&changed));
     done(bank.resume(&changed, challenge.answer(fixtures::tan())));
+    assert!(bank.is_logged_in());
+}
+
+fn a_locked_pin_is_unlocked_with_a_tan_in_a_dialog_of_its_own<F: Flavour>() {
+    // [PINTAN C.2.3] the right PIN and a TAN, in a dialog that carries
+    // nothing else.
+    let (mock, mut bank) = ready::<F>(Scenario::new().pin_locked());
+    let credentials = fixtures::credentials();
+    assert!(matches!(bank.login(&credentials), Err(Error::AccessLocked(_))));
+
+    let challenge = tan(bank.unlock_pin(&credentials));
+    done(bank.resume(&credentials, challenge.answer(fixtures::tan())));
+
+    assert!(!bank.is_logged_in(), "the dialog of its own is ended");
+    let ledger = mock.ledger();
+    assert_eq!(ledger.services().pin_unlocks(), 1);
+    assert!(ledger.messages().last().is_some_and(|message| message.contains("HKEND")));
+    done(bank.login(&credentials));
+    assert!(bank.is_logged_in(), "the PIN works again");
+}
+
+fn a_lock_is_lifted_only_while_logged_out<F: Flavour>() {
+    let (mock, mut bank) = logged_in::<F>(Scenario::new());
+    let before = messages(&mock);
+
+    let result = bank.unlock_pin(&fixtures::credentials());
+
+    assert!(matches!(result, Err(Error::Busy)), "{result:?}");
+    assert_eq!(messages(&mock), before);
     assert!(bank.is_logged_in());
 }

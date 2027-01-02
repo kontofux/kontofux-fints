@@ -2,7 +2,7 @@
 
 use kontofux_fints::client::{Store, Transport};
 use kontofux_fints::feedback::Reply;
-use kontofux_fints::op::{ChangePin, LockPin, Login, SyncSummary, Synchronize, TanMedia, TanMedium};
+use kontofux_fints::op::{ChangePin, LockPin, Login, SyncSummary, Synchronize, TanMedia, TanMedium, UnlockPin};
 use kontofux_fints::sca::Credentials;
 use kontofux_fints::types::Pin;
 
@@ -75,5 +75,14 @@ impl<T: Transport, S: Store> Bank<T, S> {
     pub async fn lock_pin(&mut self, credentials: &Credentials) -> Stepped<(), LockPin> {
         let start = session::lock_pin(self.access.dialog_state());
         self.drive(credentials, Ok(start)).await
+    }
+
+    /// The async twin of [`blocking::Bank::unlock_pin`](crate::blocking::Bank::unlock_pin).
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub async fn unlock_pin(&mut self, credentials: &Credentials) -> Stepped<(), UnlockPin> {
+        self.drive(credentials, Ok(session::unlock_pin())).await
     }
 }
