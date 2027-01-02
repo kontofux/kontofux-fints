@@ -78,6 +78,18 @@ fn only_an_order_in_doubt_is_in_doubt() {
 }
 
 #[test]
+fn only_a_status_request_in_doubt_is_repeated_where_the_bank_forgot_the_dialog() {
+    // [PINTAN B.1] a PIN change or a lock the bank answered with 9800 alone
+    // has the same cause, and its answer is never given again.
+    let gone = || Error::DialogGone(DialogGone::new(FeedbackSet::new(), true));
+    let in_doubt = |reason| Error::InDoubt(InDoubt::new(reason).with_cause(gone()));
+    assert!(gone().is_dialog_gone());
+    assert!(in_doubt(DoubtReason::StatusUnknown).is_dialog_gone());
+    assert!(!in_doubt(DoubtReason::AnswerOpen).is_dialog_gone());
+    assert_eq!(in_doubt(DoubtReason::AnswerOpen).remedy(), Remedy::Settle);
+}
+
+#[test]
 fn every_variant_has_a_remedy_for_the_user_interface() {
     let cases = [
         (Error::WrongPin(refusal()), Remedy::AskForPin),

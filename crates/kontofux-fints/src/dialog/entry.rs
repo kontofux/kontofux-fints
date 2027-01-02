@@ -225,7 +225,8 @@ impl Dialog<Authenticated> {
     ///
     /// Works in the process that received the challenge and in a later one.
     /// If the bank no longer knows the dialog, the answer yields
-    /// [`Error::DialogGone`], or [`Error::InDoubt`] for a status request.
+    /// [`Error::DialogGone`], or [`Error::InDoubt`] for a status request and
+    /// for the TAN of a PIN change or a lock.
     ///
     /// Nothing is sent ([`Unanswered`]) when the application cancelled the
     /// challenge, which hands the dialog back (a pending order is abandoned

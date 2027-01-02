@@ -26,7 +26,8 @@
 //! - A continuation is only as durable as the bank makes it. If the dialog
 //!   timed out and the bank does not allow continuing across dialogs
 //!   (PINTAN B.1), resuming fails with [`crate::Error::DialogGone`] (for a
-//!   status request [`crate::Error::InDoubt`]).
+//!   status request, and for the TAN of a PIN change or a lock,
+//!   [`crate::Error::InDoubt`]).
 //! - An answer that could not be sent at all (the transport reports
 //!   [`Delivery::NotSent`](crate::transport::Delivery::NotSent), or the
 //!   store could not record the intent) loses nothing: a driver hands the

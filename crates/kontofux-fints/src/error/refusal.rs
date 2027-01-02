@@ -135,6 +135,12 @@ impl fmt::Display for TanRefusal {
 /// was not processed ([`crate::Error::DialogGone`]). Giving the same answer
 /// again, in a new dialog where the bank allows that, cannot execute the
 /// order twice [Formals B.7.5.2; PINTAN B.1].
+///
+/// For a PIN change or a lock ([`ChangePin`](crate::op::ChangePin),
+/// [`LockPin`](crate::op::LockPin)) that the bank answers with nothing but
+/// 9800, this is not the error but the [cause](crate::outcome::InDoubt::cause)
+/// of an [`Error::InDoubt`](crate::Error::InDoubt): the bank may have executed
+/// it before it ended the dialog, and the answer is not to be given again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DialogGone {
     feedback: FeedbackSet,

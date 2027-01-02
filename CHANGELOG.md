@@ -132,6 +132,10 @@ For those who built from an earlier commit; nothing of the API was removed.
   A change or lock the bank certainly refused ends its dialog as before.
   The TAN for lifting a lock is not tried again in a new dialog either: it
   would open with the locked PIN.
+- A PIN change or a PIN lock the bank answers with nothing but 9800 "Dialog
+  abgebrochen" is `Error::InDoubt` and stays in the record; it was
+  `DialogGone` or `Rejected`, "not executed", although the bank may have
+  executed it before it ended the dialog. Try the new PIN first, once.
 
 - camt: the side of a payment with the statement's own IBAN is no longer
   the counterparty where the bank names no other side:

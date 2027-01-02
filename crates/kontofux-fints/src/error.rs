@@ -120,7 +120,8 @@ pub enum Error {
     /// The bank refused the answer to a challenge before it authorised
     /// anything: it no longer knows the dialog. The answer may be given
     /// again safely; the drivers do that in a new dialog where the bank
-    /// allows it.
+    /// allows it. (A PIN change or a lock is [`Error::InDoubt`] instead where
+    /// the bank says nothing but that it ended the dialog.)
     DialogGone(DialogGone),
     /// The call needs the dialog of the access in another state: a dialog is
     /// open where the call opens its own, a challenge is not answered yet,

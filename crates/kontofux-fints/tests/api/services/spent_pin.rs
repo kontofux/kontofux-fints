@@ -7,7 +7,7 @@
 
 use kontofux_fints::Error;
 use kontofux_fints::blocking::DialogState;
-use kontofux_fints::error::DialogFate;
+use kontofux_fints::error::{DialogFate, Remedy};
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::op::{ChangePin, LockPin, Operation, UnlockPin};
 use kontofux_fints::outcome::{DoubtReason, OrderFate};
@@ -23,8 +23,10 @@ use crate::support::{Driver, Flavour};
 both_drivers!(
     a_change_in_doubt_sends_nothing_more_with_the_old_pin,
     a_lock_in_doubt_sends_nothing_more_with_the_pin,
-    an_authorised_change_the_bank_aborted_is_not_given_again_with_the_old_pin,
-    an_authorised_lock_the_bank_aborted_is_not_given_again_with_the_pin,
+    a_change_the_bank_answers_with_an_ended_dialog_is_in_doubt,
+    a_lock_the_bank_answers_with_an_ended_dialog_is_in_doubt,
+    a_change_refused_with_a_code_of_its_own_is_not_executed,
+    a_lock_refused_with_a_code_of_its_own_is_not_executed,
     an_approval_polled_in_a_dialog_the_bank_forgot_opens_no_new_one,
     lifting_a_lock_is_not_tried_again_in_an_ordinary_dialog,
     a_cancelled_approval_sends_nothing_more_with_the_old_pin,
@@ -175,31 +177,100 @@ fn a_lock_in_doubt_sends_nothing_more_with_the_pin<F: Flavour>() {
     in_doubt_everywhere::<F, _>(Transaction::LockPin, LockPin::new);
 }
 
-/// Runs `op` at a bank that executes it and answers its authorisation with
-/// 9800 alone, and asserts that the answer is not given again.
+/// Runs `op` at a bank that processes the message and answers it with 9800
+/// alone, and asserts that the order is in doubt and that nothing follows:
+/// for the message with the order and for the answer to its challenge.
 fn aborted_everywhere<F: Flavour, O: Operation>(transaction: Transaction, op: fn() -> O) {
+    let scenario = Scenario::new().continue_across_dialogs(true).sca(transaction, Sca::Required);
+    let asked = ("before the challenge", scenario, At::Transaction(transaction));
     for place in PLACES {
-        for (how, scenario, at) in authorisations(transaction) {
+        for (how, scenario, at) in authorisations(transaction).into_iter().chain([asked.clone()]) {
             let context = format!("{place:?} {how}");
             let (bank, mut access) = access_at::<F>(scenario.fault(at, Fault::AbortedAfterProcessing), place);
 
             let error = failure(&mut access, place, op());
 
-            assert_ne!(error.dialog(), DialogFate::Alive, "{context}: {error:?}");
+            assert_eq!(error.order_fate(), OrderFate::InDoubt, "{context}: {error:?}");
+            assert_eq!(error.remedy(), Remedy::Settle, "{context}: {error:?}");
+            assert_eq!(error.dialog(), DialogFate::Closed, "{context}: {error:?}");
+            let codes = error.feedback().expect("the codes of the answer");
+            assert!(codes.contains(ReturnCode::DIALOG_ABORTED), "{context}: {codes:?}");
+            let Error::InDoubt(doubt) = &error else { panic!("{context}: {error:?}") };
+            let reason = match at {
+                At::StatusRequest => DoubtReason::StatusUnknown,
+                _ => DoubtReason::AnswerOpen,
+            };
+            assert_eq!(doubt.reason(), reason, "{context}");
+            match at {
+                At::Transaction(_) => {
+                    assert!(matches!(doubt.cause(), Some(Error::Rejected(_))), "{context}: {error:?}")
+                }
+                _ => assert!(matches!(doubt.cause(), Some(Error::DialogGone(_))), "{context}: {error:?}"),
+            }
+            assert_eq!(access.orders_in_doubt().len(), 1, "{context}: the order is in the record");
             nothing_followed(&bank, &mut access, &context, order_or_answer);
         }
     }
 }
 
-fn an_authorised_change_the_bank_aborted_is_not_given_again_with_the_old_pin<F: Flavour>() {
-    // [PINTAN B.1, Formals C.1] 9800 alone says that the bank no longer
-    // knows the dialog, and another order is authorised again in a new one.
-    // A new dialog opens with the PIN, which the change may have replaced.
+fn a_change_the_bank_answers_with_an_ended_dialog_is_in_doubt<F: Flavour>() {
+    // [Formals C.1, Codes B.4] 9800 says that the bank ended the dialog, not
+    // that it did not process the message. Another order is authorised again
+    // in a new dialog [PINTAN B.1]; that dialog would open with the PIN,
+    // which the change may have replaced.
     aborted_everywhere::<F, _>(Transaction::ChangePin, || ChangePin::new(&fixtures::new_pin()));
 }
 
-fn an_authorised_lock_the_bank_aborted_is_not_given_again_with_the_pin<F: Flavour>() {
+fn a_lock_the_bank_answers_with_an_ended_dialog_is_in_doubt<F: Flavour>() {
     aborted_everywhere::<F, _>(Transaction::LockPin, LockPin::new);
+}
+
+/// Runs `op` at a bank that refuses it before processing anything and says
+/// more than 9800, and asserts that it is certainly not executed.
+fn refused_everywhere<F: Flavour, O: Operation>(transaction: Transaction, op: fn() -> O) {
+    let code = |code| ReturnCode::new(code).unwrap();
+    let hktan = Target::Segment(SegmentId::from_static("HKTAN"));
+    let refusals = [
+        ("the order", Target::Segment(transaction.segment()), code(9210)),
+        ("the HKTAN", hktan, code(9210)),
+        ("the message", Target::Message, code(9010)),
+    ];
+    for place in PLACES {
+        for (how, scenario, at) in authorisations(transaction) {
+            for (what, target, code) in refusals {
+                // A status request proves nothing but the acceptance of its
+                // order; the answer to a challenge carries no order segment.
+                let carried = at == At::Transaction(transaction) || target != Target::Segment(transaction.segment());
+                if at == At::StatusRequest || !carried {
+                    continue;
+                }
+                let context = format!("{place:?} {how}: {code} for {what}");
+                let scenario = scenario
+                    .clone()
+                    .fault(at, Fault::Refused(ReturnCode::DIALOG_ABORTED))
+                    .reshape(at, [Reshape::add(target, code)]);
+                let (bank, mut access) = access_at::<F>(scenario, place);
+
+                let error = failure(&mut access, place, op());
+
+                assert_eq!(error.order_fate(), OrderFate::NotExecuted, "{context}: {error:?}");
+                assert!(access.orders_in_doubt().is_empty(), "{context}: the record has nothing in doubt");
+                let ledger = bank.ledger();
+                let services = ledger.services();
+                assert_eq!((services.pin_changes(), services.pin_locks()), (0, 0), "{context}");
+            }
+        }
+    }
+}
+
+fn a_change_refused_with_a_code_of_its_own_is_not_executed<F: Flavour>() {
+    // [Formals B.7.5.2] an error for the order, its HKTAN or the message
+    // rejects it, whether or not the bank also ends the dialog.
+    refused_everywhere::<F, _>(Transaction::ChangePin, || ChangePin::new(&fixtures::new_pin()));
+}
+
+fn a_lock_refused_with_a_code_of_its_own_is_not_executed<F: Flavour>() {
+    refused_everywhere::<F, _>(Transaction::LockPin, LockPin::new);
 }
 
 fn an_approval_polled_in_a_dialog_the_bank_forgot_opens_no_new_one<F: Flavour>() {

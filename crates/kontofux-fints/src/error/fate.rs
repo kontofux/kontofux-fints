@@ -5,7 +5,7 @@ use super::{Error, ProtocolError, SetupRequired};
 use crate::compat::Deviation;
 use crate::feedback::{FeedbackSet, ReturnCode};
 use crate::limits::LimitKind;
-use crate::outcome::OrderFate;
+use crate::outcome::{DoubtReason, OrderFate};
 use crate::security::SecurityError;
 use crate::transport::{Delivery, Kind};
 
@@ -242,13 +242,17 @@ impl Error {
     /// Whether the bank refused the answer to a challenge because it no
     /// longer knows its dialog, before it authorised anything, and said
     /// nothing else ([`DialogGone::dialog_unknown`](super::DialogGone::dialog_unknown)):
-    /// as [`Error::DialogGone`], or as the cause of a status request in doubt.
-    /// The same answer may be given again in a new dialog where the bank
-    /// allows that (PINTAN B.1).
+    /// as [`Error::DialogGone`], or as the cause of a status request in doubt
+    /// ([`DoubtReason::StatusUnknown`]). The same answer may be given again in
+    /// a new dialog where the bank allows that (PINTAN B.1). Not after a PIN
+    /// change or a lock the same codes leave in doubt
+    /// ([`DoubtReason::AnswerOpen`]).
     pub(crate) fn is_dialog_gone(&self) -> bool {
         match self {
             Self::DialogGone(gone) => gone.dialog_unknown(),
-            Self::InDoubt(doubt) => doubt.cause().is_some_and(Self::is_dialog_gone),
+            Self::InDoubt(doubt) if doubt.reason() == DoubtReason::StatusUnknown => {
+                doubt.cause().is_some_and(Self::is_dialog_gone)
+            }
             _ => false,
         }
     }

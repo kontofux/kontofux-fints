@@ -312,15 +312,20 @@ fn a_lock_from_an_open_dialog_sends_nothing_after_it<F: Flavour>() {
 }
 
 fn a_pin_change_or_lock_in_doubt_sends_nothing_after_it<F: Flavour>() {
-    // [Formals B.7.5.2] a status that "nicht eindeutig bestimmbar ist", in
-    // the open dialog and in one of its own: the bank may have the new PIN.
+    // [Formals B.7.5.2, C.1] a status that "nicht eindeutig bestimmbar ist",
+    // or only that the dialog ended, in the open dialog and in one of its
+    // own: the bank may have the new PIN.
+    use kontofux_fints::error::Remedy;
     use kontofux_fints::outcome::OrderFate;
     use kontofux_fints_testkit::bank::{At, Fault};
-    for transaction in [Transaction::ChangePin, Transaction::LockPin] {
+    for (transaction, fault) in [
+        (Transaction::ChangePin, Fault::WithoutOrderCodes),
+        (Transaction::ChangePin, Fault::AbortedAfterProcessing),
+        (Transaction::LockPin, Fault::WithoutOrderCodes),
+        (Transaction::LockPin, Fault::AbortedAfterProcessing),
+    ] {
         for open in [true, false] {
-            let scenario = Scenario::new()
-                .sca(transaction, Sca::Exempt)
-                .fault(At::Transaction(transaction), Fault::WithoutOrderCodes);
+            let scenario = Scenario::new().sca(transaction, Sca::Exempt).fault(At::Transaction(transaction), fault);
             let (mock, mut bank) = if open { logged_in::<F>(scenario) } else { ready::<F>(scenario) };
 
             let credentials = fixtures::credentials();
@@ -329,8 +334,10 @@ fn a_pin_change_or_lock_in_doubt_sends_nothing_after_it<F: Flavour>() {
                 _ => bank.lock_pin(&credentials).unwrap_err(),
             };
 
-            let context = format!("{transaction:?}, open dialog: {open}: {error:?}");
+            let context = format!("{transaction:?}, {fault:?}, open dialog: {open}: {error:?}");
             assert_eq!(error.order_fate(), OrderFate::InDoubt, "{context}");
+            assert_eq!(error.remedy(), Remedy::Settle, "{context}");
+            assert_eq!(bank.orders_in_doubt().len(), 1, "{context}");
             assert!(!bank.is_logged_in(), "{context}");
             let ledger = mock.ledger();
             let last = ledger.messages().last().expect("a message");

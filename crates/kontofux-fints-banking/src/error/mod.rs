@@ -89,7 +89,8 @@ pub enum Error {
     Cancelled,
     /// The bank no longer knows the dialog of a challenge, before it
     /// authorised anything: the order was not executed, and the answer may
-    /// be given again.
+    /// be given again. (A PIN change or a lock is [`Error::InDoubt`] instead
+    /// where the bank says nothing but that it ended the dialog.)
     DialogGone(DialogGone),
     /// Another call holds the dialog: a challenge is not answered yet (answer
     /// it with `resume`, or drop it), a dialog is open where the call needs

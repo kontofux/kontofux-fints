@@ -515,7 +515,8 @@ The facade follows §3.1–§3.6 with these decisions:
 - The login synchronises again only for the bank's 9391, not for an access that was never
   synchronised (whose first synchronisation is followed by the user's choice of a TAN method).
 - After a PIN change or a lock in doubt, and after a confirmed lock, nothing more is sent with the
-  PIN that signed it: no dialog end, no repeated answer in a new dialog (ARCHITECTURE §12).
+  PIN that signed it: no dialog end, no repeated answer in a new dialog (ARCHITECTURE §12). 9800
+  alone leaves them in doubt (ARCHITECTURE §10.3).
 - After a restart, `resume` continues a challenge of an order, a login, a PIN change or lock; a
   reading call that spanned pages is `Busy` (its pages are gone): discard the challenge, read again.
 - Payment documents carry `xsi:schemaLocation`: every DK example has it and the widely used
@@ -582,6 +583,7 @@ pub enum Error {
     // the dialog and continuations
     Cancelled,                  // a TAN or payee challenge; a decoupled order approval is InDoubt
     DialogGone(DialogGone),     // the bank forgot the dialog, nothing was authorised: answer again safely
+                                // (a PIN change or lock: InDoubt)
     Busy,                       // another call holds the dialog
     WrongAccess,
     State(StateError),

@@ -19,10 +19,11 @@
 //!   library's reading, a bank that differs is a `Quirk`);
 //! - a change whose outcome is unknown is an order in doubt
 //!   ([`Error::InDoubt`](crate::Error::InDoubt), when the answer was lost or
-//!   the bank's codes leave it open): the bank may or may not have the new
-//!   PIN.
-//!   Keep both and let the next login tell; never try the old one twice,
-//!   each refused attempt counts towards the lock. The drivers send nothing
+//!   the bank's codes leave it open, which 9800 "Dialog abgebrochen" alone
+//!   does): the bank may or may not have the new PIN.
+//!   Keep both and let the next login tell: try the new PIN first, once, and
+//!   only if the bank refuses it the old one, once; each refused attempt
+//!   counts towards the lock. The drivers send nothing
 //!   more with the old PIN then: they neither end the dialog, which the bank
 //!   times out, nor give the answer to the challenge again in a new dialog.
 //!   The same goes for a lock in doubt, and for a confirmed one.

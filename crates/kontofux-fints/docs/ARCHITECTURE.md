@@ -410,6 +410,12 @@ given again, and the answer for a PIN change or a lock is never given again in a
 dialog would open with a PIN the bank may have replaced or locked with the first answer. Nor is
 one for lifting a lock: only a dialog of its own admits the locked PIN [PINTAN C.2.3].
 
+A PIN change or a lock whose refusal rests on a 9800 for the message alone is `Error::InDoubt`
+(`AnswerOpen`, with the refusal as its cause), for the message with the order as for its TAN: 9800
+says that the bank ended the dialog [Formals C.1, Codes B.4], not that it processed nothing, and an
+application told "not executed" would use up attempts with a PIN that no longer holds. Any other
+error, for the message, the order, its `HKTAN`, the TAN or the signature, refuses it for certain.
+
 ## 11. Long-lived state (`state`)
 
 Everything the library learns and needs again is one value, `AccessState`: its access, BPD and UPD

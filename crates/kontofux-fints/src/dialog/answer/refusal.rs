@@ -37,6 +37,8 @@ pub(super) fn dialog_aborted(feedback: &FeedbackSet) -> bool {
 
 /// `HKPAE`, the PIN change: its 9942 means "neue PIN ungültig" [Codes B.4].
 const PIN_CHANGE: SegmentId = SegmentId::from_static("HKPAE");
+/// `HKPSP`, the PIN lock [PINTAN C.2.2].
+const PIN_LOCK: SegmentId = SegmentId::from_static("HKPSP");
 
 /// The refusal of the user's credentials or access in an answer, if there
 /// is one, wherever the bank puts its code [Codes B.3, B.4]:
@@ -137,6 +139,9 @@ pub(crate) fn asked(sent: &Sent) -> Asked {
 ///   in doubt;
 /// - any other request: the dialog ended ([`ProtocolError::Aborted`]).
 ///
+/// A PIN change or a lock whose refusal rests on 9800 alone is in doubt
+/// instead, with that refusal as its cause ([`ended_only`]).
+///
 /// The status request of a decoupled approval is settled in doubt by the
 /// engine in every case but acceptance (`dialog::settled`).
 pub(super) fn refusal(answer: Answer<'_>, sent: &Sent) -> Error {
@@ -153,13 +158,14 @@ pub(super) fn refusal(answer: Answer<'_>, sent: &Sent) -> Error {
         sent.hktan.is_some_and(|tan| feedback.for_segment(tan.number).any(|f| f.code().class() == Class::Error));
     let declined = |feedback: FeedbackSet| Rejection::new(feedback, deviations.as_slice().to_vec()).ending_dialog();
     let doubt = |feedback: FeedbackSet| {
-        Error::InDoubt(InDoubt::new(DoubtReason::AnswerOpen).with_answer(feedback, deviations.as_slice().to_vec()))
+        InDoubt::new(DoubtReason::AnswerOpen).with_answer(feedback, deviations.as_slice().to_vec())
     };
     let gone = |feedback: FeedbackSet| {
         let unknown = dialog_unknown(&feedback, sent);
         Error::DialogGone(DialogGone::new(feedback, unknown))
     };
-    match sent.step {
+    let unproven = (spends_pin(sent) && ended_only(&feedback)).then(|| doubt(feedback.clone()));
+    let error = match sent.step {
         Step::Answer if !sent.order => match own_error {
             true => Error::Protocol(ProtocolError::Aborted(feedback)),
             false => gone(feedback),
@@ -170,18 +176,40 @@ pub(super) fn refusal(answer: Answer<'_>, sent: &Sent) -> Error {
                 Some(Verdict::Rejected) if own_error => Error::Rejected(declined(feedback)),
                 Some(Verdict::Rejected) => gone(feedback),
                 None if !own_error && !feedback.contains(ReturnCode::STATUS_INDETERMINATE) => gone(feedback),
-                _ => doubt(feedback),
+                _ => Error::InDoubt(doubt(feedback)),
             }
         }
         Step::Execute if sent.order => {
             let verdicts: Vec<Verdict> = sent.parts.iter().map(|number| feedback.order_verdict(*number)).collect();
             match !verdicts.is_empty() && verdicts.iter().all(|verdict| *verdict == Verdict::Rejected) {
                 true => Error::Rejected(declined(feedback)),
-                false => doubt(feedback),
+                false => Error::InDoubt(doubt(feedback)),
             }
         }
         _ => Error::Protocol(ProtocolError::Aborted(feedback)),
+    };
+    match (unproven, error) {
+        (_, error @ Error::InDoubt(_)) | (None, error) => error,
+        (Some(unproven), error) => Error::InDoubt(unproven.with_cause(error)),
     }
+}
+
+/// Whether `sent` carried a PIN change or a lock, or the answer to its
+/// challenge: after either the bank may refuse the PIN that signed it.
+fn spends_pin(sent: &Sent) -> bool {
+    sent.order && [PIN_CHANGE, PIN_LOCK].contains(&sent.authorised)
+}
+
+/// Whether 9800 "Dialog abgebrochen" for the message is the only error of a
+/// refusal. It says that the bank ended the dialog [Formals C.1, Codes B.4],
+/// not that it did not process the message. The answer for another order can
+/// be given again in a new dialog [PINTAN B.1]; for a PIN change or a lock it
+/// cannot, and an application told "not executed" would go on with a PIN the
+/// bank may have replaced or locked, where each use counts as a wrong one
+/// [PINTAN C.1.1, C.2.2].
+fn ended_only(feedback: &FeedbackSet) -> bool {
+    dialog_aborted(feedback)
+        && feedback.errors().all(|item| item.scope() == Scope::Message && item.code() == ReturnCode::DIALOG_ABORTED)
 }
 
 /// Positive evidence that the bank no longer knows the dialog of an answer

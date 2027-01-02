@@ -303,7 +303,8 @@ impl<T: Transport, S: Store> Access<T, S> {
     /// nothing else, the same answer is given in a new dialog where the bank
     /// allows the steps of an order in different dialogs (PINTAN B.1);
     /// otherwise the result is [`Error::DialogGone`] (nothing was
-    /// authorised) or, for a status request, [`Error::InDoubt`].
+    /// authorised) or, for a status request and for the TAN of a PIN change
+    /// or a lock, [`Error::InDoubt`].
     ///
     /// # Errors
     ///

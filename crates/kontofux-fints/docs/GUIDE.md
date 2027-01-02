@@ -973,9 +973,16 @@ included, is signed with the old PIN; the dialog is ended right after the confir
 the new one [PINTAN B.4.3.1.1]. The library never keeps a PIN: the challenge of a change holds
 none, in memory or in its bytes, so the application keeps the new PIN until it has the bank's
 answer and then replaces its credentials. An answer that is lost leaves the change in doubt
-(`Error::InDoubt`): keep both PINs and let the next login tell, never trying the old one
-twice. From then on the library itself sends nothing more with the old PIN: no dialog end, and no
-second try of the TAN in a new dialog. The same goes for a lock (`LockPin`), also a confirmed one.
+(`Error::InDoubt`), and so does one that says nothing but 9800 "Dialog abgebrochen": the bank may
+have changed the PIN before it ended the dialog. Keep both PINs and let the next login tell, when
+the user starts it: **try the new PIN first, once**. If the bank accepts it, the change was made:
+store the new PIN. If it refuses it (`Error::WrongPin`), the old one most likely still holds: try
+that once as well, and after a second refusal none, because every refused attempt counts towards
+the bank's lock. Then resolve the entry in `orders_in_doubt`. The library itself sends nothing more with the
+old PIN once the change is in doubt: no dialog end, and no second try of the TAN in a new dialog.
+
+The same goes for a lock (`LockPin`), also a confirmed one. After a lock in doubt, take the access
+for locked until a login the user starts says otherwise, and try the PIN only once.
 
 ### In banking terms
 
@@ -1439,7 +1446,8 @@ match Challenge::<CreditTransfer>::from_bytes(&store.load_pending()?)? {
 ```
 
 A continuation is only as durable as the bank makes it. If the bank refused the answer to a TAN as
-a whole, resuming fails with `Error::DialogGone`: nothing was authorised. Only where the codes
+a whole, resuming fails with `Error::DialogGone`: nothing was authorised (a PIN change or a lock is
+`Error::InDoubt` after 9800 alone, see "Electronic statements and the PIN"). Only where the codes
 prove that the bank forgot the dialog and say nothing else (9800 alone, `DialogGone::dialog_unknown`)
 do the drivers give the same answer in a new dialog, and only where the bank allows that; never
 after 9000 "Status indifferent", which keeps the order in doubt, and never for a PIN change or a
@@ -1467,10 +1475,11 @@ that accepts the order, an answer that cannot be read, or a refused status reque
 the user may have given. The call fails with `Error::InDoubt` as well; `InDoubt::reason` and
 `InDoubt::cause` say why, and the same rule applies. An order the bank refused as a whole, with
 the message that carried it, was not executed: that is `Error::Rejected`, whose `dialog_ended()`
-says that the dialog went with it. A refused TAN is `Error::WrongTan` (`TanProblem`), a refused PIN
-`Error::WrongPin`, a locked access (also 3938 at the login) `Error::AccessLocked`, and new login
-data (3072) `Error::NewLoginData`: never try the same PIN again. `Error::remedy` names what the
-user interface should do for every error. An order in doubt can come with a refused PIN as well
+says that the dialog went with it. (A PIN change or a lock refused with nothing but 9800 is in
+doubt: the bank may have executed it before it ended the dialog.) A refused TAN is
+`Error::WrongTan` (`TanProblem`), a refused PIN `Error::WrongPin`, a locked access (also 3938 at
+the login) `Error::AccessLocked`, and new login data (3072) `Error::NewLoginData`: never try the
+same PIN again. `Error::remedy` names what the user interface should do for every error. An order in doubt can come with a refused PIN as well
 (a refused status request, or the login of the new dialog a status request was repeated in):
 `InDoubt::credentials_refusal` names it, `remedy()` is then that refusal's (`AskForPin`), and
 `order_fate()` still says `InDoubt`: ask for the PIN **and** settle the order. So check

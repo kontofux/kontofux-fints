@@ -171,8 +171,9 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// The usual result is a TAN challenge; answer it with
     /// [`Bank::resume`]. **Keep a copy of `new_pin` until the change is
     /// settled**: after an [`Error::InDoubt`] the bank may or may not have
-    /// it (let the next login tell, new PIN first), and nothing more is sent
-    /// with the old one; an [`Error::PinChanged`] means it does. If the
+    /// it, and nothing more is sent with the old one (let the next login
+    /// tell: the new PIN first, once, because each refused attempt counts
+    /// towards the lock); an [`Error::PinChanged`] means it does. If the
     /// facade [is logged in](Self::is_logged_in) after that, the dialog is
     /// yours to end: [`Self::logout`] with the new credentials.
     ///
@@ -185,6 +186,8 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// [`Error::Invalid`](kontofux_fints::Error::Invalid) about the field
     /// `pin`. [`Error::NotOffered`] if the bank offers no PIN change;
     /// [`Error::Busy`] while a challenge waits; the bank's refusals.
+    /// [`Error::InDoubt`] also where the bank says nothing but that it ended
+    /// the dialog (9800): it may have changed the PIN before.
     ///
     /// Logged out, a bank that wants strong customer authentication for the
     /// dialog itself gives
@@ -231,7 +234,8 @@ impl<T: Transport, S: Store> Bank<T, S> {
     /// # Errors
     ///
     /// [`Error::Busy`] while a challenge waits; the bank's refusals.
-    /// Logged out,
+    /// [`Error::InDoubt`] also where the bank says nothing but that it ended
+    /// the dialog (9800): the access may be locked. Logged out,
     /// [`NotOffered::AuthenticationRequired`](crate::NotOffered::AuthenticationRequired)
     /// as for [`Self::change_pin`]: nothing was locked and nothing is left in
     /// the record; the same call may be made again after [`Self::login`].
