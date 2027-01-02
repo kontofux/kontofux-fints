@@ -27,6 +27,8 @@ both_drivers!(
     a_lock_in_doubt_sends_nothing_more_with_the_pin,
     a_change_the_bank_answers_with_an_ended_dialog_is_in_doubt,
     a_lock_the_bank_answers_with_an_ended_dialog_is_in_doubt,
+    a_change_whose_dialog_the_bank_does_not_open_is_not_executed,
+    a_change_the_bank_accepts_and_aborts_is_in_doubt_for_the_contradiction,
     a_change_refused_with_a_code_of_its_own_is_not_executed,
     a_lock_refused_with_a_code_of_its_own_is_not_executed,
     an_approval_polled_in_a_dialog_the_bank_forgot_opens_no_new_one,
@@ -228,6 +230,38 @@ fn a_change_the_bank_answers_with_an_ended_dialog_is_in_doubt<F: Flavour>() {
 
 fn a_lock_the_bank_answers_with_an_ended_dialog_is_in_doubt<F: Flavour>() {
     aborted_everywhere::<F, _>(Transaction::LockPin, LockPin::new);
+}
+
+fn a_change_whose_dialog_the_bank_does_not_open_is_not_executed<F: Flavour>() {
+    // [PINTAN B.4.3.1] the initialisation of the dialog of its own names the
+    // change in its HKTAN but does not carry it: 9800 leaves nothing open.
+    let scenario = Scenario::new().fault(At::Login, Fault::Refused(ReturnCode::DIALOG_ABORTED));
+    let (bank, mut access) = access_at::<F>(scenario, Place::Alone);
+
+    let error = failure(&mut access, Place::Alone, ChangePin::new(&fixtures::new_pin()));
+
+    assert_eq!(error.order_fate(), OrderFate::NotExecuted, "{error:?}");
+    assert!(access.orders_in_doubt().is_empty());
+    assert!(bank.ledger().sent("HKPAE").is_empty(), "the change was not sent");
+}
+
+fn a_change_the_bank_accepts_and_aborts_is_in_doubt_for_the_contradiction<F: Flavour>() {
+    // [Formals B.7.5.2] a success for the order beside 9800 for the message:
+    // the codes contradict each other, and no refusal is the cause.
+    let at = At::Transaction(Transaction::ChangePin);
+    let accepted = Reshape::add(Target::Segment(Transaction::ChangePin.segment()), ReturnCode::EXECUTED);
+    let scenario = Scenario::new()
+        .sca(Transaction::ChangePin, Sca::Exempt)
+        .fault(at, Fault::Refused(ReturnCode::DIALOG_ABORTED))
+        .reshape(at, [accepted]);
+    let (_, mut access) = access_at::<F>(scenario, Place::Alone);
+
+    let error = failure(&mut access, Place::Alone, ChangePin::new(&fixtures::new_pin()));
+
+    let Error::InDoubt(doubt) = &error else { panic!("{error:?}") };
+    assert_eq!(doubt.reason(), DoubtReason::AnswerOpen);
+    assert!(doubt.cause().is_none(), "{error:?}");
+    assert_eq!(access.orders_in_doubt().len(), 1);
 }
 
 /// Runs `op` at a bank that refuses it before processing anything and says
