@@ -170,6 +170,7 @@ pub(crate) fn flow(answer: &mut Answer<'_>, sent: &Sent, state: &AccessState) ->
                 structured_notice: structured::<HivoosV1>(state),
                 report: None,
                 valid_until: None,
+                interim: None,
             };
             let vop_id = hivoo.vop_id.into_bytes();
             if voided(answer, sent) || held(answer, sent, vop.number) {
@@ -199,8 +200,10 @@ fn checked(
         Continuation::Unusable => (None, true),
     };
     let wait = Duration::from_secs(hivpp.wait.map_or(0, |wait| wait.get()));
+    let single = hivpp.result.as_ref();
+    let has_report = hivpp.report.is_some();
     let mut check = PayeeCheck {
-        status: status(hivpp.result.as_ref(), hivpp.report.is_some(), no_deviation(&answer.feedback, number)),
+        status: status(single, has_report, no_deviation(&answer.feedback, number)),
         notice: hivpp.notice.map(|notice| notice.as_str().to_owned()),
         structured_notice,
         report: hivpp.report.map(|report| {
@@ -208,8 +211,10 @@ fn checked(
             Payload::new(format, report.into_bytes())
         }),
         valid_until: hivpp.vop_id_valid_until.map(end_of),
+        interim: None,
     };
     if hivpp.vop_id.is_none() && (hivpp.polling_id.is_some() || cut || pending(&check, &code)) {
+        check.interim = interim(single, has_report, no_deviation(&answer.feedback, number));
         check.status = PayeeStatus::Pending { wait };
         let polling_id = hivpp.polling_id.map(Bytes::into_bytes);
         return VopFlow::Decide(check, VopStep::Poll { reports: reports.to_vec(), polling_id, touchdown });
@@ -253,6 +258,10 @@ fn pending(check: &PayeeCheck, code: &impl Fn(ReturnCode) -> bool) -> bool {
 /// with the bank's text ([`no_deviation`]), not a verified match;
 /// otherwise the status is in the report or unknown
 /// ([`PayeeStatus::SeeReport`]).
+///
+/// A single result beside a report is not allowed ("Payment Status Report"
+/// is N with a single result [VOP C.10.7.1.1]), but it is read: the report
+/// decides then, because only it can speak of every transaction.
 fn status(result: Option<&SingleResult>, report: bool, no_deviation: Option<String>) -> PayeeStatus {
     let text = |value: &Option<crate::v3::segment::element::An<140>>| value.as_ref().map(|v| v.as_str().to_owned());
     match result {
@@ -270,6 +279,16 @@ fn status(result: Option<&SingleResult>, report: bool, no_deviation: Option<Stri
         },
         None if !report && no_deviation.is_some() => PayeeStatus::NoDeviationReported { text: no_deviation },
         None => PayeeStatus::SeeReport,
+    }
+}
+
+/// What an answer that says the check goes on reports of the result
+/// already ([`PayeeCheck::interim`]). Its single result counts also beside a
+/// report, so that no warning is lost; a report alone speaks for itself.
+fn interim(result: Option<&SingleResult>, report: bool, no_deviation: Option<String>) -> Option<PayeeStatus> {
+    match status(result, report && result.is_none(), no_deviation) {
+        PayeeStatus::Pending { .. } | PayeeStatus::SeeReport => None,
+        found => Some(found),
     }
 }
 
@@ -376,5 +395,35 @@ mod tests {
         assert_eq!(status(None, false, text()), PayeeStatus::NoDeviationReported { text: text() });
         assert_eq!(status(None, false, None), PayeeStatus::SeeReport);
         assert_eq!(status(None, true, text()), PayeeStatus::SeeReport, "the report decides where there is one");
+    }
+
+    fn single(result: VopResult) -> SingleResult {
+        SingleResult {
+            iban: crate::types::Iban::parse("DE02120300000000202051").unwrap(),
+            iban_details: None,
+            actual_name: None,
+            other_identification: None,
+            result,
+            reason: None,
+        }
+    }
+
+    #[test]
+    fn an_interim_result_is_the_single_one_also_beside_a_report() {
+        // [VOP C.10.7.1.1] excludes both together; the reader accepts them.
+        let no_match = single(VopResult::NoMatch);
+        assert_eq!(interim(Some(&no_match), false, None), Some(PayeeStatus::NoMatch));
+        assert_eq!(interim(Some(&no_match), true, None), Some(PayeeStatus::NoMatch));
+        assert_eq!(status(Some(&no_match), true, None), PayeeStatus::SeeReport, "once the check is over");
+    }
+
+    #[test]
+    fn an_answer_without_a_result_has_no_interim_one() {
+        let text = || Some("Keine Namensabweichung".to_owned());
+        assert_eq!(interim(None, false, None), None);
+        assert_eq!(interim(None, true, None), None);
+        assert_eq!(interim(None, true, text()), None, "the report says it");
+        assert_eq!(interim(Some(&single(VopResult::Pending)), false, None), None);
+        assert_eq!(interim(None, false, text()), Some(PayeeStatus::NoDeviationReported { text: text() }));
     }
 }

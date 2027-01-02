@@ -104,6 +104,9 @@ Nothing has been released yet. The first release will contain:
 
 For those who built from an earlier commit; nothing of the API was removed.
 
+- A result of the Verification of Payee that comes while the check still
+  goes on is `PayeeCheck::interim` beside `PayeeStatus::Pending`; it was
+  dropped. Challenges stored before are read as before.
 - After a PIN change or a PIN lock whose outcome is open, nothing more is
   sent with the PIN that signed it: no dialog end, and no second try of the
   TAN or the status request in a new dialog. The old PIN counted as a wrong

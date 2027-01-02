@@ -360,7 +360,8 @@ twice in one process. GUIDE "Challenges" shows how to present each kind. The pro
   library reports wait times and never sleeps.
 - **Verification of Payee**: order, `HKVPP` and `HKTAN` go out together. 3091 needs no decision;
   3945 voids the `HKTAN` and yields `Payee`, whose `confirm` resubmits the *identical* order with
-  `HKVPA`; 3093 is `PayeeStatus::Pending`. A batch may waive the check (`HKVOO`) where allowed
+  `HKVPA`; 3093 is `PayeeStatus::Pending`, with a result the bank names already in
+  `PayeeCheck::interim`, which steers nothing. A batch may waive the check (`HKVOO`) where allowed
   [VOP C.10.7.2].
 - **Exemption**: 3076; the step is `Done`.
 - **Cancel** sends nothing (`Error::Cancelled`). A cancelled **decoupled** approval of an order

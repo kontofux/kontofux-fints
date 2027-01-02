@@ -4,9 +4,10 @@
 //! ```text
 //! prompt fields: 1 'T' | 'D' | 'P', 2 text, 3 HHD_UC, 6 medium, 7 wait in ms, 8 polls left, 9 wait for push,
 //!                10 automatic polling, 11 payee check, 12 valid until (YYYYMMDDhhmmss)
-//! payee check fields: 1 status 'M' | 'C' | 'N' | 'A' | 'P' | 'R' | 'W',
+//! payee check fields: 1 status 'M' | 'D' | 'C' | 'N' | 'A' | 'P' | 'R' | 'W',
 //!                2 actual name, 3 reason, 4 wait in ms, 5 notice,
-//!                6 notice structured, 7 report descriptor, 8 report
+//!                6 notice structured, 7 report descriptor, 8 report,
+//!                9 valid until, 10 interim result (fields 1 to 3) beside 'P'
 //! ```
 
 use std::time::Duration;
@@ -37,6 +38,7 @@ const CHECK_STRUCTURED: u16 = 6;
 const CHECK_REPORT_FORMAT: u16 = 7;
 const CHECK_REPORT: u16 = 8;
 const CHECK_VALID_UNTIL: u16 = 9;
+const CHECK_INTERIM: u16 = 10;
 
 /// What a persisted challenge shows the user.
 pub(super) enum StoredPrompt {
@@ -145,7 +147,29 @@ fn millis(duration: Duration) -> u64 {
 /// The persisted form of a Verification of Payee result.
 pub(super) fn check_bytes(check: &PayeeCheck) -> Vec<u8> {
     let mut fields = Fields::new();
-    let status = match &check.status {
+    push_status(&mut fields, &check.status);
+    fields.flag(CHECK_STRUCTURED, check.structured_notice);
+    if let Some(notice) = &check.notice {
+        fields.text(CHECK_NOTICE, notice);
+    }
+    if let Some(report) = &check.report {
+        if let PayloadFormat::Sepa(descriptor) = report.format() {
+            fields.text(CHECK_REPORT_FORMAT, descriptor.as_str());
+        }
+        fields.bytes(CHECK_REPORT, report.bytes().to_vec());
+    }
+    push_valid_until(&mut fields, CHECK_VALID_UNTIL, check.valid_until);
+    if let Some(interim) = &check.interim {
+        let mut nested = Fields::new();
+        push_status(&mut nested, interim);
+        fields.bytes(CHECK_INTERIM, nested.finish());
+    }
+    fields.finish()
+}
+
+/// The fields of a status: its letter and what belongs to it.
+fn push_status(fields: &mut Fields, status: &PayeeStatus) {
+    let letter = match status {
         PayeeStatus::Match => "M",
         PayeeStatus::NoDeviationReported { text } => {
             if let Some(text) = text {
@@ -173,24 +197,11 @@ pub(super) fn check_bytes(check: &PayeeCheck) -> Vec<u8> {
         PayeeStatus::SeeReport => "R",
         PayeeStatus::Waived => "W",
     };
-    fields.text(CHECK_STATUS, status).flag(CHECK_STRUCTURED, check.structured_notice);
-    if let Some(notice) = &check.notice {
-        fields.text(CHECK_NOTICE, notice);
-    }
-    if let Some(report) = &check.report {
-        if let PayloadFormat::Sepa(descriptor) = report.format() {
-            fields.text(CHECK_REPORT_FORMAT, descriptor.as_str());
-        }
-        fields.bytes(CHECK_REPORT, report.bytes().to_vec());
-    }
-    push_valid_until(&mut fields, CHECK_VALID_UNTIL, check.valid_until);
-    fields.finish()
+    fields.text(CHECK_STATUS, letter);
 }
 
-/// Reads a persisted Verification of Payee result.
-pub(super) fn read_check(bytes: &[u8]) -> Result<PayeeCheck, StateError> {
-    let found = Found::read(bytes)?;
-    let status = match found.required_text(CHECK_STATUS)?.as_str() {
+fn read_status(found: &Found) -> Result<PayeeStatus, StateError> {
+    Ok(match found.required_text(CHECK_STATUS)?.as_str() {
         "M" => PayeeStatus::Match,
         "D" => PayeeStatus::NoDeviationReported { text: found.text(CHECK_REASON)? },
         "C" => PayeeStatus::CloseMatch { actual_name: found.text(CHECK_NAME)? },
@@ -200,12 +211,31 @@ pub(super) fn read_check(bytes: &[u8]) -> Result<PayeeCheck, StateError> {
         "R" => PayeeStatus::SeeReport,
         "W" => PayeeStatus::Waived,
         _ => return Err(StateError::Corrupt),
-    };
+    })
+}
+
+/// The interim result of a check of `status`: absent in what an earlier
+/// version stored, and only a result, of a check that still goes on.
+fn read_interim(found: &Found, status: &PayeeStatus) -> Result<Option<PayeeStatus>, StateError> {
+    let Some(bytes) = found.bytes(CHECK_INTERIM)? else { return Ok(None) };
+    let interim = read_status(&Found::read(bytes)?)?;
+    let is_result = !matches!(interim, PayeeStatus::Pending { .. } | PayeeStatus::SeeReport | PayeeStatus::Waived);
+    match status {
+        PayeeStatus::Pending { .. } if is_result => Ok(Some(interim)),
+        _ => Err(StateError::Corrupt),
+    }
+}
+
+/// Reads a persisted Verification of Payee result.
+pub(super) fn read_check(bytes: &[u8]) -> Result<PayeeCheck, StateError> {
+    let found = Found::read(bytes)?;
+    let status = read_status(&found)?;
     let format = match found.text(CHECK_REPORT_FORMAT)? {
         Some(descriptor) => PayloadFormat::Sepa(SepaDescriptor::new(&descriptor).map_err(|_| StateError::Corrupt)?),
         None => PayloadFormat::Other,
     };
     Ok(PayeeCheck {
+        interim: read_interim(&found, &status)?,
         status,
         notice: found.text(CHECK_NOTICE)?,
         structured_notice: found.flag(CHECK_STRUCTURED)?,
@@ -240,9 +270,71 @@ mod tests {
                 structured_notice: true,
                 report: Some(report.clone()),
                 valid_until: Some(Timestamp::new(Date::new(2026, 12, 6).unwrap(), Time::new(23, 59, 59).unwrap())),
+                interim: None,
             };
             assert_eq!(read_check(&check_bytes(&check)).unwrap(), check);
         }
+    }
+
+    fn pending(interim: Option<PayeeStatus>) -> PayeeCheck {
+        PayeeCheck {
+            status: PayeeStatus::Pending { wait: Duration::from_secs(3) },
+            notice: None,
+            structured_notice: false,
+            report: None,
+            valid_until: None,
+            interim,
+        }
+    }
+
+    #[test]
+    fn an_interim_result_round_trips() {
+        let text = || Some("Erika Mustermann".to_owned());
+        let interims = [
+            PayeeStatus::Match,
+            PayeeStatus::NoDeviationReported { text: text() },
+            PayeeStatus::CloseMatch { actual_name: text() },
+            PayeeStatus::NoMatch,
+            PayeeStatus::NotApplicable { reason: text() },
+        ];
+        for interim in interims {
+            let check = pending(Some(interim));
+            assert_eq!(read_check(&check_bytes(&check)).unwrap(), check);
+        }
+    }
+
+    #[test]
+    fn a_check_stored_before_there_were_interim_results_is_read() {
+        // As the version before field 10 wrote a check still going on.
+        let older =
+            Fields::new().number(CHECK_WAIT, 3_000).text(CHECK_STATUS, "P").flag(CHECK_STRUCTURED, false).finish();
+        assert_eq!(read_check(&older).unwrap(), pending(None));
+        assert_eq!(check_bytes(&pending(None)), older, "without an interim result nothing changed");
+    }
+
+    #[test]
+    fn an_interim_result_that_cannot_be_is_corrupt() {
+        let interim = |status: &str| Fields::new().text(CHECK_STATUS, status).number(CHECK_WAIT, 1).finish();
+        let check = |status: &str, interim: Vec<u8>| {
+            let mut fields = Fields::new();
+            fields.text(CHECK_STATUS, status).number(CHECK_WAIT, 1).flag(CHECK_STRUCTURED, false);
+            fields.bytes(CHECK_INTERIM, interim).finish()
+        };
+        assert!(read_check(&check("P", interim("N"))).is_ok());
+        for bytes in [
+            // Beside a check that is over.
+            check("M", interim("N")),
+            check("R", interim("N")),
+            // No result.
+            check("P", interim("P")),
+            check("P", interim("R")),
+            check("P", interim("W")),
+            check("P", interim("?")),
+            check("P", Fields::new().finish()),
+        ] {
+            assert!(matches!(read_check(&bytes), Err(StateError::Corrupt)), "{:?}", read_check(&bytes));
+        }
+        assert!(read_check(&check("P", b"no fields".to_vec())).is_err());
     }
 
     #[test]

@@ -410,7 +410,10 @@ fn answer_decoupled<O: Operation>(ui: &Ui, challenge: DecoupledChallenge<O>) -> 
 **A payee check (Verification of Payee).** The bank compared the payee's name with the account.
 Show the result and the bank's notice unaltered and let the user decide. Confirming usually leads
 to the next challenge (a TAN or an approval); cancelling abandons the order, for example to correct
-the name. A result that is still being computed is asked for again.
+the name. A result that is still being computed is asked for again. Some banks report a result
+before the check is over: it is in `check.interim()` while the status is `Pending`. Show a warning
+from it and keep it until the check is over; later answers may not repeat it, and only the final
+result counts as a match.
 
 ```rust
 /// Verification of Payee: show the result and the bank's notice, let the

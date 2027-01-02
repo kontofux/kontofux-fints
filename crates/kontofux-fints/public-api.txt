@@ -4203,6 +4203,7 @@ impl<O: core::fmt::Debug + kontofux_fints::op::Operation> core::fmt::Debug for k
 pub fn kontofux_fints::sca::PayeeChallenge<O>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct kontofux_fints::sca::PayeeCheck
 impl kontofux_fints::sca::PayeeCheck
+pub fn kontofux_fints::sca::PayeeCheck::interim(&self) -> core::option::Option<&kontofux_fints::sca::PayeeStatus>
 pub fn kontofux_fints::sca::PayeeCheck::notice(&self) -> core::option::Option<&str>
 pub fn kontofux_fints::sca::PayeeCheck::notice_is_structured(&self) -> bool
 pub fn kontofux_fints::sca::PayeeCheck::report(&self) -> core::option::Option<&kontofux_fints::payload::Payload>

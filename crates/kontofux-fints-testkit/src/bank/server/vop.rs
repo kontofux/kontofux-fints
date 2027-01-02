@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use kontofux_fints::types::{SegmentId, SepaDescriptor};
 use kontofux_fints::v3::segment::business::vop::{HivooV1, HivppV1, HkvpaV1, HkvppV1, SingleResult, VopResult};
+use kontofux_fints::v3::segment::element::Bytes;
 use kontofux_fints::v3::segment::group::Tsp;
 use kontofux_fints::v3::segment::{EncodeError, Segment};
 use kontofux_fints::v3::wire::RawSegment;
@@ -125,7 +126,7 @@ fn check(
             Ok(Some(Marks { exempt: true, ..Marks::default() }))
         }
         PayeeOutcome::Pending { rounds, wait, .. } if *rounds > 0 => {
-            pending(answer, number, *wait)?;
+            pending(&bank.scenario, answer, number, *wait, order.transaction)?;
             void(answer, hktan);
             keep(bank, request, waiting);
             Ok(None)
@@ -172,7 +173,9 @@ pub(crate) fn poll(
     };
     waiting.checks += 1;
     match &outcome {
-        PayeeOutcome::Pending { rounds, wait, .. } if waiting.checks <= *rounds => pending(answer, number, *wait)?,
+        PayeeOutcome::Pending { rounds, wait, .. } if waiting.checks <= *rounds => {
+            pending(&bank.scenario, answer, number, *wait, waiting.transaction)?;
+        }
         _ if waiting.vop_id.is_none() => {
             waiting.vop_id = Some(deviation(bank, answer, number, final_outcome(&outcome), waiting.transaction)?);
         }
@@ -217,18 +220,27 @@ fn keep(bank: &mut Bank, request: &Request<'_>, waiting: Waiting) {
     }
 }
 
-/// `HIVPP` without a VoP-ID: 3093, the polling id and the touchdown point.
-fn pending(answer: &mut Answer, number: u16, wait: Duration) -> Result<(), EncodeError> {
+/// `HIVPP` without a VoP-ID: 3093, the polling id and the touchdown point,
+/// with what the scenario has of the result by then.
+fn pending(
+    scenario: &Scenario,
+    answer: &mut Answer,
+    number: u16,
+    wait: Duration,
+    transaction: Transaction,
+) -> Result<(), EncodeError> {
     answer.segment(number, 3093, "Namensabgleich ist noch in Bearbeitung.");
     let touchdown = Code::new(3040, "Es liegen weitere Informationen vor.").parameters(["TESTKIT-VOP".to_owned()]);
     answer.segment_code(number, touchdown);
+    let found = scenario.payee_interim.as_ref().map(|outcome| found(scenario, outcome, transaction)).transpose()?;
+    let Found { report, single } = found.unwrap_or_default();
     let hivpp = HivppV1 {
         vop_id: None,
         vop_id_valid_until: None,
         polling_id: Some(binary(POLLING_ID)?),
-        report_descriptor: None,
-        report: None,
-        result: None,
+        report_descriptor: report.is_some().then(|| descriptor(PAIN_002)).transpose()?,
+        report,
+        result: single,
         notice: None,
         wait: Some(num(wait.as_secs().min(9))?),
     };
@@ -236,25 +248,29 @@ fn pending(answer: &mut Answer, number: u16, wait: Duration) -> Result<(), Encod
     Ok(())
 }
 
-/// `HIVPP` with the result: a payment status report for a batch, a single
-/// result otherwise, and the notice where the user must confirm.
-fn result(
-    scenario: &Scenario,
-    answer: &mut Answer,
-    number: u16,
-    outcome: &PayeeOutcome,
-    transaction: Transaction,
-    vop_id: &str,
-) -> Result<(), EncodeError> {
+/// A result as `HIVPP` carries it: in a payment status report for a batch,
+/// as a single result otherwise.
+#[derive(Default)]
+struct Found {
+    report: Option<Bytes>,
+    single: Option<SingleResult>,
+}
+
+fn found(scenario: &Scenario, outcome: &PayeeOutcome, transaction: Transaction) -> Result<Found, EncodeError> {
     let (code, actual_name, reason) = match outcome {
         PayeeOutcome::CloseMatch { actual_name } => (VopResult::CloseMatch, Some(actual_name.as_str()), None),
         PayeeOutcome::NoMatch => (VopResult::NoMatch, None, None),
         PayeeOutcome::NotApplicable { reason } => (VopResult::NotApplicable, None, reason.as_deref()),
+        PayeeOutcome::Pending { .. } => (VopResult::Pending, None, None),
         _ => (VopResult::Match, None, None),
     };
-    let batch = matches!(transaction, Transaction::BatchTransfer | Transaction::InstantBatchTransfer)
-        || scenario.payee_report_only;
-    let report = batch.then(|| report(code, actual_name)).transpose()?.filter(|_| !scenario.payee_result_omitted);
+    if scenario.payee_result_omitted {
+        return Ok(Found::default());
+    }
+    let batch = matches!(transaction, Transaction::BatchTransfer | Transaction::InstantBatchTransfer);
+    if batch || scenario.payee_report_only {
+        return Ok(Found { report: Some(report(code, actual_name)?), single: None });
+    }
     let single = SingleResult {
         iban: fixtures::iban(fixtures::PAYEE_IBAN),
         iban_details: None,
@@ -263,6 +279,19 @@ fn result(
         result: code,
         reason: reason.map(text).transpose()?,
     };
+    Ok(Found { report: None, single: Some(single) })
+}
+
+/// `HIVPP` with the result, and the notice where the user must confirm.
+fn result(
+    scenario: &Scenario,
+    answer: &mut Answer,
+    number: u16,
+    outcome: &PayeeOutcome,
+    transaction: Transaction,
+    vop_id: &str,
+) -> Result<(), EncodeError> {
+    let Found { report, single } = found(scenario, outcome, transaction)?;
     let notice = scenario.payee_notice.as_deref().filter(|_| outcome.needs_confirmation()).map(text).transpose()?;
     let hivpp = HivppV1 {
         vop_id: Some(binary(vop_id.as_bytes())?),
@@ -271,7 +300,7 @@ fn result(
         polling_id: None,
         report_descriptor: report.is_some().then(|| descriptor(PAIN_002)).transpose()?,
         report,
-        result: (!batch && !scenario.payee_result_omitted).then_some(single),
+        result: single,
         notice,
         wait: None,
     };
@@ -281,10 +310,7 @@ fn result(
 
 /// A synthetic pain.002 with the result of the batch's one transaction, and
 /// the name on record of a close match in `AddtlInf` [DK 2.2.6.6].
-fn report(
-    code: VopResult,
-    actual_name: Option<&str>,
-) -> Result<kontofux_fints::v3::segment::element::Bytes, EncodeError> {
+fn report(code: VopResult, actual_name: Option<&str>) -> Result<Bytes, EncodeError> {
     let status = match code {
         VopResult::CloseMatch => "RVMC",
         VopResult::NoMatch => "RVNM",

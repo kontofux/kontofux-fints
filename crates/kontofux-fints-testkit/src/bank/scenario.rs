@@ -70,6 +70,7 @@ pub struct Scenario {
     pub(crate) instant_conversion: bool,
     pub(crate) instant_outcome: InstantOutcome,
     pub(crate) payee: Option<PayeeOutcome>,
+    pub(crate) payee_interim: Option<PayeeOutcome>,
     pub(crate) payee_notice: Option<String>,
     pub(crate) payee_notice_structured: bool,
     pub(crate) payee_report_only: bool,
@@ -142,6 +143,7 @@ impl Scenario {
             instant_conversion: false,
             instant_outcome: InstantOutcome::Executed,
             payee: None,
+            payee_interim: None,
             payee_notice: None,
             payee_notice_structured: false,
             payee_report_only: false,
@@ -402,6 +404,18 @@ impl Scenario {
     #[must_use]
     pub fn payee_check(mut self, outcome: PayeeOutcome) -> Self {
         self.payee = Some(outcome);
+        self
+    }
+
+    /// The answers that say the check is still going on
+    /// ([`PayeeOutcome::Pending`]) carry `outcome` already, as a single
+    /// result or in the report a batch gets (default: they carry none). Its
+    /// return codes are not sent: 3093 says that the result is not final
+    /// [VOP C.10.7.1.1]. [`PayeeOutcome::Pending`] itself is the result
+    /// `PDNG`.
+    #[must_use]
+    pub fn payee_interim(mut self, outcome: PayeeOutcome) -> Self {
+        self.payee_interim = Some(outcome);
         self
     }
 

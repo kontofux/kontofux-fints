@@ -86,12 +86,29 @@ pub struct PayeeCheck {
     pub(crate) structured_notice: bool,
     pub(crate) report: Option<Payload>,
     pub(crate) valid_until: Option<Timestamp>,
+    /// What the bank reported already while the check goes on; only with
+    /// [`PayeeStatus::Pending`], and never a status without a result.
+    pub(crate) interim: Option<PayeeStatus>,
 }
 
 impl PayeeCheck {
     /// The result.
     pub fn status(&self) -> &PayeeStatus {
         &self.status
+    }
+
+    /// What the bank reported of the result already, while
+    /// [`Self::status`] is [`PayeeStatus::Pending`]: it is not final, and
+    /// later answers may not repeat it. `None` if the bank reported nothing
+    /// yet, and once the check is over.
+    ///
+    /// An application shows a warning from it ([`PayeeStatus::CloseMatch`],
+    /// [`PayeeStatus::NoMatch`], [`PayeeStatus::NotApplicable`]) and keeps
+    /// it until the check is over, whose result alone decides. An interim
+    /// [`PayeeStatus::Match`] is no verified match. What an interim
+    /// payment status report says is in [`Self::report`].
+    pub fn interim(&self) -> Option<&PayeeStatus> {
+        self.interim.as_ref()
     }
 
     /// The bank's legal notice about authorising despite a deviation, or
