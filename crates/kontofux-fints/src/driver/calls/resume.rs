@@ -4,11 +4,14 @@
 //! When the bank no longer knows the dialog of the challenge and says
 //! nothing else, the same answer is given in a new dialog where its
 //! `HITANS` allow the two steps of an order in different dialogs (PINTAN
-//! B.1, R 17; docs/ARCHITECTURE.md §10.3). Never for a PIN change or a lock:
-//! the new dialog would open with a PIN the bank may no longer accept.
+//! B.1, R 17; docs/ARCHITECTURE.md §10.3). Never for a PIN change, a lock or
+//! the lifting of one: the new dialog would open with a PIN the bank may not
+//! accept.
 
 use super::{Concluded, Outcome, abandon, conclude, end_quietly};
-use crate::dialog::{Authenticated, Dialog, Exec, Executed, Operation, OrderIntent, Unanswered, new_login_data};
+use crate::dialog::{
+    Authenticated, Dialog, Exec, Executed, Operation, OperationKind, OrderIntent, Unanswered, new_login_data,
+};
 use crate::driver::exchange::{Driven, Halt, Options, Settled, exchange};
 use crate::driver::slot::Ending;
 use crate::driver::{Machine, Next};
@@ -36,9 +39,10 @@ pub(crate) fn resume<'a, O: Operation>(
             let now = m.clock.now();
             let doubted = m.journal.cancelled(dialog.id(), in_doubt.as_ref(), now);
             let ends = initialisation || ending.alone();
-            // The user may have approved a PIN change or a lock already:
-            // nothing more is sent with the PIN of the dialog.
-            let spent = in_doubt.is_some() && O::KIND.spends_pin();
+            // The user may have approved a PIN change or a lock already, and
+            // a lock that was to be lifted is still there unless the user
+            // did: nothing more is sent with the PIN of the dialog.
+            let spent = O::KIND == OperationKind::UnlockPin || (in_doubt.is_some() && O::KIND.spends_pin());
             let error = cancelled(in_doubt.as_ref().zip(doubted), !(ends || spent));
             let concluded = match ends {
                 _ if spent => {

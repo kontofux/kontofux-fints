@@ -55,10 +55,11 @@ impl<T> Concluded<T> {
 }
 
 /// Whether the PIN that signed the order `O` may be one the bank no longer
-/// accepts, and no other is known to end the dialog with: after a PIN change
-/// or a lock in doubt, and after a confirmed lock. Signing the dialog end
-/// with it would count as a wrong PIN [PINTAN C.1.1, C.2.2]. A confirmed PIN
-/// change is not meant: its dialog ends with the new PIN ([`Ending`]).
+/// accepts, and no other is known to end the dialog with: after a PIN change,
+/// a lock or the lifting of a lock in doubt, and after a confirmed lock.
+/// Signing the dialog end with it would count as a wrong PIN [PINTAN C.1.1,
+/// C.2.2, C.2.3]. A confirmed PIN change is not meant: its dialog ends with
+/// the new PIN ([`Ending`]).
 fn pin_spent<O: Operation, T>(outcome: &Result<Reply<T>, Error>) -> bool {
     match outcome {
         Ok(_) => O::KIND == OperationKind::LockPin,

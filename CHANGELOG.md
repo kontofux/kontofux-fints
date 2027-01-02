@@ -131,7 +131,8 @@ For those who built from an earlier commit; nothing of the API was removed.
   lock, also through `lock_pin`, and after the cancelled approval of either.
   A change or lock the bank certainly refused ends its dialog as before.
   The TAN for lifting a lock is not tried again in a new dialog either: it
-  would open with the locked PIN.
+  would open with the locked PIN. Nor is the dialog ended where lifting the
+  lock is in doubt or cancelled.
 - A PIN change or a PIN lock the bank answers with nothing but 9800 "Dialog
   abgebrochen" is `Error::InDoubt` and stays in the record; it was
   `DialogGone` or `Rejected`, "not executed", although the bank may have

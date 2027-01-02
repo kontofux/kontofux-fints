@@ -1012,7 +1012,8 @@ back (a challenge resumed after a restart) is `Error::PinChanged`, and the chang
 `is_logged_in()` still says yes then, the change ran in the dialog of a login: log out with the new
 credentials. `lock_pin` locks the access at the bank; nothing is sent after it. `unlock_pin` lifts a
 lock with the right PIN and a TAN, where the bank offers it (`Service::PinUnlock`): only logged
-out, and never repeated by the library, because banks usually allow a single attempt.
+out, and never repeated by the library, because banks usually allow a single attempt. Cancelled or
+in doubt, it sends nothing more either: the PIN may still be locked.
 
 Logged out, both run in a dialog of their own, which some banks authenticate only with a TAN. That
 is `NotOffered::AuthenticationRequired`, and a promise: the change or lock was not sent, the

@@ -202,7 +202,9 @@ impl Operation for LockPin {
 /// a TAN, where the bank allows a dialog with the locked PIN in which
 /// nothing but this is sent: run it in a dialog of its own
 /// (`Dialog::open_for` of the engine). Banks usually
-/// allow a single attempt. An order.
+/// allow a single attempt. An order. While it is in doubt, and when its
+/// challenge is cancelled, the drivers do not end the dialog: the PIN that
+/// would sign the end may still be locked, and the bank times the dialog out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnlockPin(());
 

@@ -23,8 +23,8 @@ pub enum DialogFate {
     /// The dialog cannot be continued, or was never opened. Where it is
     /// still open at the bank, the drivers end it (`HKEND`) before they
     /// report the error; after a refusal of the credentials, and after a PIN
-    /// change or a lock in doubt, nothing more is sent, and the bank times
-    /// the dialog out.
+    /// change, a lock or the lifting of a lock in doubt, nothing more is
+    /// sent, and the bank times the dialog out.
     Closed,
     /// A message may have reached the bank without an answer arriving: the
     /// state of the dialog at the bank is unknown.

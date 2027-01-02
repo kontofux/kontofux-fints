@@ -279,13 +279,14 @@ impl OperationKind {
         Self::CODES.iter().find(|(_, known)| *known == code).map(|(kind, _)| *kind)
     }
 
-    /// Whether the bank may no longer accept the PIN that signed a request of
-    /// this kind once it executed it: a PIN change (`HKPAE`) and a lock
-    /// (`HKPSP`) [PINTAN C.1.1, C.2.2]. While the outcome is open, nothing
-    /// more is sent with that PIN, because every refused attempt counts
-    /// towards the bank's lock.
+    /// Whether the bank may not accept the PIN that signed a request of this
+    /// kind while its outcome is open: a PIN change (`HKPAE`) and a lock
+    /// (`HKPSP`), once the bank executed them, and the lifting of a lock
+    /// (`HKPSA`), as long as it did not [PINTAN C.1.1, C.2.2, C.2.3].
+    /// Nothing more is sent with that PIN then, because every refused attempt
+    /// counts towards the bank's lock.
     pub(crate) fn spends_pin(self) -> bool {
-        matches!(self, Self::ChangePin | Self::LockPin)
+        matches!(self, Self::ChangePin | Self::LockPin | Self::UnlockPin)
     }
 
     /// Whether a request of this kind submits an order: a transaction whose

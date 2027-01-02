@@ -3,7 +3,9 @@
 //! the wrong one, and every message signed with it counts towards the bank's
 //! lock [PINTAN C.1.1, C.2.2; Codes B.4 9930, 9942]: nothing more is sent,
 //! neither the dialog end nor the same answer in a new dialog. A change or a
-//! lock the bank certainly refused ends its dialog as every other order.
+//! lock the bank certainly refused ends its dialog as every other order. The
+//! lifting of a lock is the same the other way round: as long as the bank may
+//! not have executed it, the PIN may still be locked [PINTAN C.2.3].
 
 use kontofux_fints::Error;
 use kontofux_fints::blocking::DialogState;
@@ -11,7 +13,7 @@ use kontofux_fints::error::{DialogFate, Remedy};
 use kontofux_fints::feedback::ReturnCode;
 use kontofux_fints::op::{ChangePin, LockPin, Operation, UnlockPin};
 use kontofux_fints::outcome::{DoubtReason, OrderFate};
-use kontofux_fints::sca::Step;
+use kontofux_fints::sca::{Challenge, Step};
 use kontofux_fints::transport::Delivery;
 use kontofux_fints::types::SegmentId;
 use kontofux_fints_testkit::bank::{At, Fault, MockBank, MockTanMethod, Reshape, Sca, Scenario, Target, Transaction};
@@ -29,6 +31,9 @@ both_drivers!(
     a_lock_refused_with_a_code_of_its_own_is_not_executed,
     an_approval_polled_in_a_dialog_the_bank_forgot_opens_no_new_one,
     lifting_a_lock_is_not_tried_again_in_an_ordinary_dialog,
+    lifting_a_lock_in_doubt_sends_nothing_more_with_the_pin,
+    cancelling_to_lift_a_lock_sends_nothing_more_with_the_locked_pin,
+    a_lifted_lock_ends_its_dialog,
     a_cancelled_approval_sends_nothing_more_with_the_old_pin,
     a_confirmed_lock_sends_nothing_more_with_the_locked_pin,
     a_refused_change_ends_its_dialog_with_the_old_pin,
@@ -132,7 +137,7 @@ fn nothing_followed<D: Driver>(bank: &MockBank, access: &mut D, context: &str, f
 /// Whether a message carried the order or the answer to its challenge.
 fn order_or_answer(segments: &[String]) -> bool {
     let has = |id: &str| segments.iter().any(|segment| segment == id);
-    has("HKPAE") || has("HKPSP") || (has("HKTAN") && !has("HKIDN"))
+    has("HKPAE") || has("HKPSP") || has("HKPSA") || (has("HKTAN") && !has("HKIDN"))
 }
 
 fn approval() -> MockTanMethod {
@@ -308,6 +313,55 @@ fn lifting_a_lock_is_not_tried_again_in_an_ordinary_dialog<F: Flavour>() {
     let ledger = bank.ledger();
     let last = ledger.messages().last().expect("a message");
     assert!(last.contains("HKTAN") && !last.contains("HKIDN"), "no login followed: {:?}", last.segments());
+}
+
+fn lifting_a_lock_in_doubt_sends_nothing_more_with_the_pin<F: Flavour>() {
+    // [PINTAN C.2.3] the PIN may still be locked: a dialog end signed with
+    // it is an attempt with a locked PIN.
+    for outcome in [Unknown::Lost, Unknown::Unclear] {
+        for (how, scenario, at) in authorisations(Transaction::UnlockPin) {
+            let context = format!("{outcome:?} {how}");
+            let scenario = outcome.at(scenario.pin_locked(), at, Transaction::UnlockPin);
+            let (bank, mut access) = access_at::<F>(scenario, Place::Alone);
+
+            let error = failure(&mut access, Place::Alone, UnlockPin::new());
+
+            assert_eq!(error.order_fate(), OrderFate::InDoubt, "{context}: {error:?}");
+            assert_eq!(access.orders_in_doubt().len(), 1, "{context}: the order is in the record");
+            nothing_followed(&bank, &mut access, &context, order_or_answer);
+        }
+    }
+}
+
+fn cancelling_to_lift_a_lock_sends_nothing_more_with_the_locked_pin<F: Flavour>() {
+    // [PINTAN C.2.3] without its TAN the lock is not lifted, and after a
+    // cancelled approval nobody knows.
+    let locked = || Scenario::new().pin_locked();
+    for (how, scenario) in [("tan", locked()), ("approval", locked().tan_method(approval()))] {
+        let (bank, mut access) = access_at::<F>(scenario, Place::Alone);
+        let step = send(&mut access, Place::Alone, UnlockPin::new());
+        let (cancel, fate) = match step.expect("a challenge") {
+            Step::Challenge(Challenge::Tan(challenge)) => (challenge.cancel(), OrderFate::NotExecuted),
+            Step::Challenge(Challenge::Decoupled(challenge)) => (challenge.cancel(), OrderFate::InDoubt),
+            other => panic!("{how}: {other:?}"),
+        };
+
+        let error = access.resume(&fixtures::credentials(), cancel).unwrap_err();
+
+        assert_eq!(error.order_fate(), fate, "{how}: {error:?}");
+        nothing_followed(&bank, &mut access, how, order_or_answer);
+    }
+}
+
+fn a_lifted_lock_ends_its_dialog<F: Flavour>() {
+    let (bank, mut access) = access_at::<F>(Scenario::new().pin_locked(), Place::Alone);
+    let ended = bank.ledger().dialogs_ended();
+    let challenge = tan(send(&mut access, Place::Alone, UnlockPin::new()));
+
+    let step = access.resume(&fixtures::credentials(), challenge.answer(fixtures::tan()));
+
+    assert!(done(step).diagnostics().is_empty());
+    assert_eq!(bank.ledger().dialogs_ended(), ended + 1);
 }
 
 fn a_cancelled_approval_sends_nothing_more_with_the_old_pin<F: Flavour>() {

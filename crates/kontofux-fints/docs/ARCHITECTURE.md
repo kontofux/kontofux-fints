@@ -603,10 +603,10 @@ that both drivers send the same messages and write the same records.
 - **Errors and the dialog.** After an order or TAN the bank declined and after every request not
   sent, the dialog is open as before; after anything else a dialog still open at the bank is ended
   (`HKEND`) and the slot closed (`Error::dialog()`).
-- **A PIN the bank may no longer accept signs nothing.** After a PIN change or a lock in doubt (a
-  cancelled approval of one included) and after a confirmed lock, the slot is closed without
-  `HKEND` and the bank times the dialog out: every message signed with that PIN could count
-  towards the lock.
+- **A PIN the bank may not accept signs nothing.** After a PIN change, a lock or the lifting of a
+  lock in doubt (a cancelled approval of one included), after a confirmed lock and after the
+  cancelled TAN for lifting one, the slot is closed without `HKEND` and the bank times the dialog
+  out: every message signed with that PIN could count towards the lock.
 - **A request that never left** costs nothing (`Transmit::unsent`): `execute` keeps the dialog
   with its message number unconsumed; an answer to a challenge comes back as the same challenge
   with `Challenge::not_sent()` set.
