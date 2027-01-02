@@ -265,9 +265,11 @@ impl Transactions {
     /// period asked for reaches today. Never for a period that ended in the
     /// past: a statement names none for it, and what was booked since is not
     /// in it, so that a pending transaction would vanish without its
-    /// booking.
+    /// booking. Nor for one whose end was named ([`Period::through`]): what
+    /// is dated later is not in it.
     pub fn pending_is_complete(&self) -> bool {
-        // An end is kept only where it lies in the past (`Period::within`).
+        // An end is kept only where it lies in the past or is named
+        // (`Period::within`).
         matches!(self.pending_list, PendingList::InStatement | PendingList::Listed) && self.period.to().is_none()
     }
 
@@ -306,7 +308,8 @@ impl Transactions {
 
     /// The period asked of the bank: the application's, kept within the
     /// bank's retention period and left open at the end where it reached
-    /// today ([`Period::within`]). Its start is the first day the
+    /// today ([`Period::within`]), unless it was named
+    /// ([`Period::through`]). Its start is the first day the
     /// transactions are complete for.
     pub fn period(&self) -> Period {
         self.period

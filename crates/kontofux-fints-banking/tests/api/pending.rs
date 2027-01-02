@@ -399,6 +399,11 @@ fn an_empty_pending_document_for_a_past_period_says_nothing_about_now<F: Flavour
     assert_eq!((pending(with.value()).len(), with.value().pending_list()), (2, &PendingList::Listed));
     // Nor may an entry be dropped: its booking is not in this statement.
     assert!(!plain.value().pending_is_complete() && !with.value().pending_is_complete());
+
+    // A period with a named end that is not past is not in the past.
+    let named = Period::through(fixtures::date(1, 1), fixtures::date(1, 2));
+    let named = done(bank.transactions(&fixtures::credentials(), &account, named));
+    assert_eq!(named.value().pending_list(), &PendingList::InStatement);
 }
 
 fn pending_transactions_of_a_statement_with_gaps_are_not_complete<F: Flavour>() {

@@ -1,7 +1,7 @@
 //! `HKKAZ` versions 5, 6 and 7: MT940 fragments in `HIKAZ`
 //! [HBCI 2.2 VII.2.1.1; Messages C.2.1.1.1.1, C.2.1.1.1.2].
 
-use kontofux_fints::types::Touchdown;
+use kontofux_fints::types::{Date, Touchdown};
 use kontofux_fints::v3::segment::business::statement::{
     HikazV5, HikazV6, HikazV7, HikazsV5, HikazsV6, HikazsV7, HkkazV5, HkkazV6, HkkazV7, StatementParameters,
 };
@@ -23,16 +23,26 @@ pub(crate) struct Mt940;
 struct Asked {
     named: Named,
     touchdown: Option<Touchdown>,
+    until: Option<Date>,
 }
 
 fn read(request: &RawSegment<'_, '_>) -> Result<Asked, SegmentError> {
     match request.head().version {
-        5 => decode::<HkkazV5>(*request)
-            .map(|hkkaz| Asked { named: Named::National(hkkaz.account), touchdown: hkkaz.touchdown }),
-        6 => decode::<HkkazV6>(*request)
-            .map(|hkkaz| Asked { named: Named::National(hkkaz.account), touchdown: hkkaz.touchdown }),
-        _ => decode::<HkkazV7>(*request)
-            .map(|hkkaz| Asked { named: Named::International(hkkaz.account), touchdown: hkkaz.touchdown }),
+        5 => decode::<HkkazV5>(*request).map(|hkkaz| Asked {
+            named: Named::National(hkkaz.account),
+            touchdown: hkkaz.touchdown,
+            until: hkkaz.to,
+        }),
+        6 => decode::<HkkazV6>(*request).map(|hkkaz| Asked {
+            named: Named::National(hkkaz.account),
+            touchdown: hkkaz.touchdown,
+            until: hkkaz.to,
+        }),
+        _ => decode::<HkkazV7>(*request).map(|hkkaz| Asked {
+            named: Named::International(hkkaz.account),
+            touchdown: hkkaz.touchdown,
+            until: hkkaz.to,
+        }),
     }
 }
 
@@ -80,7 +90,7 @@ impl Handler for Mt940 {
             return Ok(());
         };
         let statement = statement_of(cx.scenario, &asked.named, |format| matches!(format, StatementFormat::Mt940));
-        let Some(page) = page(cx, statement, asked.touchdown.as_ref()) else { return Ok(()) };
+        let Some(page) = page(cx, statement, asked.touchdown.as_ref(), asked.until) else { return Ok(()) };
         let booked = binary(&page.documents.concat())?;
         let pending = page.pending.map(binary).transpose()?;
         let at = Some(cx.reference);

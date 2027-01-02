@@ -67,7 +67,7 @@ impl Handler for Camt {
             refuse(cx, 9210, "camt-Format der Umsätze nicht angefragt.");
             return Ok(());
         }
-        let (Some(page), Some(descriptor)) = (page(cx, statement, hkcaz.touchdown.as_ref()), schema) else {
+        let (Some(page), Some(descriptor)) = (page(cx, statement, hkcaz.touchdown.as_ref(), hkcaz.to), schema) else {
             return Ok(());
         };
         let booked = page.documents.iter().map(|document| binary(document)).collect::<Result<_, _>>()?;

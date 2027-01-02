@@ -550,7 +550,8 @@ mod tests {
         };
         for list in [PendingList::InStatement, PendingList::Listed] {
             assert!(complete(list.clone(), Period::all()) && complete(list.clone(), Period::since(day)));
-            assert!(!complete(list, Period::between(day, day)));
+            assert!(!complete(list.clone(), Period::between(day, day)));
+            assert!(!complete(list, Period::through(day, day)));
         }
         let failed = PendingList::failed(&Error::Cancelled);
         let unknown = [PendingList::NotRequested, PendingList::NotOffered, PendingList::NotPermitted];

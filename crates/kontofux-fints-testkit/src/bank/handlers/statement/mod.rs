@@ -6,14 +6,16 @@
 //!
 //! Each page but the last ends with 3040 and the touchdown point of the
 //! next page; the last with 0020. The pending transactions come with the
-//! first page. An account without a statement in the requested format is
-//! answered with 3010, "Es liegen keine Einträge vor".
+//! first page; those of later days only for a request that names such an end
+//! ([`MockStatement::pending_through`]). An account without a statement in
+//! the requested format is answered with 3010, "Es liegen keine Einträge
+//! vor".
 
 mod camt;
 mod mt940;
 mod pending;
 
-use kontofux_fints::types::Touchdown;
+use kontofux_fints::types::{Date, Touchdown};
 use kontofux_fints::v3::segment::EncodeError;
 use kontofux_fints::v3::segment::element::{Bytes, Num};
 
@@ -86,11 +88,21 @@ struct Page<'s> {
     pending: Option<&'s [u8]>,
 }
 
-/// The page of `statement` that the request asks for, as [`page_at`].
-fn page<'s>(cx: &mut Cx<'_>, statement: Option<&'s MockStatement>, touchdown: Option<&Touchdown>) -> Option<Page<'s>> {
+/// The page of `statement` that the request asks for, as [`page_at`]; `until`
+/// is the end the request names.
+fn page<'s>(
+    cx: &mut Cx<'_>,
+    statement: Option<&'s MockStatement>,
+    touchdown: Option<&Touchdown>,
+    until: Option<Date>,
+) -> Option<Page<'s>> {
     let pages = statement.map(|statement| statement.pages.as_slice()).unwrap_or_default();
     let (number, documents) = page_at(cx, pages, touchdown)?;
-    let pending = statement.and_then(|statement| statement.pending.as_deref()).filter(|_| number == 1);
+    let pending = statement.filter(|_| number == 1).and_then(|statement| {
+        let later = statement.pending_through.as_ref().filter(|(date, _)| until.is_some_and(|until| until >= *date));
+        later.map(|(_, document)| document).or(statement.pending.as_ref())
+    });
+    let pending = pending.map(Vec::as_slice);
     Some(Page { documents, pending })
 }
 

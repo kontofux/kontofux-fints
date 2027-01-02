@@ -11,8 +11,8 @@ use kontofux_fints::limits::{LimitKind, Limits as AccessLimits};
 use kontofux_fints::setup::Setup;
 use kontofux_fints_banking::Amount;
 use kontofux_fints_banking::statement::{EntryStatus, Format, Limits};
-use kontofux_fints_banking::{Error, Period, Transactions};
-use kontofux_fints_testkit::bank::{MockBank, MockStatement, Sca, Scenario, Transaction};
+use kontofux_fints_banking::{Date, Error, PendingList, Period, Transactions};
+use kontofux_fints_testkit::bank::{MockBalance, MockBank, MockStatement, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 
 use crate::support::documents::{self, camt_in_two_pages, camt_with_batch, mt940};
@@ -58,6 +58,8 @@ both_facades!(
     the_request_names_one_camt_version_the_reader_knows,
     no_entries_are_empty_transactions_not_an_error,
     an_old_start_is_kept_within_the_banks_retention_and_the_end_left_open,
+    a_named_end_in_the_future_is_asked_for_and_any_other_left_open,
+    a_refused_end_in_the_future_is_the_error_of_that_call_alone,
     a_start_moved_by_the_retention_says_so,
     the_banks_warnings_stay_with_the_transactions,
     paging_is_bounded_by_the_access_limits,
@@ -281,6 +283,58 @@ fn an_old_start_is_kept_within_the_banks_retention_and_the_end_left_open<F: Flav
     assert!(period.from().is_some_and(|from| from > old), "{period:?}");
     assert_eq!(period.to(), None);
     drop(mock);
+}
+
+/// Today is 2 January 2026; the 5th is the next bank day.
+fn next_bank_day() -> Date {
+    fixtures::date(1, 5)
+}
+
+fn a_named_end_in_the_future_is_asked_for_and_any_other_left_open<F: Flavour>() {
+    // "Bis Datum" is optional [Messages C.2.1.1.1.2, C.2.3.1.1.1]. The mock
+    // bank keeps what is dated later for a request that names such an end.
+    let (from, to) = (fixtures::date(1, 1), next_bank_day());
+    let camt = Scenario::new().statement(camt_with_batch().pending_through(to, documents::camt_pending()));
+    let swift = mt940(1).pending_through(to, documents::mt942_pending());
+    let swift = Scenario::new().not_offered(Transaction::StatementCamt).statement(swift);
+    for scenario in [camt, swift] {
+        let (_mock, mut bank) = logged_in::<F>(scenario);
+        let account = flow::first_account(&mut bank);
+        let mut ask = |period| {
+            let step = bank.transactions(&fixtures::credentials(), &account, period);
+            finish_counting(&mut bank, step).0.into_value()
+        };
+
+        for period in [Period::all(), Period::since(from), Period::between(from, to)] {
+            let open = ask(period);
+            assert_eq!((open.pending().count(), open.period().to()), (0, None), "{period:?}");
+        }
+        let early = ask(Period::through(from, fixtures::date(1, 4)));
+        assert_eq!((early.pending().count(), early.period().to()), (0, Some(fixtures::date(1, 4))));
+
+        let named = ask(Period::through(from, to));
+        assert_eq!((named.pending().count(), named.period()), (1, Period::through(from, to)));
+        assert_eq!(named.pending_list(), &PendingList::InStatement);
+        assert!(!named.pending_is_complete(), "nothing may be dropped for this answer");
+        assert!(named.booked().count() > 0);
+    }
+}
+
+fn a_refused_end_in_the_future_is_the_error_of_that_call_alone<F: Flavour>() {
+    let refused = ReturnCode::new(9210).unwrap();
+    let scenario = Scenario::new().reject(Transaction::StatementCamt, refused, "Zeitraum liegt in der Zukunft.");
+    let booked = MockBalance::new(fixtures::iban(fixtures::IBAN), fixtures::euros(10_000), fixtures::date(1, 2));
+    let scenario = scenario.balance(booked);
+    let (_mock, mut bank) = logged_in::<F>(scenario);
+    let account = flow::first_account(&mut bank);
+    let credentials = fixtures::credentials();
+
+    let period = Period::through(fixtures::date(1, 1), next_bank_day());
+    let error = bank.transactions(&credentials, &account, period).unwrap_err();
+
+    assert!(error.feedback().is_some_and(|feedback| feedback.contains(refused)), "{error:?}");
+    assert!(bank.is_logged_in());
+    let _ = flow::done(bank.balance(&credentials, &account));
 }
 
 fn a_start_moved_by_the_retention_says_so<F: Flavour>() {

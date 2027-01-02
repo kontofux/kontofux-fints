@@ -1085,6 +1085,7 @@ pub fn kontofux_fints_banking::Period::all() -> Self
 pub fn kontofux_fints_banking::Period::between(kontofux_fints_types::date::Date, kontofux_fints_types::date::Date) -> Self
 pub fn kontofux_fints_banking::Period::from(&self) -> core::option::Option<kontofux_fints_types::date::Date>
 pub fn kontofux_fints_banking::Period::since(kontofux_fints_types::date::Date) -> Self
+pub fn kontofux_fints_banking::Period::through(kontofux_fints_types::date::Date, kontofux_fints_types::date::Date) -> Self
 pub fn kontofux_fints_banking::Period::to(&self) -> core::option::Option<kontofux_fints_types::date::Date>
 pub fn kontofux_fints_banking::Period::within(self, kontofux_fints_types::date::Date, core::option::Option<u16>) -> Self
 impl core::clone::Clone for kontofux_fints_banking::Period

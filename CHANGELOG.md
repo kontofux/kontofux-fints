@@ -78,6 +78,10 @@ Nothing has been released yet. The first release will contain:
   submit, change and delete one. A joint order needs the partner's agreement,
   stated by the user.
   `unlock_pin` lifts a lock of the PIN where the bank offers it.
+  `Period::through` asks for transactions up to a named day that may lie in
+  the future, for a second question at banks that send nothing dated later
+  than today for an open end; whether they then do is not known. All other
+  periods are asked for as before.
 - `kontofux-fints-formats`: MT940/MT942, camt.052/053/054, pain.001,
   pain.002 and pain.008, and the securities messages MT 502, 513, 515, 535
   and 536; the SEPA character sets with the purpose conversion. The
@@ -109,6 +113,8 @@ Nothing has been released yet. The first release will contain:
   memory store, contracts for transports and stores. The mock bank's report
   on the payees of a batch names every payment with its reference, account
   and result (`Scenario::payee_result_for`, `payee_report_stepwise`).
+  It can keep transactions dated later for a request that names such an end
+  (`MockStatement::pending_through`).
 - Fuzz targets for every reader of bank data and of stored state.
 
 ### Changed

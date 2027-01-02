@@ -22,6 +22,8 @@ pub(crate) struct StatementSteps {
     pages: Option<Pages<Statement, StatementCollector>>,
     limits: Limits,
     period: Period,
+    /// The period ends before today.
+    past: bool,
     /// The retention period moved the start the application asked for.
     shortened: bool,
 }
@@ -34,14 +36,16 @@ pub(crate) fn statement(
     account: AccountRef,
     period: Period,
 ) -> Result<(StatementSteps, Statement), Error> {
-    // Within the bank's retention period, open-ended.
+    // Within the bank's retention period, open-ended unless the end is in
+    // the past or named on purpose.
     let asked = period.from();
     let period = period.within(today, retention_days(state));
     let shortened = asked.is_some_and(|asked| period.from().is_some_and(|from| from > asked));
+    let past = period.to().is_some_and(|to| to < today);
     let request = statement_request(account, period);
     let collector = StatementCollector::new(limits.max_len);
     let (pages, first) = Pages::start(request, max_pages, collector)?;
-    Ok((StatementSteps { pages: Some(pages), limits: limits.clone(), period, shortened }, first))
+    Ok((StatementSteps { pages: Some(pages), limits: limits.clone(), period, past, shortened }, first))
 }
 
 /// `transactions` of `account` in `period`.
@@ -84,9 +88,8 @@ impl Steps<Statement> for StatementSteps {
         transactions.pending_list.cut_in_statement(incomplete::reported(said.diagnostics()));
         // "Nicht gebuchte Umsätze können nicht auftreten, wenn der …
         // Zeitraum in der Vergangenheit liegt" [Messages D]: that there are
-        // none in such an answer says nothing about today. (The period has
-        // an end only where it lies in the past, `Period::within`.)
-        if self.period.to().is_some() && transactions.pending_entries().next().is_none() {
+        // none in such an answer says nothing about today.
+        if self.past && transactions.pending_entries().next().is_none() {
             transactions.pending_list = PendingList::NotRequested;
         }
         transactions.period = self.period;
@@ -156,7 +159,13 @@ mod tests {
         let collector = StatementCollector::new(1 << 16);
         let (pages, first) = Pages::start(Statement::of(account()), max_pages, collector).unwrap();
         (
-            StatementSteps { pages: Some(pages), limits: Limits::default(), period: Period::all(), shortened: false },
+            StatementSteps {
+                pages: Some(pages),
+                limits: Limits::default(),
+                period: Period::all(),
+                past: false,
+                shortened: false,
+            },
             first,
         )
     }
@@ -205,5 +214,6 @@ mod tests {
             ["urn:iso:std:iso:20022:tech:xsd:camt.052.001.08", "urn:iso:std:iso:20022:tech:xsd:camt.052.001.02"],
         );
         assert_eq!(statement_request(account(), Period::all()).period(), (None, None));
+        assert_eq!(statement_request(account(), Period::through(from, to)).period(), (Some(from), Some(to)));
     }
 }

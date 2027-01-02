@@ -249,6 +249,7 @@ pub struct MockStatement {
     pub(crate) format: StatementFormat,
     pub(crate) pages: Vec<Vec<Vec<u8>>>,
     pub(crate) pending: Option<Vec<u8>>,
+    pub(crate) pending_through: Option<(Date, Vec<u8>)>,
 }
 
 impl MockStatement {
@@ -256,7 +257,7 @@ impl MockStatement {
     /// The fragments are joined in order: a cut may fall anywhere.
     pub fn mt940(account: Iban, pages: Vec<Vec<u8>>) -> Self {
         let pages = pages.into_iter().map(|fragment| vec![fragment]).collect();
-        Self { account, format: StatementFormat::Mt940, pages, pending: None }
+        Self { account, format: StatementFormat::Mt940, pages, pending: None, pending_through: None }
     }
 
     /// Booked transactions of `account` in camt.052 under `schema`, one
@@ -268,13 +269,24 @@ impl MockStatement {
     /// Booked transactions of `account` in camt.052 under `schema`: each
     /// page carries the complete documents given for it, in order.
     pub fn camt_documents(account: Iban, schema: SepaDescriptor, pages: Vec<Vec<Vec<u8>>>) -> Self {
-        Self { account, format: StatementFormat::Camt(schema), pages, pending: None }
+        Self { account, format: StatementFormat::Camt(schema), pages, pending: None, pending_through: None }
     }
 
     /// Transactions not booked yet, delivered with the first page.
     #[must_use]
     pub fn pending(mut self, document: Vec<u8>) -> Self {
         self.pending = Some(document);
+        self
+    }
+
+    /// Transactions not booked yet up to the later day `date`, delivered
+    /// with the first page instead of [`Self::pending`], but only for a
+    /// request that names its end and with an end of `date` or later: a bank
+    /// that takes an open end for "until today". **That a bank does so is a
+    /// supposition**, no observed behaviour.
+    #[must_use]
+    pub fn pending_through(mut self, date: Date, document: Vec<u8>) -> Self {
+        self.pending_through = Some((date, document));
         self
     }
 
