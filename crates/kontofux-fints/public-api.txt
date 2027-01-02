@@ -4392,6 +4392,7 @@ pub fn kontofux_fints::state::SepaOrder::hash<__H: core::hash::Hasher>(&self, &m
 impl core::marker::Copy for kontofux_fints::state::SepaOrder
 impl core::marker::StructuralPartialEq for kontofux_fints::state::SepaOrder
 #[non_exhaustive] pub enum kontofux_fints::state::Service
+pub kontofux_fints::state::Service::AccessLock
 pub kontofux_fints::state::Service::AddTrustedPayee
 pub kontofux_fints::state::Service::Balance
 pub kontofux_fints::state::Service::BatchTransfer
@@ -4410,6 +4411,7 @@ pub kontofux_fints::state::Service::InstantTransfer
 pub kontofux_fints::state::Service::InternalTransfer
 pub kontofux_fints::state::Service::PendingTransactions
 pub kontofux_fints::state::Service::PinChange
+pub kontofux_fints::state::Service::PinUnlock
 pub kontofux_fints::state::Service::RemoveTrustedPayee
 pub kontofux_fints::state::Service::ReturnableDebits
 pub kontofux_fints::state::Service::ScheduledTransfer
@@ -4613,8 +4615,11 @@ pub fn kontofux_fints::state::Capabilities<'_>::camt_versions(&self) -> alloc::v
 pub fn kontofux_fints::state::Capabilities<'_>::debit_returns(&self) -> core::option::Option<kontofux_fints::state::DebitReturns>
 pub fn kontofux_fints::state::Capabilities<'_>::lead_days(&self, kontofux_fints::state::Service) -> core::option::Option<core::ops::range::RangeInclusive<u16>>
 pub fn kontofux_fints::state::Capabilities<'_>::max_batch_transactions(&self, kontofux_fints::state::Service) -> core::option::Option<u32>
+pub fn kontofux_fints::state::Capabilities<'_>::max_checked_transactions(&self) -> core::option::Option<u32>
+pub fn kontofux_fints::state::Capabilities<'_>::pin_length(&self) -> kontofux_fints::state::PinLength
 pub fn kontofux_fints::state::Capabilities<'_>::securities_order_copies(&self) -> bool
 pub fn kontofux_fints::state::Capabilities<'_>::sepa_schemas(&self, kontofux_fints::state::SepaOrder) -> alloc::vec::Vec<kontofux_fints::types::SepaDescriptor>
+pub fn kontofux_fints::state::Capabilities<'_>::single_bookings_allowed(&self, kontofux_fints::state::Service) -> core::option::Option<bool>
 pub fn kontofux_fints::state::Capabilities<'_>::standing_order_changes(&self) -> core::option::Option<kontofux_fints::state::StandingOrderChanges>
 pub fn kontofux_fints::state::Capabilities<'_>::standing_order_deletion(&self) -> core::option::Option<kontofux_fints::state::StandingOrderDeletion>
 pub fn kontofux_fints::state::Capabilities<'_>::statement_formats(&self) -> alloc::vec::Vec<kontofux_fints::op::StatementFormat>
@@ -4661,6 +4666,18 @@ impl core::fmt::Debug for kontofux_fints::state::ParametersAge
 pub fn kontofux_fints::state::ParametersAge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for kontofux_fints::state::ParametersAge
 impl core::marker::StructuralPartialEq for kontofux_fints::state::ParametersAge
+#[non_exhaustive] pub struct kontofux_fints::state::PinLength
+pub kontofux_fints::state::PinLength::max: core::option::Option<u16>
+pub kontofux_fints::state::PinLength::min: core::option::Option<u16>
+impl core::clone::Clone for kontofux_fints::state::PinLength
+pub fn kontofux_fints::state::PinLength::clone(&self) -> Self
+impl core::cmp::Eq for kontofux_fints::state::PinLength
+impl core::cmp::PartialEq for kontofux_fints::state::PinLength
+pub fn kontofux_fints::state::PinLength::eq(&self, &Self) -> bool
+impl core::fmt::Debug for kontofux_fints::state::PinLength
+pub fn kontofux_fints::state::PinLength::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for kontofux_fints::state::PinLength
+impl core::marker::StructuralPartialEq for kontofux_fints::state::PinLength
 #[non_exhaustive] pub struct kontofux_fints::state::StandingOrderChanges
 pub kontofux_fints::state::StandingOrderChanges::amount: bool
 pub kontofux_fints::state::StandingOrderChanges::creditor: bool

@@ -25,6 +25,9 @@ use crate::v3::segment::business::standing::{
 };
 use crate::v3::segment::business::statement::{HikazsV5, HikazsV6, HikazsV7, Hkkaz};
 use crate::v3::segment::business::trusted::{HipwasV2, Hkpwa};
+use crate::v3::segment::business::vop::HivppsV1;
+use crate::v3::segment::element::Num;
+use crate::v3::segment::pintan::HipinsV1;
 use crate::v3::segment::{Catalog, Family, Segment};
 
 impl Capabilities<'_> {
@@ -126,6 +129,54 @@ impl Capabilities<'_> {
             _ => return None,
         };
         u32::try_from(max.get()).ok()
+    }
+
+    /// Whether a batch of `service` may ask the bank to book every payment
+    /// on its own ("Einzelbuchung erlaubt" [Messages D];
+    /// [`BatchTransfer::single_bookings`](crate::op::BatchTransfer::single_bookings)):
+    /// for [`Service::BatchTransfer`], [`Service::DirectDebitCore`] and
+    /// [`Service::DirectDebitB2b`] (their batches). `None` for other
+    /// services: the parameters of an instant batch have no such field.
+    pub fn single_bookings_allowed(&self, service: Service) -> Option<bool> {
+        Some(match service {
+            Service::BatchTransfer => {
+                self.best::<Hkccm>()?;
+                self.parameters::<HiccmsV1>()?.parameters.single_booking_allowed
+            }
+            Service::DirectDebitCore => match self.best::<Hkdme>()? {
+                1 => self.parameters::<HidmesV1>()?.parameters.single_booking_allowed,
+                _ => self.parameters::<HidmesV2>()?.parameters.single_booking_allowed,
+            },
+            Service::DirectDebitB2b => match self.best::<Hkbme>()? {
+                1 => self.parameters::<HibmesV1>()?.parameters.single_booking_allowed,
+                _ => self.parameters::<HibmesV2>()?.parameters.single_booking_allowed,
+            },
+            _ => return None,
+        })
+    }
+
+    /// The most transactions a batch may hold that goes to the Verification
+    /// of Payee ("Maximale Anzahl CreditTransferTransactionInformation Opt-In" of
+    /// `HIVPPS` [VOP D]), which can be fewer than
+    /// [`Self::max_batch_transactions`]: a larger batch has to waive the
+    /// check where the bank allows that, or be split. `None` if the bank
+    /// states no limit (also as 0) or offers no check.
+    pub fn max_checked_transactions(&self) -> Option<u32> {
+        let max = self.parameters::<HivppsV1>()?.parameters.max_transactions;
+        u32::try_from(max.get()).ok().filter(|max| *max > 0)
+    }
+
+    /// How long a new PIN must and may be ("Minimale/Maximale PIN-Länge" of
+    /// `HIPINS` [PINTAN B.8.1]), to show it before the user enters one. The
+    /// library refuses a PIN outside these limits before anything is sent
+    /// ([`ChangePin`](crate::op::ChangePin)).
+    pub fn pin_length(&self) -> PinLength {
+        let parameters = self.parameters::<HipinsV1>().map(|hipins| hipins.parameters);
+        let length = |limit: Option<Num<2>>| limit.and_then(|limit| u16::try_from(limit.get()).ok());
+        PinLength {
+            min: parameters.as_ref().and_then(|parameters| length(parameters.min_pin_len)),
+            max: parameters.as_ref().and_then(|parameters| length(parameters.max_pin_len)),
+        }
     }
 
     /// What a change of a standing order may touch ("… änderbar" of
@@ -296,6 +347,17 @@ impl StandingOrderDeletion {
             order_data_required: parameters.order_data_required,
         }
     }
+}
+
+/// The length of a PIN at the bank, in characters, from "Parameter
+/// PIN/TAN-spezifische Informationen" (`HIPINS` [PINTAN B.8.1]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct PinLength {
+    /// "Minimale PIN-Länge"; `None` if the bank does not say.
+    pub min: Option<u16>,
+    /// "Maximale PIN-Länge"; `None` if the bank does not say.
+    pub max: Option<u16>,
 }
 
 /// What a change of a trusted payee may touch, from "Parameter Eintrag in

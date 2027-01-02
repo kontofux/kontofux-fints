@@ -178,8 +178,13 @@ impl<T: Transport, S: Store> Bank<T, S> {
     ///
     /// # Errors
     ///
-    /// [`Error::NotOffered`] for a PIN outside the bank's rules, nothing
-    /// sent; [`Error::Busy`] while a challenge waits; the bank's refusals.
+    /// [`Error::Other`] for a PIN outside the bank's rules (its length,
+    /// [`Capabilities::pin_length`](crate::Capabilities::pin_length), or a
+    /// character FinTS cannot send), nothing sent: its
+    /// [`source`](std::error::Error::source) is the protocol library's
+    /// [`Error::Invalid`](kontofux_fints::Error::Invalid) about the field
+    /// `pin`. [`Error::NotOffered`] if the bank offers no PIN change;
+    /// [`Error::Busy`] while a challenge waits; the bank's refusals.
     ///
     /// Logged out, a bank that wants strong customer authentication for the
     /// dialog itself gives

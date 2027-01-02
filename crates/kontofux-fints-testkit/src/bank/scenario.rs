@@ -100,6 +100,9 @@ pub struct Scenario {
     pub(crate) transaction_formats: Vec<(Transaction, Vec<SepaDescriptor>)>,
     pub(crate) max_message_kib: Option<u16>,
     pub(crate) standing_order_schedule_fixed: bool,
+    pub(crate) pin_length: (Option<u8>, Option<u8>),
+    pub(crate) single_bookings: bool,
+    pub(crate) max_checked_transactions: u32,
 }
 
 impl Default for Scenario {
@@ -173,6 +176,9 @@ impl Scenario {
             transaction_formats: Vec::new(),
             max_message_kib: None,
             standing_order_schedule_fixed: false,
+            pin_length: (Some(5), Some(20)),
+            single_bookings: true,
+            max_checked_transactions: 1000,
         }
     }
 

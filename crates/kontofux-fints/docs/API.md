@@ -664,13 +664,16 @@ impl Capabilities<'_> {
     pub fn statement_retention_days(&self, f: StatementFormat) -> Option<u16>;
     pub fn lead_days(&self, s: Service) -> Option<RangeInclusive<u16>>;   // scheduled transfer, standing orders
     pub fn max_batch_transactions(&self, s: Service) -> Option<u32>;
+    pub fn single_bookings_allowed(&self, s: Service) -> Option<bool>;  // None: the parameters do not say
+    pub fn max_checked_transactions(&self) -> Option<u32>;          // payee check of a batch; None: no limit or no check
+    pub fn pin_length(&self) -> PinLength;                          // { min, max }, each None if not stated
     pub fn sepa_schemas(&self, o: SepaOrder) -> Vec<SepaDescriptor>;    // own list of the transaction, else HISPAS
     pub fn standing_order_changes(&self) -> Option<StandingOrderChanges>;
     pub fn payee_verification(&self) -> Availability;
     pub fn segment_tan_need(&self, segment: SegmentId) -> TanNeed;  // one business transaction, whatever the UPD say
     pub fn parameters_age(&self) -> ParametersAge;                  // for BPD/UPD refresh
 }
-#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, /* … */ }
+#[non_exhaustive] pub enum Service { Balance, Statement, PendingTransactions, Transfer, InternalTransfer, InstantTransfer, InstantStatus, ScheduledTransfer, BatchTransfer, StandingOrders, DirectDebitCore, DirectDebitB2b, ReturnableDebits, DebitReturn, TrustedPayees, AddTrustedPayee, ChangeTrustedPayee, RemoveTrustedPayee, ExemptionOrders, CreateExemptionOrder, ChangeExemptionOrder, DeleteExemptionOrder, ElectronicStatements, Securities, SecuritiesTransactions, TanMedia, PinChange, AccessLock, PinUnlock, /* … */ }
 ```
 
    `Account::limit` and `Account::transaction_limit` give the limits the UPD state (Formals E.3).

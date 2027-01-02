@@ -137,8 +137,8 @@ fn hipins(scenario: &Scenario) -> Result<HipinsV1, EncodeError> {
         min_signatures: num(1, "min_signatures")?,
         security_class: SecurityClass::None,
         parameters: PinTanParameters {
-            min_pin_len: Some(num(5, "min_pin_len")?),
-            max_pin_len: Some(num(20, "max_pin_len")?),
+            min_pin_len: scenario.pin_length.0.map(|min| num(u64::from(min), "min_pin_len")).transpose()?,
+            max_pin_len: scenario.pin_length.1.map(|max| num(u64::from(max), "max_pin_len")).transpose()?,
             max_tan_len: Some(num(6, "max_tan_len")?),
             user_id_text: Some(an("Benutzerkennung", "user_id_text")?),
             customer_id_text: None,
@@ -335,7 +335,7 @@ pub(crate) fn payee_parameters(scenario: &Scenario, reference: u16) -> Result<Ve
         min_signatures: head.min_signatures,
         security_class: head.security_class,
         parameters: CheckParameters {
-            max_transactions: num(1000, "max_transactions")?,
+            max_transactions: num(u64::from(scenario.max_checked_transactions), "max_transactions")?,
             structured_notice: scenario.payee_notice_structured,
             delivery: ReportDelivery::Complete,
             single_order_batches: true,

@@ -21,8 +21,8 @@ impl Handler for BatchTransfer {
     }
 
     /// `HICCMS` 1: up to 1000 transfers, no sum required, single bookings
-    /// may be asked for.
-    fn parameters(&self, _scenario: &Scenario, reference: u16) -> Result<Vec<Deferred>, EncodeError> {
+    /// may be asked for unless the scenario says otherwise.
+    fn parameters(&self, scenario: &Scenario, reference: u16) -> Result<Vec<Deferred>, EncodeError> {
         let head = head()?;
         let hiccms = HiccmsV1 {
             max_orders: head.max_orders,
@@ -31,7 +31,7 @@ impl Handler for BatchTransfer {
             parameters: BatchTransferParameters {
                 max_transactions: num(1000)?,
                 control_sum_required: false,
-                single_booking_allowed: true,
+                single_booking_allowed: scenario.single_bookings,
             },
         };
         Ok(vec![deferred(hiccms, Some(reference))])

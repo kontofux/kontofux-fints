@@ -15,7 +15,8 @@ use kontofux_fints::state::{SepaOrder, Service};
 use kontofux_fints::types::OrderId;
 use kontofux_fints::types::{AccountRef, SegmentId, SepaDescriptor};
 use kontofux_fints_testkit::bank::{
-    At, MockBalance, MockDepot, MockStandingOrder, MockStatement, MockTanMedium, Reshape, Scenario, Transaction,
+    At, MockBalance, MockDepot, MockStandingOrder, MockStatement, MockTanMedium, PayeeOutcome, Reshape, Scenario,
+    Transaction,
 };
 use kontofux_fints_testkit::fixtures;
 
@@ -38,6 +39,7 @@ both_drivers!(
     an_instant_payment_is_sent_under_the_spelling_of_its_own_schema_list,
     an_instant_payment_in_a_schema_only_hispas_lists_is_refused_before_sending,
     the_capabilities_name_formats_retention_lead_days_and_batch_sizes,
+    the_capabilities_name_what_a_batch_may_ask_for,
     a_request_beyond_the_banks_message_size_is_refused_before_sending,
     a_standing_order_listed_without_id_cannot_be_changed,
     a_schedule_part_the_bank_does_not_let_change_is_refused_before_sending,
@@ -314,6 +316,30 @@ fn the_capabilities_name_formats_retention_lead_days_and_batch_sizes<F: Flavour>
     assert_eq!(capabilities.lead_days(Service::Balance), None);
     assert!(capabilities.max_batch_transactions(Service::BatchTransfer).is_some_and(|max| max > 0));
     assert_eq!(capabilities.max_batch_transactions(Service::Balance), None);
+}
+
+fn the_capabilities_name_what_a_batch_may_ask_for<F: Flavour>() {
+    // [Messages D] "Einzelbuchung erlaubt"; [VOP D] "Maximale Anzahl
+    // CreditTransferTransactionInformation Opt-In", 0 for no limit.
+    let checking = || Scenario::new().payee_check(PayeeOutcome::Match);
+    let (_bank, access) = session::<F>(checking().max_checked_transactions(25));
+    let capabilities = access.state().capabilities();
+    assert_eq!(capabilities.single_bookings_allowed(Service::BatchTransfer), Some(true));
+    assert_eq!(capabilities.single_bookings_allowed(Service::DirectDebitCore), Some(false));
+    assert_eq!(capabilities.single_bookings_allowed(Service::DirectDebitB2b), Some(false));
+    assert_eq!(capabilities.single_bookings_allowed(Service::InstantBatchTransfer), None, "HIIPMS does not say");
+    assert_eq!(capabilities.single_bookings_allowed(Service::Transfer), None);
+    assert_eq!(capabilities.max_checked_transactions(), Some(25));
+
+    let (_bank, access) = session::<F>(checking().single_bookings(false).max_checked_transactions(0));
+    let capabilities = access.state().capabilities();
+    assert_eq!(capabilities.single_bookings_allowed(Service::BatchTransfer), Some(false));
+    assert_eq!(capabilities.max_checked_transactions(), None, "no limit");
+
+    let (_bank, access) = session::<F>(Scenario::new().not_offered(Transaction::BatchTransfer));
+    let capabilities = access.state().capabilities();
+    assert_eq!(capabilities.single_bookings_allowed(Service::BatchTransfer), None, "no batches");
+    assert_eq!(capabilities.max_checked_transactions(), None, "no check");
 }
 
 fn a_request_beyond_the_banks_message_size_is_refused_before_sending<F: Flavour>() {

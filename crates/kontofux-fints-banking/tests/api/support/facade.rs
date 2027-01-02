@@ -17,11 +17,11 @@ use kontofux_fints_banking::ops::{
     StatementSummary, SuspendStandingOrder, Suspension, Synchronize, TanMedia, TrustedPayees,
 };
 use kontofux_fints_banking::{
-    Account, AnyChallenge, BatchOptions, CancelToken, Credentials, Date, DebitCollection, DepotActivity, DirectDebit,
-    Documents, Effective, Error, ExemptionOrder, ExemptionOrderDetails, Holdings, Intent, IntentId, Listed, OrderId,
-    OrderReceipt, OrderRef, Period, Pin, PreparedOrder, RecipientAccount, Reply, Request, Resume, ReturnReason,
-    ReturnableDebit, Speed, Step, SyncSummary, TanMedium, TanMethod, TanMethodId, Transactions, Transfer, TrustedPayee,
-    TrustedPayeeDetails,
+    Account, AnyChallenge, BatchOptions, CancelToken, Capabilities, Credentials, Date, DebitCollection, DepotActivity,
+    DirectDebit, Documents, Effective, Error, ExemptionOrder, ExemptionOrderDetails, Holdings, Intent, IntentId,
+    Listed, OrderId, OrderReceipt, OrderRef, Period, Pin, PreparedOrder, RecipientAccount, Reply, Request, Resume,
+    ReturnReason, ReturnableDebit, Speed, Step, SyncSummary, TanMedium, TanMethod, TanMethodId, Transactions, Transfer,
+    TrustedPayee, TrustedPayeeDetails,
 };
 use kontofux_fints_testkit::executor::block_on;
 
@@ -245,6 +245,7 @@ pub trait Facade {
     fn discard_challenge(&mut self) -> Result<bool, Error>;
     fn accepted_orders(&self) -> &[Intent];
     fn orders_in_doubt(&self) -> &[Intent];
+    fn capabilities(&self) -> Capabilities<'_>;
     fn pending_challenge(&self) -> Option<AnyChallenge>;
     fn is_logged_in(&self) -> bool;
     fn depots(&self) -> Vec<Account>;
@@ -621,6 +622,9 @@ macro_rules! facade {
             }
             fn accepted_orders(&self) -> &[Intent] {
                 self.accepted_orders()
+            }
+            fn capabilities(&self) -> Capabilities<'_> {
+                self.capabilities()
             }
             fn orders_in_doubt(&self) -> &[Intent] {
                 self.orders_in_doubt()

@@ -4,6 +4,7 @@
 //! credentials to use from then on [PINTAN C.1.1, B.4.3.1.1], and the PIN
 //! lock [PINTAN C.1.2].
 
+use kontofux_fints::error::EncodeError;
 use kontofux_fints::op::PayloadFormat;
 use kontofux_fints_banking::Error;
 use kontofux_fints_testkit::bank::{MockBank, MockElectronicStatement, Sca, Scenario, Transaction};
@@ -267,6 +268,13 @@ fn a_pin_outside_the_banks_limits_is_refused_before_sending<F: Flavour>() {
     let result = bank.change_pin(&fixtures::credentials(), kontofux_fints::types::Pin::new("1234".to_owned()));
 
     assert!(matches!(&result, Err(Error::Other(_))), "{result:?}");
+    // The documented cause, and the rule an application shows before.
+    let source = result.as_ref().err().and_then(std::error::Error::source).expect("the cause");
+    let Some(kontofux_fints::Error::Invalid(EncodeError::Invalid { field })) = source.downcast_ref() else {
+        panic!("{source:?}")
+    };
+    assert_eq!(*field, "pin");
+    assert_eq!(bank.capabilities().pin_length().min, Some(5));
     assert_eq!(result.err().map(|error| error.dialog()), Some(kontofux_fints_banking::DialogFate::Alive));
     assert_eq!(messages(&mock), before);
     assert!(bank.is_logged_in());

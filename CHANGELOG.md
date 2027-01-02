@@ -29,8 +29,11 @@ Nothing has been released yet. The first release will contain:
   `DeleteExemptionOrder`),
   standing orders, direct debits, securities (holdings, transactions,
   orders), PIN and TAN-medium management; what the bank offers and which
-  business transactions need a TAN (`Capabilities::service`,
-  `Capabilities::segment_tan_need`); the limits the user parameter data
+  business transactions need a TAN (`Capabilities::service`, also for a lock of the access and
+  lifting it, `Service::AccessLock` and `Service::PinUnlock`;
+  `Capabilities::segment_tan_need`); the length of a PIN, whether a batch may ask for single
+  bookings and how many payments of one the bank checks (`Capabilities::pin_length`,
+  `single_bookings_allowed`, `max_checked_transactions`); the limits the user parameter data
   state (`Account::limit`, `Account::transaction_limit`); async and
   blocking drivers;
   persisted state with a write-ahead record of orders; redacted wire traces

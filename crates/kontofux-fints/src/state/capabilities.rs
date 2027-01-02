@@ -85,6 +85,13 @@ pub enum Service {
     TanMedia,
     /// Changing the PIN (`HKPAE`).
     PinChange,
+    /// Locking the user's access to online banking (`HKPSP`). This service
+    /// and [`Service::PinUnlock`] belong to the user, and the user parameter
+    /// data make no difference: the library sends them wherever the bank
+    /// offers them, because they must work where nothing else does.
+    AccessLock,
+    /// Lifting a lock of the PIN (`HKPSA`).
+    PinUnlock,
 }
 
 impl Service {
@@ -120,6 +127,8 @@ impl Service {
             Self::SecuritiesTransactions => &["HKWDU"],
             Self::TanMedia => &["HKTAB"],
             Self::PinChange => &["HKPAE"],
+            Self::AccessLock => &["HKPSP"],
+            Self::PinUnlock => &["HKPSA"],
         };
         names.iter().map(|name| SegmentId::from_static(name))
     }
@@ -138,7 +147,16 @@ impl Service {
                 | Self::CreateExemptionOrder
                 | Self::ChangeExemptionOrder
                 | Self::DeleteExemptionOrder
+                | Self::AccessLock
+                | Self::PinUnlock
         )
+    }
+
+    /// Whether the user parameter data have no say: their operations are
+    /// sent wherever the bank offers them, in a dialog of their own that
+    /// needs no user parameter data [PINTAN B.4.3.1].
+    fn needs_no_permission(self) -> bool {
+        matches!(self, Self::AccessLock | Self::PinUnlock)
     }
 
     /// The transaction the service cannot do without, beside the one that
@@ -220,8 +238,8 @@ impl<'a> Capabilities<'a> {
 impl Capabilities<'_> {
     /// Whether `service` can be used, for `account` if given. For a service
     /// of the user ([`Service::TrustedPayees`], [`Service::ExemptionOrders`] and
-    /// their siblings) the account
-    /// makes no difference.
+    /// their siblings, [`Service::AccessLock`], [`Service::PinUnlock`]) the
+    /// account makes no difference.
     pub fn service(&self, service: Service, account: Option<&Account>) -> Availability {
         let offered: Vec<SegmentId> = service.segments().filter(|id| self.offers(*id)).collect();
         let prerequisite = service.prerequisite();
@@ -231,6 +249,7 @@ impl Capabilities<'_> {
         let tan = self.tan_need(&offered);
         let user = self.state.user().filter(|_| service.of_the_user());
         let permission = |segment| match (user, account) {
+            _ if service.needs_no_permission() => Permission::Permitted,
             (Some(user), _) => user.permission(segment),
             (None, Some(account)) if !service.of_the_user() => account.permission(segment),
             _ => Permission::Permitted,

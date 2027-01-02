@@ -64,6 +64,7 @@ pub use kontofux_fints_banking::PayeeStatus
 pub use kontofux_fints_banking::PaymentStatus
 pub use kontofux_fints_banking::Permission
 pub use kontofux_fints_banking::Pin
+pub use kontofux_fints_banking::PinLength
 pub use kontofux_fints_banking::Product
 pub use kontofux_fints_banking::ProductId
 pub use kontofux_fints_banking::Protocol

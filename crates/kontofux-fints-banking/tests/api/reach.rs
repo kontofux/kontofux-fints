@@ -116,7 +116,7 @@ fn every_type_the_stable_calls_name_is_reachable_through_the_facade() {
     reachable::<(facade::AccountLimit, facade::AccountLimitKind, facade::RecipientAccount)>();
     reachable::<(facade::ReturnableDebit, facade::ReturnReason, facade::DebitReturns)>();
     reachable::<(facade::TrustedPayee, facade::TrustedPayeeDetails, facade::TrustedPayeeSummary)>();
-    reachable::<facade::TrustedPayeeChanges>();
+    reachable::<(facade::TrustedPayeeChanges, facade::PinLength)>();
     reachable::<(facade::ExemptionOrder, facade::ExemptionOrderDetails, facade::ExemptionOrderSummary)>();
     reachable::<(facade::ExemptionKind, facade::ExemptionAccounts, facade::MaritalStatus)>();
     // Operations of `execute` and their outputs.

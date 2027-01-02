@@ -6,12 +6,14 @@
 
 use kontofux_fints::Error;
 use kontofux_fints::blocking::DialogState;
+use kontofux_fints::error::EncodeError;
 use kontofux_fints::error::NotOffered;
 use kontofux_fints::feedback::{Known, ReturnCode};
 use kontofux_fints::op::{ChangePin, LockPin, UnlockPin};
 use kontofux_fints::sca::Step;
+use kontofux_fints::state::{AccessState, Availability, Service, TanNeed};
 use kontofux_fints::types::Pin;
-use kontofux_fints_testkit::bank::{At, Fault, MockBank, Sca, Scenario, Transaction};
+use kontofux_fints_testkit::bank::{At, Fault, MockAccount, MockBank, Sca, Scenario, Transaction};
 use kontofux_fints_testkit::fixtures;
 use kontofux_fints_testkit::store::MemoryStore;
 
@@ -23,6 +25,8 @@ both_drivers!(
     the_old_pin_is_refused_after_a_change,
     a_pin_change_challenge_holds_no_pin,
     a_new_pin_outside_the_banks_limits_is_refused_before_sending,
+    the_bank_names_the_length_of_a_pin,
+    locking_and_unlocking_are_services_of_the_user,
     a_pin_change_without_an_answer_is_an_order_in_doubt,
     a_pin_change_in_doubt_leaves_no_pin_in_the_store,
     a_forced_pin_change_runs_alone_in_a_dialog_of_its_own,
@@ -94,6 +98,50 @@ fn a_new_pin_outside_the_banks_limits_is_refused_before_sending<F: Flavour>() {
     }
     assert_eq!(messages(&bank), before);
     assert!(access.dialog_state() != DialogState::Closed);
+}
+
+fn the_bank_names_the_length_of_a_pin<F: Flavour>() {
+    // [PINTAN B.8.1] "Minimale PIN-Länge" and "Maximale PIN-Länge", both
+    // optional: what is refused is what the capabilities say.
+    let length = |scenario: Scenario| {
+        let (_bank, access) = session::<F>(scenario);
+        let length = access.state().capabilities().pin_length();
+        (length.min, length.max)
+    };
+    assert_eq!(length(Scenario::new()), (Some(5), Some(20)));
+    assert_eq!(length(Scenario::new().pin_length(Some(6), None)), (Some(6), None));
+    assert_eq!(length(Scenario::new().pin_length(None, None)), (None, None));
+    let empty = AccessState::new().capabilities().pin_length();
+    assert_eq!((empty.min, empty.max), (None, None), "without parameter data");
+
+    let (_bank, mut access) = session::<F>(Scenario::new().pin_length(None, Some(6)));
+    let change = |pin: &str| ChangePin::new(&Pin::new(pin.to_owned()));
+    let refused = access.execute(&fixtures::credentials(), change("1234567"));
+    assert!(matches!(refused, Err(Error::Invalid(EncodeError::TooLong { field: "pin", max: 6 }))), "{refused:?}");
+    let refused = access.execute(&fixtures::credentials(), change(""));
+    assert!(matches!(refused, Err(Error::Invalid(EncodeError::Invalid { field: "pin" }))), "{refused:?}");
+    assert!(access.execute(&fixtures::credentials(), change("1234")).is_ok(), "no minimum");
+}
+
+fn locking_and_unlocking_are_services_of_the_user<F: Flavour>() {
+    // [PINTAN C.2.2, C.2.3] they name no account, and the library sends
+    // them wherever the bank offers them, whatever the UPD list.
+    let (lock, unlock) = (Transaction::LockPin, Transaction::UnlockPin);
+    let account = MockAccount::new(fixtures::iban(fixtures::IBAN), fixtures::HOLDER).forbid(lock).forbid(unlock);
+    let (_bank, mut access) = session::<F>(Scenario::new().accounts(vec![account]));
+    let known = access.state().user().unwrap().accounts()[0].clone();
+    for account in [None, Some(&known)] {
+        let service = |service| access.state().capabilities().service(service, account);
+        assert_eq!(service(Service::AccessLock), Availability::Offered { tan: TanNeed::NotRequired });
+        assert_eq!(service(Service::PinUnlock), Availability::Offered { tan: TanNeed::Required });
+    }
+    done(access.execute(&fixtures::credentials(), LockPin::new()));
+
+    let (_bank, mut access) = session::<F>(Scenario::new().not_offered(lock).not_offered(unlock));
+    for service in [Service::AccessLock, Service::PinUnlock] {
+        assert_eq!(access.state().capabilities().service(service, None), Availability::NotOffered, "{service:?}");
+    }
+    assert!(matches!(access.execute(&fixtures::credentials(), LockPin::new()), Err(Error::NotOffered(_))));
 }
 
 /// A PIN change whose authorising message got no answer, with the store

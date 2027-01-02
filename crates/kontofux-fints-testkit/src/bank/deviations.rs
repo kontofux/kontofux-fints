@@ -150,4 +150,31 @@ impl Scenario {
         self.payee_result_omitted = omitted;
         self
     }
+
+    /// The length of a PIN the bank names in `HIPINS` ("Minimale PIN-Länge",
+    /// "Maximale PIN-Länge"; default: 5 to 20), `None` for one it does not
+    /// state [PINTAN B.8.1].
+    #[must_use]
+    pub fn pin_length(mut self, min: Option<u8>, max: Option<u8>) -> Self {
+        self.pin_length = (min, max);
+        self
+    }
+
+    /// Whether a batch of credit transfers may ask for a booking per
+    /// transfer ("Einzelbuchung erlaubt" in `HICCMS`; default:
+    /// yes) [Messages D].
+    #[must_use]
+    pub fn single_bookings(mut self, allowed: bool) -> Self {
+        self.single_bookings = allowed;
+        self
+    }
+
+    /// How many transactions of a batch the bank checks at most ("Maximale
+    /// Anzahl CreditTransferTransactionInformation Opt-In" in `HIVPPS`, 0
+    /// for no limit; default: 1000) [VOP D]. The mock bank only states it.
+    #[must_use]
+    pub fn max_checked_transactions(mut self, max: u32) -> Self {
+        self.max_checked_transactions = max;
+        self
+    }
 }
